@@ -212,6 +212,7 @@ final class NumberedMessageEditText extends TextInputEditText {
 
     NumberedMessageEditText(Context context) {
         super(context);
+        setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         FontSizing.applyEditor(this);
         contentLeft = getPaddingLeft();
         gutter = new MessageLineGutter(this);

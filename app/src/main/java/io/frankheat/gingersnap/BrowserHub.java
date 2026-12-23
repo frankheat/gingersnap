@@ -210,6 +210,19 @@ final class BrowserHub {
                 adapter = new LibraryAdapter(heading);
             root.addView(heading, new LinearLayout.LayoutParams(-1, dp(56)));
             if (target != Screen.CONSOLE) AdaptiveLayout.readable(root, heading);
+            if (target == Screen.CONSOLE
+                    || target == Screen.STORAGE
+                    || target == Screen.HISTORY
+                    || target == Screen.BOOKMARKS)
+                WindowInsetsLayout.install(
+                        dialog.getWindow(),
+                        root,
+                        compact -> {
+                            heading.setVisibility(compact ? View.GONE : View.VISIBLE);
+                            if (consoleView != null) consoleView.compactKeyboard(compact);
+                            if (storageView != null) storageView.compactKeyboard(compact);
+                        });
+            else WindowInsetsLayout.install(dialog.getWindow(), root);
         }
         if (target == Screen.MENU) buildMenu();
         else if (target == Screen.HISTORY || target == Screen.BOOKMARKS) buildLibrary();
@@ -223,7 +236,6 @@ final class BrowserHub {
         } else buildDownloads();
         if (fullscreen) {
             root.setBackgroundColor(color(com.google.android.material.R.attr.colorSurface));
-            WindowInsetsLayout.install(dialog.getWindow(), root);
         }
         dialog.setContentView(root);
         if (dialog instanceof BottomSheetDialog sheet) {

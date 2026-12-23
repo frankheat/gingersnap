@@ -33,6 +33,7 @@ final class NotesView extends LinearLayout {
     private final Consumer<String> error;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final EditText title, editor;
+    private final LinearLayout bar;
     private final MaterialTextView status;
     private final MessageFindBar findBar;
     private final FrameLayout content;
@@ -58,7 +59,7 @@ final class NotesView extends LinearLayout {
         setOrientation(VERTICAL);
         setSaveFromParentEnabled(false);
         int inset = getResources().getDimensionPixelSize(R.dimen.tool_content_inset);
-        LinearLayout bar = new LinearLayout(context);
+        bar = new LinearLayout(context);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(inset, dp(4), inset, dp(4));
         addView(bar, new LayoutParams(-1, dp(64)));
@@ -108,6 +109,7 @@ final class NotesView extends LinearLayout {
         editor = new EditText(context);
         editor.setId(R.id.notes_editor);
         editor.setSaveEnabled(false);
+        editor.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         editor.setGravity(Gravity.TOP | Gravity.START);
         editor.setBackground(null);
         editor.setPadding(inset, dp(12), inset, dp(24));
@@ -285,6 +287,10 @@ final class NotesView extends LinearLayout {
                                     } else if (!dirty) status.setText(R.string.notes_saved);
                                 }));
         return lastSave;
+    }
+
+    void compactKeyboard(boolean compact) {
+        bar.setVisibility(compact && !title.hasFocus() ? GONE : VISIBLE);
     }
 
     private void menu() {

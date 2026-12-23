@@ -500,6 +500,11 @@ final class BrowserStorageView extends LinearLayout {
         InputDialogs.show(opened, entry == null ? name : value);
     }
 
+    void compactKeyboard(boolean compact) {
+        contextPicker.setVisibility(compact ? GONE : VISIBLE);
+        tabs.setVisibility(compact ? GONE : VISIBLE);
+    }
+
     void dispose() {
         disposed = true;
         contextPicker.dispose();

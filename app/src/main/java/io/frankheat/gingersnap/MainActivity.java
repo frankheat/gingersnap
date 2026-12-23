@@ -407,7 +407,15 @@ public final class MainActivity extends AppCompatActivity {
                                 message(getString(R.string.storage_still_low));
                         });
         root.addView(storageNotice, new LinearLayout.LayoutParams(-1, -2));
-        WindowInsetsLayout.install(getWindow(), root);
+        WindowInsetsLayout.install(
+                getWindow(),
+                root,
+                compact -> {
+                    if (compactKeyboard != compact) {
+                        compactKeyboard = compact;
+                        applySearchMode();
+                    }
+                });
         root.getViewTreeObserver()
                 .addOnGlobalLayoutListener(
                         () -> {
@@ -415,9 +423,6 @@ public final class MainActivity extends AppCompatActivity {
                                 quickTools.bind(navigation, R.id.nav_tools);
                                 quickTools.bind(navigationRail, R.id.rail_tools);
                             }
-                            if (repeaterScreen != null
-                                    && crampedRepeaterKeyboard != crampedRepeaterKeyboard())
-                                applySearchMode();
                             if (scrollChrome != null) scrollChrome.sync();
                             if (navigationSurface != null)
                                 navigationSurface.sync(
@@ -1308,32 +1313,27 @@ public final class MainActivity extends AppCompatActivity {
         return handled || chromeHandled;
     }
 
-    private boolean crampedRepeaterKeyboard;
-
-    private boolean crampedRepeaterKeyboard() {
-        if (currentDestination != R.id.nav_tools
-                || repeaterScreen == null
-                || selectedTool() != Tool.REPEATER && selectedTool() != Tool.INTERCEPT)
-            return false;
-        var insets = androidx.core.view.ViewCompat.getRootWindowInsets(root);
-        return insets != null
-                && insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
-                && root.getHeight() - root.getPaddingTop() - root.getPaddingBottom() < dp(300);
-    }
+    private boolean compactKeyboard;
 
     private void applySearchMode() {
         if (navigation == null || browserScreen == null) return;
         boolean finding = browserFind != null && browserFind.active();
+        boolean compactToolKeyboard = currentDestination == R.id.nav_tools && compactKeyboard;
         boolean hideNavigation =
-                browserScreen.addressBar.searching() || finding || session.projectId().isEmpty();
-        crampedRepeaterKeyboard = crampedRepeaterKeyboard();
+                compactToolKeyboard
+                        || browserScreen.addressBar.searching()
+                        || finding
+                        || session.projectId().isEmpty();
         if (repeaterScreen != null)
-            repeaterScreen.compactKeyboard(
-                    crampedRepeaterKeyboard && selectedTool() == Tool.REPEATER);
+            repeaterScreen.compactKeyboard(compactToolKeyboard && selectedTool() == Tool.REPEATER);
         if (interceptScreen != null)
             interceptScreen.compactKeyboard(
-                    crampedRepeaterKeyboard && selectedTool() == Tool.INTERCEPT);
-        if (toolSelector != null) toolSelector.updateGeometry(crampedRepeaterKeyboard);
+                    compactToolKeyboard && selectedTool() == Tool.INTERCEPT);
+        if (intruderView != null)
+            intruderView.compactKeyboard(compactToolKeyboard && selectedTool() == Tool.INTRUDER);
+        if (notesView != null)
+            notesView.compactKeyboard(compactToolKeyboard && selectedTool() == Tool.NOTES);
+        if (toolSelector != null) toolSelector.updateGeometry(compactToolKeyboard);
         boolean expanded = AdaptiveLayout.useRail(this);
         navigation.setLabelMaxLines(1);
         if (navigationRail != null) navigationRail.setLabelMaxLines(1);

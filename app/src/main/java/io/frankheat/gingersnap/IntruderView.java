@@ -48,6 +48,8 @@ final class IntruderView extends LinearLayout {
     private final LinearLayout empty, workspace, requestPage, configuration, resultPage;
     private final FrameLayout pages;
     private final TabLayout steps;
+    private final EditorContextBar contextBar, stepBar;
+    private final TextInputLayout runHistory;
     private final RequestDestinationView destination;
     private final NumberedMessageEditText raw;
     private final MaterialButton sessionPicker, runButton, resultOptions;
@@ -131,7 +133,7 @@ final class IntruderView extends LinearLayout {
         addView(empty, new LayoutParams(-1, 0, 1));
         workspace = column(0);
         addView(workspace, new LayoutParams(-1, 0, 1));
-        var contextBar = new EditorContextBar(activity);
+        contextBar = new EditorContextBar(activity);
         contextBar.setId(R.id.intruder_context_bar);
         destination = new RequestDestinationView(activity);
         destination.setId(R.id.intruder_destination);
@@ -158,7 +160,7 @@ final class IntruderView extends LinearLayout {
         ExpressiveUi.selector(steps, false);
         for (String title : List.of("Request", "Configure", "Results"))
             steps.addTab(steps.newTab().setText(title));
-        var stepBar = new EditorContextBar(activity);
+        stepBar = new EditorContextBar(activity);
         stepBar.addView(steps, new LayoutParams(-1, dp(48)));
         workspace.addView(stepBar, new LayoutParams(-1, dp(48)));
         pages = new FrameLayout(activity);
@@ -310,17 +312,17 @@ final class IntruderView extends LinearLayout {
         configScroll.setTag("configuration");
         pages.addView(configScroll, new FrameLayout.LayoutParams(-1, -1));
         pages.addView(resultPage, new FrameLayout.LayoutParams(-1, -1));
-        TextInputLayout picker =
+        runHistory =
                 new TextInputLayout(
                         activity,
                         null,
                         com.google.android.material.R.attr
                                 .textInputOutlinedExposedDropdownMenuStyle);
-        picker.setHint("Run history");
-        runPicker = new MaterialAutoCompleteTextView(picker.getContext());
+        runHistory.setHint("Run history");
+        runPicker = new MaterialAutoCompleteTextView(runHistory.getContext());
         runPicker.setInputType(android.text.InputType.TYPE_NULL);
-        picker.addView(runPicker);
-        resultPage.addView(picker, new LayoutParams(-1, -2));
+        runHistory.addView(runPicker);
+        resultPage.addView(runHistory, new LayoutParams(-1, -2));
         runPicker.setOnItemClickListener(
                 (p, v, index, id) -> {
                     if (index < runs.size()) selectRun(runs.get(index));
@@ -632,6 +634,14 @@ final class IntruderView extends LinearLayout {
                         : R.drawable.ic_play);
         runButton.setEnabled(spec != null && !starting);
         runButton.setContentDescription(runButton.getText());
+    }
+
+    void compactKeyboard(boolean compact) {
+        int visibility = compact ? GONE : VISIBLE;
+        contextBar.setVisibility(visibility);
+        stepBar.setVisibility(visibility);
+        runHistory.setVisibility(visibility);
+        progress.setVisibility(visibility);
     }
 
     private void showPage() {

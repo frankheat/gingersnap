@@ -341,6 +341,85 @@ public class BrowserConsoleTest {
     }
 
     @Test
+    public void landscapeKeyboardKeepsTheActiveConsoleFieldAndRestoresTheDraft() throws Exception {
+        scenario.onActivity(
+                a ->
+                        a.setRequestedOrientation(
+                                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+        await(
+                () ->
+                        read(
+                                a ->
+                                        a.getResources().getConfiguration().orientation
+                                                == android.content.res.Configuration
+                                                        .ORIENTATION_LANDSCAPE));
+        scenario.onActivity(a -> hub(a).show(BrowserHub.Screen.CONSOLE));
+        await(() -> read(a -> dialog(a).getWindow().getDecorView().hasWindowFocus()));
+        for (int id : new int[] {R.id.console_input, R.id.console_search}) {
+            scenario.onActivity(
+                    a -> {
+                        EditText field = dialog(a).findViewById(id);
+                        field.requestFocus();
+                        field.setText(id == R.id.console_input ? "6 * 7" : "fixture");
+                        field.setSelection(2);
+                        androidx.core.view.ViewCompat.getWindowInsetsController(field)
+                                .show(androidx.core.view.WindowInsetsCompat.Type.ime());
+                    });
+            await(() -> read(a -> keyboardVisible(dialog(a).findViewById(id))));
+            await(
+                    () ->
+                            read(
+                                    a -> {
+                                        var d = dialog(a);
+                                        View field = d.findViewById(id);
+                                        return field.hasFocus()
+                                                && fullyVisible(field)
+                                                && d.findViewById(R.id.console_messages).getHeight()
+                                                        > 0
+                                                && (id != R.id.console_input
+                                                        || fullyVisible(
+                                                                d.findViewById(R.id.console_run)));
+                                    }));
+            scenario.onActivity(
+                    a ->
+                            androidx.core.view.ViewCompat.getWindowInsetsController(
+                                            dialog(a).findViewById(id))
+                                    .hide(androidx.core.view.WindowInsetsCompat.Type.ime()));
+            await(
+                    () ->
+                            read(
+                                    a ->
+                                            !keyboardVisible(dialog(a).findViewById(id))
+                                                    && dialog(a)
+                                                            .findViewById(
+                                                                    R.id.browser_frame_selector)
+                                                            .isShown()
+                                                    && dialog(a)
+                                                            .findViewById(R.id.console_search)
+                                                            .isShown()
+                                                    && dialog(a)
+                                                            .findViewById(R.id.console_input)
+                                                            .isShown()));
+        }
+        scenario.onActivity(
+                a -> {
+                    EditText input = dialog(a).findViewById(R.id.console_input);
+                    assertEquals("6 * 7", input.getText().toString());
+                    assertEquals(2, input.getSelectionStart());
+                });
+    }
+
+    private static boolean keyboardVisible(View view) {
+        var insets = androidx.core.view.ViewCompat.getRootWindowInsets(view);
+        return insets != null && insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime());
+    }
+
+    private static boolean fullyVisible(View view) {
+        android.graphics.Rect visible = new android.graphics.Rect();
+        return view.getGlobalVisibleRect(visible) && visible.height() == view.getHeight();
+    }
+
+    @Test
     public void keyboardKeepsPromptAndMessagesVisibleAndAdvertisesSend() throws Exception {
         scenario.onActivity(
                 a -> {
@@ -365,18 +444,7 @@ public class BrowserConsoleTest {
                     androidx.core.view.ViewCompat.getWindowInsetsController(input)
                             .show(androidx.core.view.WindowInsetsCompat.Type.ime());
                 });
-        await(
-                () ->
-                        read(
-                                a -> {
-                                    var insets =
-                                            androidx.core.view.ViewCompat.getRootWindowInsets(
-                                                    dialog(a).getWindow().getDecorView());
-                                    return insets != null
-                                            && insets.isVisible(
-                                                    androidx.core.view.WindowInsetsCompat.Type
-                                                            .ime());
-                                }));
+        await(() -> read(a -> keyboardVisible(dialog(a).findViewById(R.id.console_input))));
         Thread.sleep(250);
         scenario.onActivity(
                 a -> {

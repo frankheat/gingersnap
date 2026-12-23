@@ -29,7 +29,7 @@ final class ToolSearchBar extends LinearLayout {
         input.setId(id);
         input.setHint(hint);
         input.setSingleLine(true);
-        input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        input.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         input.setImportantForAutofill(IMPORTANT_FOR_AUTOFILL_NO);
         input.setBackground(null);
         input.setGravity(Gravity.CENTER_VERTICAL);

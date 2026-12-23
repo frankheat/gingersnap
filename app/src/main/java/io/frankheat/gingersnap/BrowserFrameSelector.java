@@ -132,6 +132,8 @@ final class BrowserFrameSelector extends LinearLayout {
         ToolSearchBar box =
                 new ToolSearchBar(getContext(), R.id.browser_frame_search, R.string.frame_search);
         search = box.input;
+        // The frame picker is a bounded dialog, so let the IME expand its editor if needed.
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
         body.addView(box, new LayoutParams(-1, -2));
         list = new ListView(getContext());
         list.setId(R.id.browser_frame_list);

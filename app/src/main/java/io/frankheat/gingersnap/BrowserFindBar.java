@@ -52,7 +52,7 @@ final class BrowserFindBar extends LinearLayout {
         query.setInputType(
                 android.text.InputType.TYPE_CLASS_TEXT
                         | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        query.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        query.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         query.setImportantForAutofill(IMPORTANT_FOR_AUTOFILL_NO);
         addView(query, new LayoutParams(0, dp(48), 1));
         count = new MaterialTextView(context);

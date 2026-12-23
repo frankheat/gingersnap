@@ -38,6 +38,7 @@ final class BrowserConsoleView extends LinearLayout {
     private final MaterialButton run;
     private final TextInputEditText search;
     private final ConsoleInput input;
+    private final LinearLayout searchRow, entry;
     private final MessageAdapter adapter = new MessageAdapter();
     private final SuggestionAdapter suggestionAdapter = new SuggestionAdapter();
     private androidx.appcompat.app.AlertDialog auxiliary;
@@ -69,7 +70,7 @@ final class BrowserConsoleView extends LinearLayout {
                         });
         contextPicker.setPadding(dp(16), dp(16), dp(16), 0);
         addView(contextPicker, new LayoutParams(-1, -2));
-        LinearLayout searchRow = new LinearLayout(context);
+        searchRow = new LinearLayout(context);
         searchRow.setGravity(Gravity.CENTER_VERTICAL);
         searchRow.setPadding(dp(16), dp(12), dp(16), dp(4));
         ToolSearchBar searchBox =
@@ -122,7 +123,7 @@ final class BrowserConsoleView extends LinearLayout {
         LayoutParams suggestionsParams = new LayoutParams(-1, dp(192));
         suggestionsParams.setMargins(dp(12), 0, dp(12), dp(4));
         addView(suggestionBox, suggestionsParams);
-        LinearLayout entry = new LinearLayout(context);
+        entry = new LinearLayout(context);
         entry.setGravity(Gravity.CENTER_VERTICAL);
         entry.setPadding(dp(12), dp(8), dp(12), dp(12));
         MaterialCardView editor = card();
@@ -240,6 +241,14 @@ final class BrowserConsoleView extends LinearLayout {
 
     void pageChanged() {
         if (!disposed) scheduleRender();
+    }
+
+    void compactKeyboard(boolean compact) {
+        contextPicker.setVisibility(compact ? GONE : VISIBLE);
+        searchRow.setVisibility(compact && !search.hasFocus() ? GONE : VISIBLE);
+        entry.setVisibility(compact && search.hasFocus() ? GONE : VISIBLE);
+        int lines = compact ? 2 : 4;
+        if (input.getMaxLines() != lines) input.setMaxLines(lines);
     }
 
     private void render() {
