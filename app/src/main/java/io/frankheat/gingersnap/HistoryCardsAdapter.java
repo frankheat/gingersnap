@@ -157,12 +157,9 @@ final class HistoryCardsAdapter
         hostParams.setMarginStart(showMethod ? widgets.dp(8) : 0);
         hostParams.setMarginEnd(showStatus ? widgets.dp(8) : 0);
         holder.host.setLayoutParams(hostParams);
-        boolean syntax = preferences.messageTheme() != AppSettings.MessageTheme.PLAIN;
-        holder.method.setTextColor(
-                widgets.color(
-                        syntax
-                                ? androidx.appcompat.R.attr.colorPrimary
-                                : com.google.android.material.R.attr.colorOnSurface));
+        var theme = preferences.messageTheme();
+        boolean syntax = theme != AppSettings.MessageTheme.PLAIN;
+        holder.method.setTextColor(TrafficHighlighter.methodColor(context, theme));
         holder.status.setTextColor(
                 widgets.color(
                         syntax

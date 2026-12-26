@@ -121,7 +121,7 @@ public class SyntaxFlowTest {
                 assertTrue(
                         kind.name(),
                         ColorUtils.calculateContrast(palette.color(kind), palette.background)
-                                >= 4.5);
+                                >= (dark ? 4.5 : 7.0));
         }
     }
 
@@ -294,5 +294,70 @@ public class SyntaxFlowTest {
                 AppSettings.MessageTheme.GITHUB,
                 new AppSettings(InstrumentationRegistry.getInstrumentation().getTargetContext())
                         .messageTheme());
+    }
+
+    @Test
+    public void historyHighlightsPlainTextJsonInHttp2Request() throws Exception {
+        preferences.setMessageTheme(AppSettings.MessageTheme.PETROL);
+        String body = "{\"stats\":[{\"count\":42,\"active\":false}]}";
+        var request =
+                new HttpCodec.Request(
+                        "POST",
+                        java.net.URI.create("https://example.com/stats"),
+                        List.of(new HttpCodec.Header("content-type", "text/plain;charset=UTF-8")),
+                        body.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                        HttpCodec.Protocol.HTTP_2);
+        HttpMessageView[] view = new HttpMessageView[1];
+        scenario.onActivity(
+                a -> {
+                    view[0] = new HttpMessageView(a, R.id.exchange_raw);
+                    a.addContentView(view[0], new android.view.ViewGroup.LayoutParams(-1, -1));
+                    view[0].request(request);
+                });
+        try {
+            boolean[] ready = {false};
+            for (int i = 0; i < 60; i++) {
+                scenario.onActivity(
+                        a -> {
+                            android.widget.TextView t = view[0].findViewById(R.id.exchange_raw);
+                            if (t == null || !t.getText().toString().endsWith(body)) return;
+                            Spanned text = (Spanned) t.getText();
+                            var theme =
+                                    new HttpTheme(
+                                            TrafficHighlighter.isDark(a),
+                                            AppSettings.MessageTheme.PETROL);
+                            for (var entry :
+                                    Map.of(
+                                                    "\"stats\"",
+                                                    HttpSyntax.Kind.KEY,
+                                                    "42",
+                                                    HttpSyntax.Kind.NUMBER,
+                                                    "false",
+                                                    HttpSyntax.Kind.LITERAL)
+                                            .entrySet()) {
+                                int start = text.toString().lastIndexOf(entry.getKey());
+                                var colors =
+                                        text.getSpans(
+                                                start,
+                                                start + 1,
+                                                TrafficHighlighter.SyntaxColor.class);
+                                assertEquals(1, colors.length);
+                                assertEquals(
+                                        theme.color(entry.getValue()),
+                                        colors[0].getForegroundColor());
+                            }
+                            ready[0] = true;
+                        });
+                if (ready[0]) return;
+                Thread.sleep(50);
+            }
+            fail("HTTP/2 request was not displayed");
+        } finally {
+            scenario.onActivity(
+                    a -> {
+                        view[0].dispose();
+                        ((android.view.ViewGroup) view[0].getParent()).removeView(view[0]);
+                    });
+        }
     }
 }

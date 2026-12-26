@@ -39,6 +39,7 @@ final class HttpMessageView extends LinearLayout {
     private MessageMatches found;
     private int foundAt = -1, findBase;
     private HttpMessageDocument document = HttpMessageDocument.text("");
+    private HttpSyntax.Index syntax;
     private final TextView captureNotice;
     private final RecyclerView list;
     private final MaterialButton options;
@@ -449,6 +450,7 @@ final class HttpMessageView extends LinearLayout {
         Response res = response;
         boolean body = bodyOnly;
         var selected = mode;
+        var theme = new AppSettings(getContext()).messageTheme();
         Scroll restore = nextScroll;
         long scrollTicket = scrollGeneration;
         nextScroll = null;
@@ -483,10 +485,27 @@ final class HttpMessageView extends LinearLayout {
                                                     ? HttpMessageDocument.requestBody(req, selected)
                                                     : HttpMessageDocument.request(req, selected);
                             if (Thread.currentThread().isInterrupted()) return;
+                            HttpSyntax.Index index = null;
+                            if (selected != HttpMessageDocument.Mode.HEX
+                                    && theme != AppSettings.MessageTheme.PLAIN) {
+                                String type =
+                                        body
+                                                ? header(
+                                                        res != null ? res.headers() : req.headers(),
+                                                        "Content-Type")
+                                                : null;
+                                index =
+                                        new HttpSyntax.Index(
+                                                ready.allText(),
+                                                type,
+                                                theme == AppSettings.MessageTheme.PETROL);
+                            }
+                            if (Thread.currentThread().isInterrupted()) return;
+                            HttpSyntax.Index readyIndex = index;
                             post(
                                     () -> {
                                         if (current == revision) {
-                                            setDocument(ready);
+                                            setDocument(ready, readyIndex);
                                             if (restore != null && scrollTicket == scrollGeneration)
                                                 ((LinearLayoutManager) list.getLayoutManager())
                                                         .scrollToPositionWithOffset(
@@ -498,6 +517,11 @@ final class HttpMessageView extends LinearLayout {
     }
 
     private void setDocument(HttpMessageDocument value) {
+        setDocument(value, null);
+    }
+
+    private void setDocument(HttpMessageDocument value, HttpSyntax.Index index) {
+        syntax = index;
         document = value;
         adapter.notifyDataSetChanged();
         list.scrollToPosition(0);
@@ -570,7 +594,8 @@ final class HttpMessageView extends LinearLayout {
             int part = position - (inlineHeader == null ? 0 : 1),
                     offset = inlineHeader == null ? 0 : headerLines - document.firstLine(0);
             holder.text.setId(part == 0 ? rawId : View.NO_ID);
-            holder.text.setText(document.chunk(part));
+            TrafficHighlighter.setChunk(
+                    holder.text, document.chunk(part), syntax, document.chunkOffset(part));
             holder.text.numbering(
                     mode != HttpMessageDocument.Mode.HEX && (request != null || response != null),
                     document.firstLine(part) + offset,

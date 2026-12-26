@@ -225,4 +225,35 @@ public class HistoryUiPagingFlowTest {
         assertEquals(1, changedRows.get());
         scenario.onActivity(a -> adapter(a).unregisterAdapterDataObserver(observer));
     }
+
+    @Test
+    public void historyMethodFollowsEditorThemeOnRebind() {
+        var original = settings.messageTheme();
+        try {
+            scenario.onActivity(
+                    a -> {
+                        RecyclerView list = a.findViewById(R.id.history_list);
+                        HistoryCardsAdapter cards = (HistoryCardsAdapter) list.getAdapter();
+                        var holder = cards.onCreateViewHolder(list, cards.getItemViewType(0));
+                        for (var theme : AppSettings.MessageTheme.values()) {
+                            settings.setMessageTheme(theme);
+                            cards.onBindViewHolder(holder, 0);
+                            android.widget.TextView method =
+                                    holder.itemView.findViewById(R.id.history_card_method);
+                            int expected =
+                                    theme == AppSettings.MessageTheme.PLAIN
+                                            ? com.google.android.material.color.MaterialColors
+                                                    .getColor(
+                                                            method,
+                                                            com.google.android.material.R.attr
+                                                                    .colorOnSurface)
+                                            : new HttpTheme(TrafficHighlighter.isDark(a), theme)
+                                                    .color(HttpSyntax.Kind.METHOD);
+                            assertEquals(theme.name(), expected, method.getCurrentTextColor());
+                        }
+                    });
+        } finally {
+            settings.setMessageTheme(original);
+        }
+    }
 }

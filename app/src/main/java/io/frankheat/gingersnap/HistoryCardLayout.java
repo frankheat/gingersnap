@@ -75,15 +75,13 @@ final class HistoryCardLayout {
                     code,
                     exchange.state());
         SpannableStringBuilder text = new SpannableStringBuilder();
-        boolean highlight =
-                new AppSettings(context).messageTheme() != AppSettings.MessageTheme.PLAIN;
+        var theme = new AppSettings(context).messageTheme();
+        boolean highlight = theme != AppSettings.MessageTheme.PLAIN;
         if (method) {
             text.append(exchange.request().method());
             if (highlight)
                 text.setSpan(
-                        new ForegroundColorSpan(
-                                com.google.android.material.color.MaterialColors.getColor(
-                                        context, androidx.appcompat.R.attr.colorPrimary, 0)),
+                        new ForegroundColorSpan(TrafficHighlighter.methodColor(context, theme)),
                         0,
                         text.length(),
                         Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

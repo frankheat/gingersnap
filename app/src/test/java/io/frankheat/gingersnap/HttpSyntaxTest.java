@@ -156,9 +156,30 @@ public class HttpSyntaxTest {
     }
 
     @Test
-    public void explicitlyPlainTextDoesNotBecomeJson() {
-        String raw = "HTTP/1.1 200 OK\nContent-Type: text/plain\n\n{\"ok\":true}";
-        assertFalse(has(raw, "\"ok\"", Kind.KEY));
+    public void browserBeaconsWithPlainTextHeadersStillHighlightJson() {
+        String body = "{\"stats\":[{\"count\":42,\"active\":false}]}";
+        for (String line : List.of("POST /stats HTTP/2", "HTTP/2 200 OK")) {
+            String raw = line + "\r\ncontent-type: text/plain;charset=UTF-8\r\n\r\n" + body;
+            assertTrue(has(raw, "\"stats\"", Kind.KEY));
+            assertTrue(has(raw, "false", Kind.LITERAL));
+            var index = new Index(raw, null, true);
+            assertEquals(Kind.NUMBER, index.slice(raw.indexOf("42"), 2).get(0).kind());
+        }
+        String array = "\ufeff  [" + body + "]\n";
+        assertEquals(
+                Kind.KEY,
+                new Index(array, "TEXT/PLAIN", true)
+                        .slice(array.indexOf("\"stats\""), 1)
+                        .get(0)
+                        .kind());
+    }
+
+    @Test
+    public void plainTextNeedsACompleteJsonContainer() {
+        for (String body :
+                List.of("true", "42", "[INFO] 42", "{\"x\":1} extra", "{\"x\":", "[1,]")) {
+            assertTrue(new Index(body, "text/plain", true).slice(0, body.length()).isEmpty());
+        }
     }
 
     @Test
@@ -191,5 +212,48 @@ public class HttpSyntaxTest {
         String before = new String(raw);
         tokenize(raw);
         assertEquals(before, raw);
+    }
+
+    @Test
+    public void virtualizedHtmlKeepsAttributesAndValuesAcrossBoundaries() {
+        String body =
+                "<link href=\""
+                        + "a".repeat(9000)
+                        + "\" rel=modulepreload>\n<!--"
+                        + "b".repeat(5000)
+                        + "--><meta name=\"app\">";
+        String raw = "HTTP/2 200 OK\r\nContent-Type: text/html\r\n\r\n" + body;
+        for (String source : List.of(raw, body)) {
+            var index =
+                    new Index(
+                            source, source.equals(body) ? "TEXT/HTML; charset=UTF-8" : null, true);
+            assertEquals(List.of(new Token(0, 4096, Kind.STRING)), index.slice(4096, 4096));
+            for (var entry :
+                    Map.of(
+                                    "rel",
+                                    Kind.ATTRIBUTE,
+                                    "modulepreload",
+                                    Kind.STRING,
+                                    "meta",
+                                    Kind.TAG,
+                                    "name",
+                                    Kind.ATTRIBUTE,
+                                    "bbbb",
+                                    Kind.COMMENT)
+                            .entrySet()) {
+                int at = source.indexOf(entry.getKey());
+                assertEquals(entry.getValue(), index.slice(at, 1).get(0).kind());
+            }
+        }
+    }
+
+    @Test
+    public void indexedJsonContinuesBeyondInteractiveLexerLimits() {
+        String source = "[" + "{\"value\":42},".repeat(25000) + "{\"done\":true}]";
+        int start = source.indexOf("\"done\"");
+        var index = new Index(source, "application/problem+json", true);
+        assertEquals(Kind.KEY, index.slice(start, 6).get(0).kind());
+        assertEquals(Kind.LITERAL, index.slice(start + 7, 4).get(0).kind());
+        assertEquals(Kind.KEY, new Index(source, "text/plain", true).slice(start, 6).get(0).kind());
     }
 }

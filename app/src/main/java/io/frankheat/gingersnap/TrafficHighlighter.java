@@ -34,6 +34,21 @@ public final class TrafficHighlighter {
             view.setTag(R.id.traffic_highlighter, new Binding(view));
     }
 
+    static void setChunk(TextView view, String text, HttpSyntax.Index index, int offset) {
+        Binding binding = (Binding) view.getTag(R.id.traffic_highlighter);
+        binding.chunkTokens = index == null ? null : index.slice(offset, text.length());
+        view.setText(text);
+    }
+
+    static int methodColor(Context context, AppSettings.MessageTheme theme) {
+        if (theme == AppSettings.MessageTheme.PLAIN)
+            return MaterialColors.getColor(
+                    context,
+                    com.google.android.material.R.attr.colorOnSurface,
+                    "Material theme required");
+        return new HttpTheme(isDark(context), theme).color(HttpSyntax.Kind.METHOD);
+    }
+
     public static CharSequence summary(
             Context context, String method, String host, Integer code, String state) {
         SpannableString value =
@@ -41,14 +56,11 @@ public final class TrafficHighlighter {
                         method + "   " + host + "   ·   " + (code == null ? state : code));
         AppSettings.MessageTheme theme = new AppSettings(context).messageTheme();
         if (theme == AppSettings.MessageTheme.PLAIN) return value;
-        int primary =
-                MaterialColors.getColor(
-                        context, androidx.appcompat.R.attr.colorPrimary, "Material theme required");
         int error =
                 MaterialColors.getColor(
                         context, androidx.appcompat.R.attr.colorError, "Material theme required");
         value.setSpan(
-                new ForegroundColorSpan(primary),
+                new ForegroundColorSpan(methodColor(context, theme)),
                 0,
                 method.length(),
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -67,6 +79,7 @@ public final class TrafficHighlighter {
         final Palette palette;
         final Handler main = new Handler(Looper.getMainLooper());
         final AppSettings.MessageTheme theme;
+        List<HttpSyntax.Token> chunkTokens;
         long generation;
         Future<?> job;
         final Runnable parse = this::parse;
@@ -121,6 +134,10 @@ public final class TrafficHighlighter {
             // Paint the visible beginning in the same frame as setText; large messages
             // still receive their complete analysis on the bounded background executor.
             CharSequence value = view.getText();
+            if (chunkTokens != null && value instanceof Spannable spans) {
+                apply(spans, chunkTokens, spans.length());
+                return;
+            }
             int limit = Math.min(value.length(), 8192);
             if (value instanceof Spannable spans) {
                 List<HttpSyntax.Token> tokens = tokenize(value.subSequence(0, limit).toString());

@@ -26,7 +26,7 @@ final class MessageLineGutter {
         int surface = TrafficHighlighter.editorBackground(view.getContext());
         foreground =
                 petrol
-                        ? (TrafficHighlighter.isDark(view.getContext()) ? 0xff849b9d : 0xff586c6d)
+                        ? (TrafficHighlighter.isDark(view.getContext()) ? 0xff849b9d : 0xff455361)
                         : MaterialColors.getColor(
                                 view, com.google.android.material.R.attr.colorOnSurfaceVariant);
         background = petrol ? surface : ColorUtils.blendARGB(surface, foreground, .055f);

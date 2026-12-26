@@ -74,9 +74,34 @@ public final class HttpSyntax {
     }
 
     static List<Token> tokenize(String source, boolean highlightQuery) {
-        Scanner scanner = new Scanner(source);
+        Scanner scanner = new Scanner(source, null);
         scanner.message(highlightQuery);
         return List.copyOf(scanner.tokens);
+    }
+
+    // One byte per displayed UTF-16 unit. The formatter scans once, even when a string,
+    // comment or embedded script spans several recycled views. Only visible spans become objects.
+    static final class Index {
+        private static final Kind[] KINDS = Kind.values();
+        private final byte[] styles;
+
+        Index(String source, String bodyType, boolean highlightQuery) {
+            styles = new byte[source.length()];
+            Scanner scanner = new Scanner(source, styles);
+            if (bodyType == null) scanner.message(highlightQuery);
+            else scanner.body(0, bodyType.toLowerCase(Locale.ROOT));
+        }
+
+        List<Token> slice(int offset, int length) {
+            List<Token> result = new ArrayList<>();
+            for (int i = offset; i < offset + length; ) {
+                int start = i;
+                byte style = styles[i++];
+                while (i < offset + length && styles[i] == style) i++;
+                if (style != 0) result.add(new Token(start - offset, i - offset, KINDS[style - 1]));
+            }
+            return result;
+        }
     }
 
     public static Kind status(int code) {
@@ -95,9 +120,12 @@ public final class HttpSyntax {
         final int limit;
         final List<Token> tokens = new ArrayList<>();
 
-        Scanner(String text) {
+        final byte[] styles;
+
+        Scanner(String text, byte[] styles) {
+            this.styles = styles;
             this.text = text;
-            limit = Math.min(text.length(), MAX_CHARS);
+            limit = styles == null ? Math.min(text.length(), MAX_CHARS) : text.length();
         }
 
         boolean available() {
@@ -105,8 +133,9 @@ public final class HttpSyntax {
         }
 
         void add(int start, int end, Kind kind) {
-            if (start >= 0 && end > start && end <= limit && available())
-                tokens.add(new Token(start, end, kind));
+            if (start < 0 || end <= start || end > limit || !available()) return;
+            if (styles == null) tokens.add(new Token(start, end, kind));
+            else Arrays.fill(styles, start, end, (byte) (kind.ordinal() + 1));
         }
 
         int lineEnd(int at) {
@@ -201,12 +230,25 @@ public final class HttpSyntax {
                 }
                 pos = rawEnd + 1;
             }
+            body(pos, type);
+        }
+
+        void body(int pos, String type) {
             if (pos >= limit || !available()) return;
+            int separator = type.indexOf(';');
+            if (separator >= 0) type = type.substring(0, separator).trim();
             int first = spaces(pos, limit);
+            if (first < limit && text.charAt(first) == '\ufeff') first = spaces(first + 1, limit);
+            boolean container =
+                    first < limit && (text.charAt(first) == '{' || text.charAt(first) == '[');
+            // Browser beacons often carry JSON in text/plain. Only override that hint
+            // for a complete object or array, never a log line or an incomplete edit.
             if (type.contains("json")
-                    || (type.isEmpty()
-                            && first < limit
-                            && (text.charAt(first) == '{' || text.charAt(first) == '[')))
+                    || (container
+                            && (type.isEmpty()
+                                    || (type.equals("text/plain")
+                                            && limit == text.length()
+                                            && HttpMessageDocument.validJsonAt(text, first)))))
                 code(pos, limit, 0);
             else if (type.contains("html") || type.contains("xml")) markup(pos, limit);
             else if (type.contains("x-www-form-urlencoded")) pairs(pos, limit, '&');
@@ -245,7 +287,8 @@ public final class HttpSyntax {
             while (pos < end && available()) {
                 int next = text.indexOf(delimiter, pos);
                 if (next < 0 || next > end) next = end;
-                int equal = text.indexOf('=', pos);
+                int equal = pos;
+                while (equal < next && text.charAt(equal) != '=') equal++;
                 int keyStart = spaces(pos, next);
                 if (equal >= keyStart && equal < next) {
                     add(keyStart, equal, Kind.KEY);
@@ -371,9 +414,20 @@ public final class HttpSyntax {
                         break;
                     }
                     if (c == '"' || c == '\'') {
-                        int stop = quoted(pos, end);
+                        int stop = pos + 1;
+                        while (stop < end && text.charAt(stop++) != c) {}
                         add(pos, stop, Kind.STRING);
                         pos = stop;
+                    } else if (c == '=') {
+                        add(pos, pos + 1, Kind.PUNCTUATION);
+                        pos = spaces(pos + 1, end);
+                        if (pos < end && text.charAt(pos) != '"' && text.charAt(pos) != '\'') {
+                            int value = pos;
+                            while (pos < end
+                                    && !Character.isWhitespace(text.charAt(pos))
+                                    && text.charAt(pos) != '>') pos++;
+                            add(value, pos, Kind.STRING);
+                        }
                     } else if (identifier(c) || c == ':') {
                         int stop = pos + 1;
                         while (stop < end
@@ -382,7 +436,7 @@ public final class HttpSyntax {
                         add(pos, stop, Kind.ATTRIBUTE);
                         pos = stop;
                     } else {
-                        if (c == '=' || c == '/' || c == '?') add(pos, pos + 1, Kind.PUNCTUATION);
+                        if (c == '/' || c == '?') add(pos, pos + 1, Kind.PUNCTUATION);
                         pos++;
                     }
                 }

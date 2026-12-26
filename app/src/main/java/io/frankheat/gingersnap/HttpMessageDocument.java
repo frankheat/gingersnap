@@ -302,7 +302,7 @@ final class HttpMessageDocument {
         String input = source.trim();
         if (input.isEmpty()
                 || input.charAt(0) != '{' && input.charAt(0) != '['
-                || !JsonCheck.valid(input)) return source;
+                || !validJsonAt(input, 0)) return source;
         StringBuilder out = new StringBuilder();
         ArrayDeque<Character> stack = new ArrayDeque<>();
         boolean quoted = false, escaped = false;
@@ -351,6 +351,10 @@ final class HttpMessageDocument {
         return quoted || !stack.isEmpty() || depth != 0 ? source : out.toString();
     }
 
+    static boolean validJsonAt(String text, int start) {
+        return JsonCheck.valid(text, start);
+    }
+
     /** Validate before formatting, so malformed JSON is never silently repaired in Pretty. */
     private static final class JsonCheck {
         final String text;
@@ -360,9 +364,10 @@ final class HttpMessageDocument {
             this.text = text;
         }
 
-        static boolean valid(String text) {
+        static boolean valid(String text, int start) {
             try {
                 JsonCheck check = new JsonCheck(text);
+                check.offset = start;
                 check.value(0);
                 check.space();
                 return check.offset == text.length();
