@@ -714,7 +714,7 @@ public final class SettingsView extends ScrollView {
         themes.setSingleSelection(true);
         themes.setSelectionRequired(true);
         themes.setSaveFromParentEnabled(false);
-        int[] syntaxIds = {R.id.syntax_github, R.id.syntax_plain};
+        int[] syntaxIds = {R.id.syntax_petrol, R.id.syntax_github, R.id.syntax_plain};
         for (var value : AppSettings.MessageTheme.values()) {
             Chip chip =
                     new Chip(
@@ -759,7 +759,7 @@ public final class SettingsView extends ScrollView {
         gap(syntax, 16);
         MaterialTextView preview =
                 text(
-                        "POST /api/items HTTP/2\nContent-Type: application/json\n\n{\"name\":\"Gingersnap\",\"active\":true}",
+                        "POST /api/items?page=2&sort=name HTTP/2\nContent-Type: application/json\n\n{\"name\":\"Gingersnap\",\"active\":true}",
                         12,
                         false);
         preview.setId(R.id.syntax_preview);
@@ -830,26 +830,25 @@ public final class SettingsView extends ScrollView {
             preview = editor;
         }
         preview.setId(R.id.settings_font_family_preview);
-        preview.setTypeface(
-                ui
-                        ? AppFonts.load(getContext(), resources[selected[0]])
-                        : AppFonts.editor(
-                                getContext(),
-                                AppSettings.EditorFont.values()[selected[0]],
-                                settings.editorWeight()));
+        Runnable updateFont =
+                () -> {
+                    if (ui)
+                        preview.setTypeface(AppFonts.load(getContext(), resources[selected[0]]));
+                    else {
+                        var family = AppSettings.EditorFont.values()[selected[0]];
+                        preview.setTypeface(
+                                AppFonts.editor(
+                                        getContext(), family, settings.editorWeight(family)));
+                    }
+                };
+        updateFont.run();
         body.addView(preview, new LinearLayout.LayoutParams(-1, -2));
         choices.setOnCheckedChangeListener(
                 (group, id) -> {
                     for (int i = 0; i < ids.length; i++)
                         if (ids[i] == id) {
                             selected[0] = i;
-                            preview.setTypeface(
-                                    ui
-                                            ? AppFonts.load(getContext(), resources[i])
-                                            : AppFonts.editor(
-                                                    getContext(),
-                                                    AppSettings.EditorFont.values()[i],
-                                                    settings.editorWeight()));
+                            updateFont.run();
                             break;
                         }
                 });
@@ -890,6 +889,7 @@ public final class SettingsView extends ScrollView {
         choices.setOrientation(LinearLayout.VERTICAL);
         choices.setId(R.id.settings_weight_choices);
         body.addView(choices, new LinearLayout.LayoutParams(-1, -2));
+        var family = settings.editorFont();
         var values = AppSettings.EditorWeight.values();
         int[] ids = new int[values.length], selected = {settings.editorWeight().ordinal()};
         for (int i = 0; i < values.length; i++) {
@@ -898,6 +898,7 @@ public final class SettingsView extends ScrollView {
             ids[i] = View.generateViewId();
             choice.setId(ids[i]);
             choice.setText(values[i].label);
+            if (!family.supports(values[i])) choice.setVisibility(View.GONE);
             choice.setTextSize(16);
             choice.setMinHeight(dp(56));
             choices.addView(choice, new RadioGroup.LayoutParams(-1, -2));
@@ -907,7 +908,7 @@ public final class SettingsView extends ScrollView {
         var preview = new NumberedMessageTextView(getContext());
         preview.setId(R.id.settings_weight_preview);
         preview.setText(
-                "POST /api/items HTTP/2\nHost: example.com\nContent-Type: application/json\n\n{\n  \"name\": \"Gingersnap\",\n  \"enabled\": true\n}");
+                "POST /api/items?page=2&sort=name HTTP/2\nHost: example.com\nContent-Type: application/json\n\n{\n  \"name\": \"Gingersnap\",\n  \"enabled\": true\n}");
         preview.numbering(true, 1, true, 8, false);
         preview.setPadding(dp(12), dp(12), dp(12), dp(12));
         TrafficHighlighter.attach(preview);

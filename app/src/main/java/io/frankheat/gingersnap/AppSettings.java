@@ -21,11 +21,16 @@ public final class AppSettings {
     }
 
     public enum EditorFont {
+        DEJAVU_MONO("DejaVu Sans Mono", R.font.dejavusansmono),
         ROBOTO_MONO("Roboto Mono", R.font.robotomono_family),
         JETBRAINS_MONO("JetBrains Mono", R.font.jetbrainsmono_family),
         IBM_PLEX_MONO("IBM Plex Mono", R.font.ibmplexmono);
         public final String label;
         public final int resource;
+
+        boolean supports(EditorWeight weight) {
+            return this != DEJAVU_MONO || weight != EditorWeight.MEDIUM;
+        }
 
         EditorFont(String label, int resource) {
             this.label = label;
@@ -46,9 +51,17 @@ public final class AppSettings {
     }
 
     public EditorWeight editorWeight() {
+        return editorWeight(editorFont());
+    }
+
+    EditorWeight editorWeight(EditorFont family) {
         try {
-            return EditorWeight.valueOf(
-                    preferences.getString("editor_font_weight", EditorWeight.REGULAR.name()));
+            var stored =
+                    EditorWeight.valueOf(
+                            preferences.getString(
+                                    "editor_font_weight", EditorWeight.REGULAR.name()));
+            // Keep the stored weight for families that support it.
+            return family.supports(stored) ? stored : EditorWeight.REGULAR;
         } catch (IllegalArgumentException | ClassCastException | NullPointerException e) {
             return EditorWeight.REGULAR;
         }
@@ -72,9 +85,9 @@ public final class AppSettings {
     public EditorFont editorFont() {
         try {
             return EditorFont.valueOf(
-                    preferences.getString("editor_font", EditorFont.ROBOTO_MONO.name()));
+                    preferences.getString("editor_font", EditorFont.DEJAVU_MONO.name()));
         } catch (IllegalArgumentException | NullPointerException e) {
-            return EditorFont.ROBOTO_MONO;
+            return EditorFont.DEJAVU_MONO;
         }
     }
 
@@ -93,6 +106,7 @@ public final class AppSettings {
     }
 
     public enum MessageTheme {
+        PETROL(R.string.settings_syntax_petrol),
         GITHUB(R.string.settings_syntax_github),
         PLAIN(R.string.settings_syntax_plain);
         public final int label;
@@ -302,11 +316,11 @@ public final class AppSettings {
 
     public MessageTheme messageTheme() {
         try {
-            String stored = preferences.getString("message_theme", MessageTheme.GITHUB.name());
+            String stored = preferences.getString("message_theme", MessageTheme.PETROL.name());
             if ("ADAPTIVE".equals(stored) || "MONOKAI".equals(stored)) return MessageTheme.GITHUB;
             return MessageTheme.valueOf(stored);
         } catch (IllegalArgumentException e) {
-            return MessageTheme.GITHUB;
+            return MessageTheme.PETROL;
         }
     }
 

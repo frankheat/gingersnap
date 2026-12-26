@@ -18,6 +18,10 @@ final class NotesPreviewFonts {
 
     static int editor(AppSettings.EditorFont font, AppSettings.EditorWeight weight) {
         return switch (font) {
+            case DEJAVU_MONO ->
+                    weight == AppSettings.EditorWeight.BOLD
+                            ? R.font.dejavusansmono_bold
+                            : R.font.dejavusansmono;
             case ROBOTO_MONO -> R.font.robotomono;
             case JETBRAINS_MONO -> R.font.jetbrainsmono;
             case IBM_PLEX_MONO ->

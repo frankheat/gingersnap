@@ -207,14 +207,7 @@ final class ScreenWidgets {
         field.setFilters(new InputFilter[] {new InputFilter.LengthFilter(4 * 1024 * 1024)});
         field.setContentDescription(context.getString(R.string.ui_http_request));
         field.setPadding(dp(12), dp(8), dp(12), dp(8));
-        boolean dark =
-                (context.getResources().getConfiguration().uiMode
-                                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-                        == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-        field.setBackgroundColor(
-                preferences.messageTheme() == AppSettings.MessageTheme.PLAIN
-                        ? color(com.google.android.material.R.attr.colorSurface)
-                        : new HttpTheme(dark).background);
+        field.setBackgroundColor(TrafficHighlighter.editorBackground(context));
         return field;
     }
 

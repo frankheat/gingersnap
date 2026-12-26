@@ -180,14 +180,7 @@ final class IntruderView extends LinearLayout {
         ScreenWidgets.messageLineBreaks(raw);
         raw.setPadding(dp(12), dp(8), dp(12), dp(8));
         raw.setFilters(new InputFilter[] {new InputFilter.LengthFilter(RequestDraft.EDIT_LIMIT)});
-        boolean dark =
-                (getResources().getConfiguration().uiMode
-                                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-                        == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-        raw.setBackgroundColor(
-                new AppSettings(activity).messageTheme() == AppSettings.MessageTheme.PLAIN
-                        ? color(com.google.android.material.R.attr.colorSurface)
-                        : new HttpTheme(dark).background);
+        raw.setBackgroundColor(TrafficHighlighter.editorBackground(activity));
         TrafficHighlighter.attach(raw);
         raw.setOnFocusChangeListener((v, focus) -> actions.editingChanged());
         requestPage.addView(raw, new LayoutParams(-1, 0, 1));

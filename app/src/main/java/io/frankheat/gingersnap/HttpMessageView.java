@@ -143,17 +143,7 @@ final class HttpMessageView extends LinearLayout {
                     }
                 });
         {
-            boolean dark =
-                    (getResources().getConfiguration().uiMode
-                                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-                            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-            int background =
-                    new AppSettings(context).messageTheme() == AppSettings.MessageTheme.PLAIN
-                            ? com.google.android.material.color.MaterialColors.getColor(
-                                    context,
-                                    com.google.android.material.R.attr.colorSurface,
-                                    "Material theme required")
-                            : new HttpTheme(dark).background;
+            int background = TrafficHighlighter.editorBackground(context);
             list.setBackgroundColor(background);
             list.setPadding(0, dp(8), 0, dp(8));
             list.setClipToPadding(false);

@@ -22,7 +22,7 @@ public class SyntaxFlowTest {
     @Rule public final IsolatedProjectRule isolatedProject = new IsolatedProjectRule();
     private ActivityScenario<MainActivity> scenario;
     private AppSettings preferences;
-    private AppSettings.MessageTheme originalTheme;
+    private String originalTheme;
     private static final String MESSAGE =
             "POST /api/items?limit=10 HTTP/1.1\nHost: example.com\nContent-Type: application/json\n\n{\"emoji\":\"🚀\",\"active\":true,\"count\":42}";
 
@@ -34,7 +34,9 @@ public class SyntaxFlowTest {
                 .putBoolean("introduced", true)
                 .commit();
         preferences = new AppSettings(context);
-        originalTheme = preferences.messageTheme();
+        originalTheme =
+                context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                        .getString("message_theme", null);
         preferences.setMessageTheme(AppSettings.MessageTheme.GITHUB);
         scenario = ActivityScenario.launch(MainActivity.class);
         Thread.sleep(500);
@@ -53,7 +55,7 @@ public class SyntaxFlowTest {
                 .getTargetContext()
                 .getSharedPreferences("settings", Context.MODE_PRIVATE)
                 .edit()
-                .putString("message_theme", originalTheme.name())
+                .putString("message_theme", originalTheme)
                 .commit();
     }
 
@@ -74,6 +76,53 @@ public class SyntaxFlowTest {
             Thread.sleep(50);
         }
         fail("Unexpected syntax span count");
+    }
+
+    @Test
+    public void petrolIsDefaultAndHighlightsQueryWithoutEditingIt() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                .edit()
+                .remove("message_theme")
+                .apply();
+        assertEquals(AppSettings.MessageTheme.PETROL, preferences.messageTheme());
+        preferences.setMessageTheme(AppSettings.MessageTheme.GITHUB);
+        scenario.onActivity(
+                a -> {
+                    ((EditText) a.findViewById(R.id.repeater_raw)).setText(MESSAGE);
+                    ((BottomNavigationView) a.findViewById(R.id.navigation))
+                            .setSelectedItemId(R.id.nav_settings);
+                    SettingsTestNavigation.click(a, R.id.settings_editor);
+                    a.findViewById(R.id.syntax_petrol).performClick();
+                });
+        Thread.sleep(800);
+        awaitColors(true);
+        assertEquals(AppSettings.MessageTheme.PETROL, preferences.messageTheme());
+        scenario.onActivity(
+                a -> {
+                    Spanned text = ((EditText) a.findViewById(R.id.repeater_raw)).getText();
+                    assertEquals(MESSAGE, text.toString());
+                    for (String part : List.of("limit", "=", "10")) {
+                        int start = MESSAGE.indexOf(part);
+                        int end = start + part.length();
+                        var spans = text.getSpans(start, end, TrafficHighlighter.SyntaxColor.class);
+                        assertEquals(1, spans.length);
+                        assertEquals(start, text.getSpanStart(spans[0]));
+                        assertEquals(end, text.getSpanEnd(spans[0]));
+                    }
+                });
+    }
+
+    @Test
+    public void petrolColorsRemainReadableInBothModes() {
+        for (boolean dark : List.of(false, true)) {
+            var palette = new HttpTheme(dark, AppSettings.MessageTheme.PETROL);
+            for (var kind : HttpSyntax.Kind.values())
+                assertTrue(
+                        kind.name(),
+                        ColorUtils.calculateContrast(palette.color(kind), palette.background)
+                                >= 4.5);
+        }
     }
 
     @Test
@@ -119,11 +168,8 @@ public class SyntaxFlowTest {
                     assertEquals(0, editor.getText().getSpanStart(other));
                     int background =
                             new HttpTheme(
-                                            (a.getResources().getConfiguration().uiMode
-                                                            & android.content.res.Configuration
-                                                                    .UI_MODE_NIGHT_MASK)
-                                                    == android.content.res.Configuration
-                                                            .UI_MODE_NIGHT_YES)
+                                            TrafficHighlighter.isDark(a),
+                                            AppSettings.MessageTheme.GITHUB)
                                     .background;
                     Set<Integer> colors = new HashSet<>();
                     for (TrafficHighlighter.SyntaxColor color :

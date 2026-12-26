@@ -21,19 +21,15 @@ final class MessageLineGutter {
         enabled = new EditorPreferences(view.getContext()).numbers();
         paint.setTypeface(view.getTypeface());
         paint.setTextAlign(Paint.Align.RIGHT);
+        var theme = new AppSettings(view.getContext()).messageTheme();
+        boolean petrol = theme == AppSettings.MessageTheme.PETROL;
+        int surface = TrafficHighlighter.editorBackground(view.getContext());
         foreground =
-                MaterialColors.getColor(
-                        view, com.google.android.material.R.attr.colorOnSurfaceVariant);
-        boolean dark =
-                (view.getResources().getConfiguration().uiMode
-                                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-                        == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-        int surface =
-                new AppSettings(view.getContext()).messageTheme() == AppSettings.MessageTheme.PLAIN
-                        ? MaterialColors.getColor(
-                                view, com.google.android.material.R.attr.colorSurface)
-                        : new HttpTheme(dark).background;
-        background = ColorUtils.blendARGB(surface, foreground, .055f);
+                petrol
+                        ? (TrafficHighlighter.isDark(view.getContext()) ? 0xff849b9d : 0xff586c6d)
+                        : MaterialColors.getColor(
+                                view, com.google.android.material.R.attr.colorOnSurfaceVariant);
+        background = petrol ? surface : ColorUtils.blendARGB(surface, foreground, .055f);
         divider = ColorUtils.blendARGB(surface, foreground, .18f);
         update(view.getText());
     }

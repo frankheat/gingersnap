@@ -108,6 +108,12 @@ public final class TrafficHighlighter {
             changed();
         }
 
+        private List<HttpSyntax.Token> tokenize(String text) {
+            return theme == AppSettings.MessageTheme.PLAIN
+                    ? List.of()
+                    : HttpSyntax.tokenize(text, theme == AppSettings.MessageTheme.PETROL);
+        }
+
         void changed() {
             generation++;
             main.removeCallbacks(parse);
@@ -117,10 +123,7 @@ public final class TrafficHighlighter {
             CharSequence value = view.getText();
             int limit = Math.min(value.length(), 8192);
             if (value instanceof Spannable spans) {
-                List<HttpSyntax.Token> tokens =
-                        theme == AppSettings.MessageTheme.PLAIN
-                                ? List.of()
-                                : HttpSyntax.tokenize(value.subSequence(0, limit).toString());
+                List<HttpSyntax.Token> tokens = tokenize(value.subSequence(0, limit).toString());
                 apply(spans, tokens, limit);
             }
             if (value.length() > limit) main.postDelayed(parse, 100);
@@ -151,10 +154,7 @@ public final class TrafficHighlighter {
                     PARSER.submit(
                             () -> {
                                 if (Thread.currentThread().isInterrupted()) return;
-                                List<HttpSyntax.Token> tokens =
-                                        theme == AppSettings.MessageTheme.PLAIN
-                                                ? List.of()
-                                                : HttpSyntax.tokenize(snapshot);
+                                List<HttpSyntax.Token> tokens = tokenize(snapshot);
                                 if (Thread.currentThread().isInterrupted()) return;
                                 main.post(
                                         () -> {
@@ -185,16 +185,27 @@ public final class TrafficHighlighter {
         }
     }
 
+    static boolean isDark(Context context) {
+        return (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    static int editorBackground(Context context) {
+        var theme = new AppSettings(context).messageTheme();
+        return theme == AppSettings.MessageTheme.PLAIN
+                ? MaterialColors.getColor(
+                        context,
+                        com.google.android.material.R.attr.colorSurface,
+                        "Material theme required")
+                : new HttpTheme(isDark(context), theme).background;
+    }
+
     private static final class Palette {
         final int foreground, background;
         final HttpTheme colors;
 
         Palette(Context context, AppSettings.MessageTheme theme) {
-            boolean dark =
-                    (context.getResources().getConfiguration().uiMode
-                                    & Configuration.UI_MODE_NIGHT_MASK)
-                            == Configuration.UI_MODE_NIGHT_YES;
-            colors = new HttpTheme(dark);
+            colors = new HttpTheme(isDark(context), theme);
             foreground =
                     theme == AppSettings.MessageTheme.PLAIN
                             ? MaterialColors.getColor(

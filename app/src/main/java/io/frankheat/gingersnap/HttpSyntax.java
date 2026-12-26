@@ -21,6 +21,7 @@ public final class HttpSyntax {
         STRING,
         NUMBER,
         LITERAL,
+        NULL,
         PUNCTUATION,
         TAG,
         ATTRIBUTE,
@@ -69,8 +70,12 @@ public final class HttpSyntax {
                     "yield");
 
     public static List<Token> tokenize(String source) {
+        return tokenize(source, true);
+    }
+
+    static List<Token> tokenize(String source, boolean highlightQuery) {
         Scanner scanner = new Scanner(source);
-        scanner.message();
+        scanner.message(highlightQuery);
         return List.copyOf(scanner.tokens);
     }
 
@@ -138,7 +143,7 @@ public final class HttpSyntax {
             return end;
         }
 
-        void message() {
+        void message(boolean highlightQuery) {
             int start = 0, end = 0;
             boolean found = false;
             // A Repeater response may have a short metadata line before the HTTP message.
@@ -164,7 +169,8 @@ public final class HttpSyntax {
                         && matches(third, "HTTP/")
                         && validMethod(start, first)) {
                     add(start, first, Kind.METHOD);
-                    add(second, secondEnd, Kind.TARGET);
+                    if (highlightQuery) url(second, secondEnd);
+                    else add(second, secondEnd, Kind.TARGET);
                     add(third, end, Kind.VERSION);
                     found = true;
                     break;
@@ -314,7 +320,8 @@ public final class HttpSyntax {
                     while (stop < end && identifier(text.charAt(stop))) stop++;
                     String word = text.substring(pos, stop);
                     int after = spaces(stop, end);
-                    if (word.equals("true") || word.equals("false") || word.equals("null"))
+                    if (word.equals("null")) add(pos, stop, Kind.NULL);
+                    else if (word.equals("true") || word.equals("false"))
                         add(pos, stop, Kind.LITERAL);
                     else if (language == 1 && KEYWORDS.contains(word)) add(pos, stop, Kind.KEYWORD);
                     else if (language == 2 && after < end && text.charAt(after) == ':')

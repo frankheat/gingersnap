@@ -19,6 +19,7 @@
     <item type="id" name="theme_mode_system"/><item type="id" name="theme_mode_light"/><item type="id" name="theme_mode_dark"/>
     <item type="id" name="settings_https_setup"/>
     <item type="id" name="traffic_highlighter"/><item type="id" name="syntax_preview"/>
+    <item type="id" name="syntax_petrol"/>
     <item type="id" name="syntax_github"/><item type="id" name="syntax_plain"/>
     <item type="id" name="projects_screen"/><item type="id" name="project_create"/><item type="id" name="project_name"/>
     <item type="id" name="browser_new_tab"/><item type="id" name="browser_tabs"/>

@@ -90,6 +90,7 @@
     <string name="settings_mode_dark">Dark</string>
     <string name="settings_https_certificates">HTTPS certificates</string>
     <string name="settings_syntax_theme">Syntax theme</string>
+    <string name="settings_syntax_petrol">Petrol</string>
     <string name="settings_syntax_github">GitHub</string>
     <string name="settings_syntax_plain">Plain text</string>
     <string name="projects_title">Projects</string>

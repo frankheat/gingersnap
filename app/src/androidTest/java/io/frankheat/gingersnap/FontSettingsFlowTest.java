@@ -184,7 +184,9 @@ public class FontSettingsFlowTest {
                         d.getButton(DialogInterface.BUTTON_NEUTRAL).performClick();
                         assertEquals(
                                 choices.getChildAt(0).getId(), choices.getCheckedRadioButtonId());
-                        assertEquals(original, preview.getTypeface());
+                        assertEquals(
+                                ui ? original : AppFonts.load(a, R.font.dejavusansmono),
+                                preview.getTypeface());
                         d.getButton(DialogInterface.BUTTON_NEGATIVE).performClick();
                     });
         }
@@ -226,7 +228,7 @@ public class FontSettingsFlowTest {
             }
             assertEquals("Material control font " + id, widths[0], widths[1], .1f);
         }
-        selectFamily(false, 1, true);
+        selectFamily(false, AppSettings.EditorFont.JETBRAINS_MONO.ordinal(), true);
         awaitTypeface(true, R.font.jetbrainsmono_family);
         awaitTypeface(false, R.font.inter_family);
         scenario.recreate();
@@ -249,8 +251,10 @@ public class FontSettingsFlowTest {
         assertEquals(13, settings.editorFontSize());
         selectFamily(true, 2, true);
         awaitTypeface(false, R.font.manrope_family);
-        selectFamily(false, 2, true);
+        selectFamily(false, AppSettings.EditorFont.IBM_PLEX_MONO.ordinal(), true);
         awaitTypeface(true, R.font.ibmplexmono);
+        selectFamily(false, AppSettings.EditorFont.DEJAVU_MONO.ordinal(), true);
+        awaitTypeface(true, R.font.dejavusansmono);
     }
 
     @Test
@@ -267,6 +271,7 @@ public class FontSettingsFlowTest {
         String store = "font-family-preferences-" + UUID.randomUUID();
         try {
             AppSettings p = new AppSettings(context(), store);
+            assertEquals(AppSettings.EditorFont.DEJAVU_MONO, p.editorFont());
             p.setUiFont(AppSettings.UiFont.MANROPE);
             p.setEditorFont(AppSettings.EditorFont.IBM_PLEX_MONO);
             AppSettings loaded = new AppSettings(context(), store);
@@ -279,7 +284,7 @@ public class FontSettingsFlowTest {
                     .putString("editor_font", "removed")
                     .commit();
             assertEquals(AppSettings.UiFont.ROBOTO, p.uiFont());
-            assertEquals(AppSettings.EditorFont.ROBOTO_MONO, p.editorFont());
+            assertEquals(AppSettings.EditorFont.DEJAVU_MONO, p.editorFont());
         } finally {
             context().deleteSharedPreferences(store);
         }
@@ -479,7 +484,7 @@ public class FontSettingsFlowTest {
                 });
         assertArrayEquals(ca, session.ca.encoded());
         assertSame(engine, session.engine);
-        selectFamily(false, 2, true);
+        selectFamily(false, AppSettings.EditorFont.IBM_PLEX_MONO.ordinal(), true);
         waitWeight(500);
         weightChoice(AppSettings.EditorWeight.BOLD, true);
         waitWeight(700);
@@ -515,6 +520,7 @@ public class FontSettingsFlowTest {
         for (var family : AppSettings.EditorFont.values()) {
             long previous = 0;
             for (var weight : AppSettings.EditorWeight.values()) {
+                if (!family.supports(weight)) continue;
                 var face = AppFonts.editor(context(), family, weight);
                 android.graphics.Paint paint =
                         new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -546,6 +552,8 @@ public class FontSettingsFlowTest {
             AppSettings p = new AppSettings(context(), name);
             assertEquals(AppSettings.EditorWeight.REGULAR, p.editorWeight());
             p.setEditorWeight(AppSettings.EditorWeight.MEDIUM);
+            assertEquals(AppSettings.EditorWeight.REGULAR, p.editorWeight());
+            p.setEditorFont(AppSettings.EditorFont.ROBOTO_MONO);
             assertEquals(
                     AppSettings.EditorWeight.MEDIUM,
                     new AppSettings(context(), name).editorWeight());

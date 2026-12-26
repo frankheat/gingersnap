@@ -4,7 +4,7 @@ import android.content.Context;
 import android.graphics.Typeface;
 import androidx.core.content.res.ResourcesCompat;
 
-/** Bundled Google Fonts: no network, provider or extra account is needed at runtime. */
+/** Bundled fonts: no network, provider or extra account is needed at runtime. */
 final class AppFonts {
     private AppFonts() {}
 
@@ -20,6 +20,12 @@ final class AppFonts {
     static Typeface editor(
             Context context, AppSettings.EditorFont family, AppSettings.EditorWeight weight) {
         if (weight == AppSettings.EditorWeight.REGULAR) return load(context, family.resource);
+        if (family == AppSettings.EditorFont.DEJAVU_MONO)
+            return load(
+                    context,
+                    weight == AppSettings.EditorWeight.BOLD
+                            ? R.font.dejavusansmono_bold
+                            : R.font.dejavusansmono);
         if (family == AppSettings.EditorFont.IBM_PLEX_MONO)
             return load(
                     context,

@@ -12,7 +12,8 @@ Gingersnap’s [GPL-3.0-only license](../LICENSE) covers original work. Dependen
 | [RE2/J 1.8](https://github.com/google/re2j/tree/re2j-1.8) by Google and contributors, used for linear-time matching in Intruder extractors (`com.google.re2j:re2j:1.8`) | [BSD-3-Clause](../app/src/main/assets/licenses/re2j-LICENSE.txt) |
 | [Android core library desugaring](https://github.com/google/desugar_jdk_libs) | [GPLv2 with Classpath Exception and BSD-3-Clause configuration](../app/src/main/assets/licenses/desugar-LICENSE.txt) |
 | Material Symbols | [Apache-2.0 and adaptations](#material-symbols) |
-| Interface and editor fonts | [SIL Open Font License 1.1 and sources](#google-fonts) |
+| DejaVu Sans Mono | [Bitstream Vera notice](../app/src/main/assets/licenses/dejavu-LICENSE.txt) |
+| Google Fonts | [SIL Open Font License 1.1 and sources](#google-fonts) |
 | HTTP syntax colors adapted from [highlight.js GitHub themes](#syntax-colors) | [BSD-3-Clause](../app/src/main/assets/licenses/highlightjs-LICENSE.txt) |
 
 ## Material Symbols
@@ -28,6 +29,10 @@ retaining the original outer outline to keep the count legible.
 Directional navigation and send symbols support automatic RTL mirroring.
 
 Website favicons remain content provided by their respective websites.
+
+## DejaVu Sans Mono
+
+The default editor font is [DejaVu Sans Mono 2.37](https://dejavu-fonts.github.io/). The app bundles the original Regular and Bold files as `dejavusansmono.ttf` and `dejavusansmono_bold.ttf`. The [license notice](../app/src/main/assets/licenses/dejavu-LICENSE.txt) ships in the APK.
 
 ## Google Fonts
 

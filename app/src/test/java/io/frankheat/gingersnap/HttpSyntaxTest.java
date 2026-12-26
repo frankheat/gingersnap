@@ -12,17 +12,47 @@ public class HttpSyntaxTest {
     }
 
     @Test
+    public void queryDelimitersStayEncodedAndGithubKeepsOneTarget() {
+        String target = "/shop?tag=a%26b&tag=x=y&empty=&flag";
+        String raw = "GET " + target + " HTTP/1.1\r\n\r\n";
+        assertTrue(has(raw, "a%26b", Kind.STRING));
+        assertTrue(has(raw, "x=y", Kind.STRING));
+        assertTrue(has(raw, "flag", Kind.KEY));
+        assertTrue(has(raw, "empty", Kind.KEY));
+        var github = tokenize(raw, false);
+        assertEquals(3, github.size());
+        assertEquals(new Token(4, 4 + target.length(), Kind.TARGET), github.get(1));
+    }
+
+    @Test
+    public void petrolSeparatesJsonValuesAndUsesTheApprovedDarkColors() {
+        var theme = new HttpTheme(true, AppSettings.MessageTheme.PETROL);
+        assertEquals(0xff102023, theme.background);
+        assertEquals(0xffffa3bc, theme.color(Kind.KEY));
+        assertEquals(0xfffff8ed, theme.color(Kind.STRING));
+        assertEquals(0xff90a6a7, theme.color(Kind.PUNCTUATION));
+        assertNotEquals(theme.color(Kind.NULL), theme.color(Kind.LITERAL));
+        assertNotEquals(theme.color(Kind.SUCCESS), theme.color(Kind.CLIENT_ERROR));
+    }
+
+    @Test
     public void requestHeadersQueryAndJsonAreRecognizedIndependently() {
         String raw =
                 "POST /a%2Fb?q=%2B&limit=10 HTTP/1.1\r\nHost: example.com\r\nContent-Type: application/problem+json; charset=utf-8\r\n\r\n{\"name\":\"Gingersnap\",\"count\":-12.5e+2,\"active\":true,\"empty\":null}";
         assertTrue(has(raw, "POST", Kind.METHOD));
-        assertTrue(has(raw, "/a%2Fb?q=%2B&limit=10", Kind.TARGET));
+        assertTrue(has(raw, "/a%2Fb", Kind.TARGET));
+        assertTrue(has(raw, "?", Kind.PUNCTUATION));
+        assertTrue(has(raw, "q", Kind.KEY));
+        assertTrue(has(raw, "%2B", Kind.STRING));
+        assertTrue(has(raw, "&", Kind.PUNCTUATION));
+        assertTrue(has(raw, "limit", Kind.KEY));
+        assertTrue(has(raw, "10", Kind.STRING));
         assertTrue(has(raw, "Host", Kind.HEADER));
         assertTrue(has(raw, "\"name\"", Kind.KEY));
         assertTrue(has(raw, "\"Gingersnap\"", Kind.STRING));
         assertTrue(has(raw, "-12.5e+2", Kind.NUMBER));
         assertTrue(has(raw, "true", Kind.LITERAL));
-        assertTrue(has(raw, "null", Kind.LITERAL));
+        assertTrue(has(raw, "null", Kind.NULL));
     }
 
     @Test
@@ -60,7 +90,7 @@ public class HttpSyntaxTest {
     @Test
     public void standardHttpThemeUsesUniformHeaderAndStatusScopes() {
         for (boolean dark : List.of(false, true)) {
-            HttpTheme theme = new HttpTheme(dark);
+            HttpTheme theme = new HttpTheme(dark, AppSettings.MessageTheme.GITHUB);
             assertEquals(theme.foreground, theme.color(Kind.HEADER_VALUE));
             assertEquals(theme.foreground, theme.color(Kind.PUNCTUATION));
             assertEquals(theme.color(Kind.SUCCESS), theme.color(Kind.CLIENT_ERROR));

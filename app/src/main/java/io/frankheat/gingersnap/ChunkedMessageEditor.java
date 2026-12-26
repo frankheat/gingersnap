@@ -49,17 +49,7 @@ final class ChunkedMessageEditor extends RecyclerView {
         setItemAnimator(null);
         setPadding(0, dp(8), 0, dp(8));
         setClipToPadding(false);
-        boolean dark =
-                (getResources().getConfiguration().uiMode
-                                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-                        == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-        setBackgroundColor(
-                new AppSettings(context).messageTheme() == AppSettings.MessageTheme.PLAIN
-                        ? com.google.android.material.color.MaterialColors.getColor(
-                                context,
-                                com.google.android.material.R.attr.colorSurface,
-                                "Material theme required")
-                        : new HttpTheme(dark).background);
+        setBackgroundColor(TrafficHighlighter.editorBackground(context));
         addItemDecoration(
                 new RecyclerView.ItemDecoration() {
                     @Override
