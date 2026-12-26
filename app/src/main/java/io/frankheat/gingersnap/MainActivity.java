@@ -68,7 +68,6 @@ public final class MainActivity extends AppCompatActivity {
     private MatchReplaceEditor matchReplaceEditor;
     private BrowserProxyRoute browserRoute;
     private boolean browserVisible = true;
-    private String lastError = "";
     private final Runnable observer = this::refresh;
     private ActivityResultLauncher<Intent> exportDownload;
     private String pendingDownloadExport = "";
@@ -1200,10 +1199,8 @@ public final class MainActivity extends AppCompatActivity {
         interceptScreen.refresh();
         browserScreen.renderInterception(engine != null && engine.intercepting(), count);
         repeaterScreen.refresh();
-        if (!session.error.isEmpty() && !session.error.equals(lastError)) {
-            lastError = session.error;
-            message(lastError);
-        }
+        String error = session.takeErrorNotice();
+        if (!error.isEmpty()) message(error);
     }
 
     private java.util.Map<RequestSendMenu.Target, java.util.function.Consumer<Request>>

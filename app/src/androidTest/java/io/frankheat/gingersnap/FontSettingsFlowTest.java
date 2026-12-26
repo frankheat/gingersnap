@@ -515,6 +515,88 @@ public class FontSettingsFlowTest {
         assertTrue("Editor weights applied", ready[0]);
     }
 
+    private boolean showsNotice(String expected) {
+        boolean[] found = {false};
+        scenario.onActivity(
+                a -> {
+                    TextView text = a.findViewById(com.google.android.material.R.id.snackbar_text);
+                    found[0] =
+                            text != null
+                                    && text.isShown()
+                                    && expected.contentEquals(text.getText());
+                });
+        return found[0];
+    }
+
+    private void awaitNotice(String expected, boolean visible) throws Exception {
+        long end = android.os.SystemClock.elapsedRealtime() + 10000;
+        while (android.os.SystemClock.elapsedRealtime() < end) {
+            if (showsNotice(expected) == visible) return;
+            Thread.sleep(60);
+        }
+        fail("Expected notice visibility " + visible + " for " + expected);
+    }
+
+    @Test
+    @androidx.test.filters.SdkSuppress(minSdkVersion = 28)
+    public void weightChangesDoNotReplayAnOldTlsNotice() throws Exception {
+        selectFamily(false, AppSettings.EditorFont.DEJAVU_MONO.ordinal(), true);
+        awaitTypeface(true, R.font.dejavusansmono);
+        var session = Session.get(context());
+        String previous = "TLS handshake (localhost:443): Client sent non-TLS data";
+        session.error(previous);
+        awaitNotice(previous, true);
+        awaitNotice(previous, false);
+        for (var weight :
+                new AppSettings.EditorWeight[] {
+                    AppSettings.EditorWeight.BOLD, AppSettings.EditorWeight.REGULAR
+                }) {
+            weightChoice(weight, true);
+            waitWeight(weight.weight);
+            assertNotReplayed(previous);
+        }
+        String next = "TLS negotiation (localhost:443): Test failure";
+        session.error(next);
+        awaitNotice(next, true);
+    }
+
+    private void assertNotReplayed(String previous) throws Exception {
+        for (int i = 0; i < 15; i++) {
+            Thread.sleep(70);
+            assertFalse("Old TLS notice replayed after recreation", showsNotice(previous));
+        }
+    }
+
+    @Test
+    public void themeChangeDoesNotReplayAnOldTlsNotice() throws Exception {
+        int original = settings.themeMode();
+        try {
+            scenario.onActivity(
+                    a -> {
+                        ((BottomNavigationView) a.findViewById(R.id.navigation))
+                                .setSelectedItemId(R.id.nav_settings);
+                        ((SettingsView) a.findViewById(R.id.settings_screen)).showAppearance();
+                    });
+            String previous = "TLS negotiation (localhost:443): Test failure";
+            Session.get(context()).error(previous);
+            awaitNotice(previous, true);
+            awaitNotice(previous, false);
+            boolean[] dark = new boolean[1];
+            scenario.onActivity(
+                    a -> {
+                        dark[0] = TrafficHighlighter.isDark(a);
+                        a.findViewById(dark[0] ? R.id.theme_mode_light : R.id.theme_mode_dark)
+                                .performClick();
+                    });
+            assertNotReplayed(previous);
+            scenario.onActivity(a -> assertNotEquals(dark[0], TrafficHighlighter.isDark(a)));
+        } finally {
+            settings.setThemeMode(original);
+            scenario.onActivity(
+                    a -> androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(original));
+        }
+    }
+
     @Test
     public void realEditorWeightsKeepMonospacingAndAddInk() {
         for (var family : AppSettings.EditorFont.values()) {

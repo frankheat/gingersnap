@@ -7,6 +7,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicReference;
 import static io.frankheat.gingersnap.ProxyEngine.*;
 
 /** One capture engine at a time; every engine listener is permanently bound to its project. */
@@ -64,6 +65,8 @@ public final class Session implements ProxyEngine.Listener {
     public volatile ProxyEngine engine;
     public volatile CertificateAuthority ca;
     public volatile String error = "";
+    // The diagnostic survives display. Only a new report should enqueue a snackbar.
+    private final AtomicReference<String> pendingError = new AtomicReference<>("");
     public volatile boolean changingProject, loadingHistory;
     public volatile long historyCount;
     public final CompletableFuture<ProxyEngine> ready = new CompletableFuture<>();
@@ -447,6 +450,7 @@ public final class Session implements ProxyEngine.Listener {
         repeaterTabs = new RepeaterTabs(workspace.repeater());
         historyFeed.open("", new HistoryStore.Page(List.of(), false, 0, 0, null));
         error = "";
+        pendingError.set("");
         interceptDraftState.reset(projectId);
         if (previous != null) previous.close();
     }
@@ -498,6 +502,7 @@ public final class Session implements ProxyEngine.Listener {
         interceptDraftState.reset(projectId);
         historyFeed.open(id, initial);
         error = "";
+        pendingError.set("");
         final String owner = id;
         engine =
                 new ProxyEngine(
@@ -1185,8 +1190,14 @@ public final class Session implements ProxyEngine.Listener {
 
     @Override
     public void error(String message) {
-        error = message == null ? "Unknown error" : message;
+        String report = message == null ? "Unknown error" : message;
+        error = report;
+        pendingError.set(report);
         changed();
+    }
+
+    String takeErrorNotice() {
+        return pendingError.getAndSet("");
     }
 
     enum ClearPhase {
