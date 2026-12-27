@@ -24,6 +24,20 @@ public class RequestDraftTest {
     }
 
     @Test
+    public void changingEncodingOnAnEmptyRequestDoesNotCreateCompressedBytes() throws Exception {
+        var original = request("", List.of(new Header("Content-Encoding", "gzip")));
+        var mode = HttpMessageDocument.Mode.RAW;
+        String raw = RequestDraft.display(original, mode);
+        assertTrue(RequestDraft.bodyEditable(original));
+        assertTrue(raw.endsWith("\r\n\r\n"));
+        Request edited =
+                RequestDraft.resolve(
+                        original, original.uri().toString(), raw.replace("gzip", "deflate"), mode);
+        assertEquals(0, edited.content().length());
+        assertEquals("deflate", header(edited.headers(), "Content-Encoding"));
+    }
+
+    @Test
     public void viewingAndChangingOnlyHeadersKeepsOriginalBodyWhitespaceAndTrailers()
             throws Exception {
         var original =

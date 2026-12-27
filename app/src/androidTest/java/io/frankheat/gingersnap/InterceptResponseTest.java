@@ -90,6 +90,10 @@ public class InterceptResponseTest {
     }
 
     private Future<Request> serve(byte[] body, List<Header> headers) {
+        return serve(new Response(200, "OK", headers, body));
+    }
+
+    private Future<Request> serve(Response response) {
         return io.submit(
                 () -> {
                     try (Socket socket = origin.accept()) {
@@ -100,10 +104,7 @@ public class InterceptResponseTest {
                                         head,
                                         readBody(socket.getInputStream(), head.headers(), false),
                                         null);
-                        writeResponse(
-                                socket.getOutputStream(),
-                                new Response(200, "OK", headers, body),
-                                false);
+                        writeResponse(socket.getOutputStream(), response, false);
                         return request;
                     }
                 });
@@ -515,6 +516,36 @@ public class InterceptResponseTest {
                                 }));
         scenario.onActivity(a -> a.findViewById(R.id.forward).performClick());
         assertTrue(second.get(8, TimeUnit.SECONDS).contains("afterBinary"));
+    }
+
+    @Test
+    public void notModifiedWithGzipShowsOnlyEditableHeaders() throws Exception {
+        serve(
+                new Response(
+                        304,
+                        "Not Modified",
+                        List.of(
+                                new Header("Content-Encoding", "gzip"),
+                                new Header("Content-Length", "1234"),
+                                new Header("X-Test", "original")),
+                        new byte[0]));
+        Future<String> result = fetch("/not-modified");
+        waiting();
+        await(() -> editor().contains("X-Test: original"));
+        scenario.onActivity(
+                a -> {
+                    EditText field = a.findViewById(R.id.intercept_raw);
+                    String text = field.getText().toString().replace("\r\n", "\n");
+                    assertTrue(text.startsWith("HTTP/1.1 304"));
+                    assertTrue(text.endsWith("\n\n"));
+                    assertFalse(text.contains("decoding unavailable"));
+                    assertFalse(a.findViewById(R.id.message_body_notice).isShown());
+                    field.setText(text.replace("X-Test: original", "X-Test: edited"));
+                    a.findViewById(R.id.forward).performClick();
+                });
+        String received = result.get(8, TimeUnit.SECONDS);
+        assertTrue(received.contains("X-Test: edited"));
+        assertTrue(received.endsWith("\r\n\r\n"));
     }
 
     @Test

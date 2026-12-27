@@ -10,6 +10,49 @@ import static org.junit.Assert.*;
 
 public class ResponseDraftTest {
     @Test
+    public void emptyResponsesShowOnlyHeadersEvenWithRepresentationMetadata() throws Exception {
+        for (int status : List.of(304, 204, 205, 200)) {
+            boolean head = status == 200;
+            var headers = new ArrayList<Header>();
+            headers.add(new Header("content-encoding", "gzip"));
+            if (head || status == 304) headers.add(new Header("content-length", "1234"));
+            Response original = new Response(status, "", headers, new byte[0], Protocol.HTTP_2);
+            String expected = "HTTP/2 " + status + "\n" + headerText(headers) + "\n";
+            assertEquals(expected, original.preview());
+            assertEquals(
+                    RequestDraft.BodyRestriction.NONE,
+                    ResponseDraft.bodyAccess(original).restriction());
+            for (var mode :
+                    List.of(HttpMessageDocument.Mode.RAW, HttpMessageDocument.Mode.PRETTY)) {
+                String text = expected.replace("\n", "\r\n");
+                assertEquals(text, HttpMessageDocument.response(original, mode).allText());
+                assertEquals(text, ResponseDraft.display(original, mode));
+                Response edited =
+                        ResponseDraft.resolve(
+                                original, text.replace("gzip", "deflate"), mode, head);
+                assertEquals(0, edited.content().length());
+                assertEquals("deflate", header(edited.headers(), "Content-Encoding"));
+                if (head || status == 304)
+                    assertEquals("1234", header(edited.headers(), "Content-Length"));
+                assertThrows(
+                        IOException.class,
+                        () -> ResponseDraft.resolve(original, text + "body", mode, head));
+            }
+        }
+    }
+
+    @Test
+    public void emptyIsDifferentFromOmittedOrCorruptContent() {
+        var headers = List.of(new Header("Content-Encoding", "gzip"));
+        for (var body : List.of(MessageBody.omitted(), MessageBody.of(new byte[] {1, 2}))) {
+            var response = new Response(200, "OK", headers, body, Protocol.HTTP_1_1, List.of());
+            assertEquals(
+                    RequestDraft.BodyRestriction.DECODING_FAILED,
+                    ResponseDraft.bodyAccess(response).restriction());
+        }
+    }
+
+    @Test
     public void prettyIsPresentationOnlyUntilBodyChanges() throws Exception {
         Response original =
                 new Response(

@@ -168,6 +168,7 @@ public final class HttpCodec {
                             + "\n"
                             + headerText(headers)
                             + "\n";
+            if (content.isEmpty()) return prefix;
             try {
                 try (InputStream decoded = BodyContent.decodedStream(content.open(), headers)) {
                     byte[] bytes = readAtMost(decoded, 256 * 1024 + 1);

@@ -66,6 +66,11 @@ public final class MessageBody {
         return omission;
     }
 
+    // A missing capture can also have zero bytes, but must keep its diagnostic.
+    boolean isEmpty() {
+        return length == 0 && omission.isEmpty();
+    }
+
     boolean storageOmitted() {
         return omission.equals("Body not captured: insufficient device storage.");
     }

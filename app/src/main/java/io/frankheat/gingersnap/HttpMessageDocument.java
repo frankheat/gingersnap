@@ -161,6 +161,7 @@ final class HttpMessageDocument {
                             prefix.getBytes(StandardCharsets.ISO_8859_1),
                             captured,
                             tail.getBytes(StandardCharsets.ISO_8859_1)));
+        if (captured.isEmpty()) return text(prefix + tail);
         byte[] display;
         try {
             display = captured.preview(MAX_BODY);

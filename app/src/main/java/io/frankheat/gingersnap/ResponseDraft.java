@@ -65,6 +65,8 @@ final class ResponseDraft {
                 throw new IOException(
                         "This response body is read-only; edit its status and headers instead.");
             body = original.content();
+        } else if (original.content().isEmpty() && visible.isEmpty()) {
+            body = original.content();
         } else if (visible.equals(baseline.substring(RequestDraft.bodyStart(baseline)))
                 && header(original.headers(), "Content-Encoding")
                         .equalsIgnoreCase(header(headers, "Content-Encoding"))

@@ -111,7 +111,8 @@ final class RequestDraft {
                                     .equalsIgnoreCase(header(parsed.headers(), "Content-Encoding"))
                             && BodyContent.charset(original.headers())
                                     .equals(BodyContent.charset(parsed.headers()));
-            if (sameBody && sameEncoding) body = original.content();
+            if (sameBody && (sameEncoding || original.content().isEmpty()))
+                body = original.content();
             else {
                 EncodedBody encoded = encodeBody(visible, headers);
                 body = MessageBody.of(encoded.bytes());

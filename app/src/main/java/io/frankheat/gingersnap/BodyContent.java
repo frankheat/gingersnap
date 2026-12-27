@@ -106,6 +106,8 @@ final class BodyContent {
     }
 
     static byte[] decode(MessageBody body, List<Header> headers, int limit) throws IOException {
+        // HEAD and 304 can describe the encoding of a representation without sending it.
+        if (body.isEmpty()) return new byte[0];
         try (InputStream input = decodedStream(body.open(), headers)) {
             byte[] bytes = readAtMost(input, limit + 1);
             if (bytes.length > limit) throw new DecodedLimitException(limit);
