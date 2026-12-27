@@ -62,7 +62,7 @@ final class ScreenWidgets {
         view.setText(label);
         view.setAllCaps(false);
         view.setMinHeight(dp(48));
-        view.setOnClickListener(v -> action.run());
+        if (action != null) view.setOnClickListener(v -> action.run());
         return view;
     }
 

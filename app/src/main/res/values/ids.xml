@@ -227,4 +227,12 @@
 <item type="id" name="notes_drag"/>
 <item type="id" name="notes_move_up"/>
 <item type="id" name="notes_move_down"/>
+    <item type="id" name="ca_status"/>
+    <item type="id" name="ca_steps"/>
+    <item type="id" name="ca_export"/>
+    <item type="id" name="ca_open_settings"/>
+    <item type="id" name="ca_fingerprint_toggle"/>
+    <item type="id" name="ca_fingerprint"/>
+    <item type="id" name="ca_copy_fingerprint"/>
+    <item type="id" name="ca_reload"/>
 </resources>

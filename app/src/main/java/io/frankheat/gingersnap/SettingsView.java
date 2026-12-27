@@ -18,7 +18,7 @@ public final class SettingsView extends ScrollView {
 
         default void appLockChanged(boolean enabled) {}
 
-        void openHttpsSetup();
+        void populateHttpsSetup(LinearLayout content);
 
         void toolLayoutChanged(ToolLayout layout);
 
@@ -61,6 +61,7 @@ public final class SettingsView extends ScrollView {
     private enum Category {
         HOME,
         PROXY,
+        HTTPS,
         SECURITY,
         CAPTURE,
         NETWORK,
@@ -109,6 +110,10 @@ public final class SettingsView extends ScrollView {
                     if (getChildCount() > 0 && getChildAt(0) == current)
                         scrollTo(0, Math.max(0, value));
                 });
+    }
+
+    void showHttpsSetup() {
+        showCategory(Category.HTTPS);
     }
 
     void showProxySettings() {
@@ -252,7 +257,7 @@ public final class SettingsView extends ScrollView {
                 R.string.settings_https_certificates,
                 R.string.settings_https_short_description,
                 R.drawable.ic_certificate,
-                actions::openHttpsSetup);
+                this::showHttpsSetup);
         gap(connections, 4);
         entry(
                 connections,
@@ -347,7 +352,10 @@ public final class SettingsView extends ScrollView {
         category = selected;
         ExpressiveUi.enter(this, !returning);
         MaterialToolbar toolbar = new MaterialToolbar(getContext());
-        toolbar.setTitle(R.string.settings_proxy_title);
+        toolbar.setTitle(
+                selected == Category.HTTPS
+                        ? R.string.settings_https_certificates
+                        : R.string.settings_proxy_title);
         toolbar.setTitleTextAppearance(
                 getContext(), R.style.TextAppearance_Gingersnap_TitleLarge_Emphasized);
         toolbar.setNavigationIcon(R.drawable.ic_back);
@@ -356,6 +364,10 @@ public final class SettingsView extends ScrollView {
         toolbar.setNavigationOnClickListener(v -> showHome());
         content.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(56)));
         gap(content, 16);
+        if (selected == Category.HTTPS) {
+            actions.populateHttpsSetup(content);
+            return;
+        }
         LinearLayout group = column(0);
         content.addView(group, new LinearLayout.LayoutParams(-1, -2));
         proxyToggle(group);

@@ -10,12 +10,14 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.button.MaterialButton;
+import androidx.core.view.ViewCompat;
 import java.io.*;
 import java.util.Arrays;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-/** Owns the HTTPS setup and failed-certificate dialogs for one activity. */
+/** Owns the HTTPS settings page and failed-certificate dialog for one activity. */
 final class CertificateSetupController {
     private final AppCompatActivity activity;
     private final Session session;
@@ -25,8 +27,7 @@ final class CertificateSetupController {
     private final Consumer<String> message;
     private final ActivityResultLauncher<String> exportCa;
     private AlertDialog caDialog;
-    private TextView caStatus;
-    private View installSteps;
+    private final Runnable openSetup, openBrowser;
     private int caCheck;
 
     CertificateSetupController(
@@ -35,12 +36,16 @@ final class CertificateSetupController {
             BrowserTabs browserTabs,
             ScreenWidgets widgets,
             BooleanSupplier canReload,
+            Runnable openSetup,
+            Runnable openBrowser,
             Consumer<String> message) {
         this.activity = activity;
         this.session = session;
         this.browserTabs = browserTabs;
         this.widgets = widgets;
         this.canReload = canReload;
+        this.openSetup = openSetup;
+        this.openBrowser = openBrowser;
         this.message = message;
         exportCa =
                 activity.registerForActivityResult(
@@ -67,21 +72,12 @@ final class CertificateSetupController {
                         .setTitle(R.string.ui_untrusted_certificate)
                         .setNeutralButton(R.string.ui_reload, null)
                         .setMessage(R.string.ca_untrusted_instructions)
-                        .setPositiveButton(R.string.ui_setup, (d, w) -> showSetup())
+                        .setPositiveButton(R.string.ui_setup, (d, w) -> openSetup.run())
                         .setNegativeButton(R.string.ui_close, null)
                         .create();
-        showCaDialog(null);
-    }
-
-    private void showCaDialog(TextView status) {
-        caStatus = status;
         caDialog.setOnDismissListener(
                 dialog -> {
-                    if (caDialog == dialog) {
-                        caDialog = null;
-                        caStatus = null;
-                        installSteps = null;
-                    }
+                    if (caDialog == dialog) caDialog = null;
                 });
         caDialog.show();
         caDialog.getButton(DialogInterface.BUTTON_NEUTRAL).setVisibility(View.GONE);
@@ -109,10 +105,7 @@ final class CertificateSetupController {
                 if (input.read() != -1 || !Arrays.equals(encoded, saved))
                     throw new IOException(activity.getString(R.string.ca_export_failed));
             }
-            result =
-                    activity.getString(
-                            R.string
-                                    .ui_ca_saved_install_it_as_a_ca_certificate_in_android_settings);
+            result = activity.getString(R.string.ca_exported);
         } catch (Exception e) {
             String detail = e.getMessage();
             result =
@@ -145,7 +138,8 @@ final class CertificateSetupController {
 
     void refresh() {
         var dialog = caDialog;
-        if (dialog == null || !dialog.isShowing()) return;
+        TextView status = activity.findViewById(R.id.ca_status);
+        if (dialog == null && status == null) return;
         int check = ++caCheck;
         var tab = browserTabs.active();
         long revision = tab == null ? -1 : tab.documentRevision;
@@ -156,11 +150,18 @@ final class CertificateSetupController {
                                 activity.runOnUiThread(
                                         () -> {
                                             if (check != caCheck
-                                                    || caDialog != dialog
-                                                    || !dialog.isShowing()
                                                     || activity.isDestroyed()
                                                     || activity.isFinishing()) return;
-                                            renderCertificateStatus(dialog, result, tab, revision);
+                                            if (dialog != null
+                                                    && caDialog == dialog
+                                                    && dialog.isShowing())
+                                                renderCertificateStatus(
+                                                        dialog, result, tab, revision);
+                                            if (status != null
+                                                    && status
+                                                            == activity.findViewById(
+                                                                    R.id.ca_status))
+                                                updatePage(status, result, tab, revision);
                                         }));
     }
 
@@ -176,17 +177,12 @@ final class CertificateSetupController {
     private void renderCertificateStatus(
             AlertDialog dialog, int result, BrowserTabs.Tab tab, long revision) {
         boolean installed = result == R.string.ca_installed;
-        if (caStatus != null) {
-            caStatus.setText(result);
-            installSteps.setVisibility(installed ? View.GONE : View.VISIBLE);
-        } else {
-            dialog.setTitle(installed ? R.string.ca_installed : R.string.ui_untrusted_certificate);
-            dialog.setMessage(
-                    activity.getString(
-                            installed
-                                    ? R.string.ca_installed_retry
-                                    : R.string.ca_untrusted_instructions));
-        }
+        dialog.setTitle(installed ? R.string.ca_installed : R.string.ui_untrusted_certificate);
+        dialog.setMessage(
+                activity.getString(
+                        installed
+                                ? R.string.ca_installed_retry
+                                : R.string.ca_untrusted_instructions));
         var retry = dialog.getButton(DialogInterface.BUTTON_NEUTRAL);
         if (retry == null) return;
         retry.setVisibility(
@@ -199,25 +195,32 @@ final class CertificateSetupController {
                 });
     }
 
-    void showSetup() {
-        dismiss();
-        LinearLayout content = widgets.column(24);
-        content.addView(
-                widgets.text(activity.getString(R.string.ui_https_on_your_device), 24, true));
-        widgets.gap(content, 8);
-        var status = widgets.text(activity.getString(R.string.ca_checking), 15, true);
-        content.addView(status);
-        widgets.gap(content, 12);
+    void populate(LinearLayout content) {
+        var card = widgets.card();
+        card.setRadius(widgets.dp(28));
+        card.setStrokeWidth(0);
+        var body = widgets.column(16);
+        card.addView(body, new FrameLayout.LayoutParams(-1, -2));
+        content.addView(card, new LinearLayout.LayoutParams(-1, -2));
+
+        var status = widgets.text(activity.getString(R.string.ca_checking), 18, true);
+        status.setId(R.id.ca_status);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+
+        status.setCompoundDrawablePadding(widgets.dp(10));
+        body.addView(status);
         var steps = widgets.column(0);
-        installSteps = steps;
+        steps.setId(R.id.ca_steps);
         steps.setVisibility(View.GONE);
-        content.addView(steps, new LinearLayout.LayoutParams(-1, -2));
+        widgets.gap(steps, 12);
         steps.addView(
                 widgets.text(activity.getString(R.string.ca_installation_explanation), 15, false));
         widgets.gap(steps, 16);
         steps.addView(widgets.text(activity.getString(R.string.ui_ca_install_steps), 14, false));
-        widgets.gap(steps, 12);
-        content.addView(
+        body.addView(steps, new LinearLayout.LayoutParams(-1, -2));
+        widgets.gap(body, 16);
+
+        var export =
                 widgets.button(
                         activity.getString(R.string.ui_export_ca_certificate),
                         false,
@@ -230,8 +233,12 @@ final class CertificateSetupController {
                                 return;
                             }
                             exportCa.launch("gingersnap-ca.crt");
-                        }));
-        content.addView(
+                        });
+        export.setId(R.id.ca_export);
+        export.setIconResource(R.drawable.ic_download);
+        export.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
+        body.addView(export, new LinearLayout.LayoutParams(-1, -2));
+        var settings =
                 widgets.button(
                         activity.getString(R.string.ui_open_android_settings),
                         true,
@@ -241,38 +248,115 @@ final class CertificateSetupController {
                             } catch (ActivityNotFoundException e) {
                                 message.accept(activity.getString(R.string.ui_unavailable));
                             }
-                        }));
-        widgets.gap(content, 12);
-        content.addView(
-                widgets.text(activity.getString(R.string.ui_sha_256_fingerprint), 12, true));
-        String fingerprint;
+                        });
+        settings.setId(R.id.ca_open_settings);
+        body.addView(settings, new LinearLayout.LayoutParams(-1, -2));
+        var reload = widgets.button(activity.getString(R.string.ui_reload), true, null);
+        reload.setId(R.id.ca_reload);
+        reload.setVisibility(View.GONE);
+        body.addView(reload, new LinearLayout.LayoutParams(-1, -2));
+        widgets.gap(content, 16);
+        addFingerprint(content);
+        content.post(this::refresh);
+    }
+
+    private void updatePage(TextView status, int result, BrowserTabs.Tab tab, long revision) {
+        status.setText(result);
+        boolean installed = result == R.string.ca_installed;
+        int tint =
+                installed
+                        ? (TrafficHighlighter.isDark(activity) ? 0xff81dba6 : 0xff126835)
+                        : widgets.color(androidx.appcompat.R.attr.colorError);
+        status.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                installed ? R.drawable.ic_certificate : R.drawable.ic_info, 0, 0, 0);
+        androidx.core.widget.TextViewCompat.setCompoundDrawableTintList(
+                status, android.content.res.ColorStateList.valueOf(tint));
+        activity.findViewById(R.id.ca_steps)
+                .setVisibility(result == R.string.ca_missing ? View.VISIBLE : View.GONE);
+        View retry = activity.findViewById(R.id.ca_reload);
+        retry.setVisibility(
+                installed && canRetryCertificate(tab, revision) ? View.VISIBLE : View.GONE);
+        retry.setOnClickListener(
+                v -> {
+                    if (installed
+                            && canReload.getAsBoolean()
+                            && canRetryCertificate(tab, revision)) {
+                        openBrowser.run();
+                        browserTabs.reload();
+                    }
+                });
+        TextView fingerprint = activity.findViewById(R.id.ca_fingerprint);
+        String value = null;
         try {
-            fingerprint =
-                    session.ca == null
-                            ? activity.getString(R.string.ui_preparing_ca)
-                            : session.ca.fingerprint();
-        } catch (Exception e) {
-            fingerprint = activity.getString(R.string.ui_unavailable);
+            if (session.ca != null) value = session.ca.fingerprint();
+        } catch (java.security.GeneralSecurityException ignored) {
+            // Keep the fingerprint unavailable and copying disabled.
         }
-        var fingerprintView = widgets.text(fingerprint, 12, false);
-        fingerprintView.setTypeface(
-                AppFonts.load(activity, new AppSettings(activity).editorFont().resource));
-        fingerprintView.setTextIsSelectable(true);
-        content.addView(fingerprintView);
-        widgets.gap(content, 12);
-        content.addView(
-                widgets.text(
-                        activity.getString(
-                                R.string
-                                        .ui_data_stays_on_your_device_history_may_include_cookies_tokens_and_),
-                        12,
-                        false));
-        caDialog =
-                new MaterialAlertDialogBuilder(activity)
-                        .setNeutralButton(R.string.ui_reload, null)
-                        .setView(widgets.scroll(content))
-                        .setPositiveButton(activity.getString(R.string.ui_got_it), null)
-                        .create();
-        showCaDialog(status);
+        // Eight bytes per row so the fingerprint is easy to compare with another device.
+        if (value == null) fingerprint.setText(R.string.ui_unavailable);
+        else
+            fingerprint.setText(
+                    new StringBuilder(value).insert(72, '\n').insert(48, '\n').insert(24, '\n'));
+
+        activity.findViewById(R.id.ca_copy_fingerprint).setEnabled(value != null);
+    }
+
+    private void addFingerprint(LinearLayout content) {
+        var card = widgets.card();
+        card.setRadius(widgets.dp(28));
+        card.setStrokeWidth(0);
+        var body = widgets.column(0);
+        var details = widgets.column(16);
+        details.setVisibility(View.GONE);
+        var toggle =
+                widgets.button(activity.getString(R.string.ui_sha_256_fingerprint), true, null);
+        toggle.setOnClickListener(
+                v -> {
+                    boolean expand = details.getVisibility() != View.VISIBLE;
+                    details.setVisibility(expand ? View.VISIBLE : View.GONE);
+                    toggle.setIconResource(expand ? R.drawable.ic_up : R.drawable.ic_down);
+                    ViewCompat.setStateDescription(
+                            toggle,
+                            activity.getString(
+                                    expand ? R.string.ca_expanded : R.string.ca_collapsed));
+                });
+        toggle.setId(R.id.ca_fingerprint_toggle);
+        toggle.setIconResource(R.drawable.ic_down);
+        toggle.setIconGravity(MaterialButton.ICON_GRAVITY_END);
+        toggle.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
+        toggle.setMinHeight(widgets.dp(64));
+        ViewCompat.setStateDescription(toggle, activity.getString(R.string.ca_collapsed));
+        body.addView(toggle, new LinearLayout.LayoutParams(-1, -2));
+        var fingerprint = widgets.text(activity.getString(R.string.ui_preparing_ca), 14, false);
+        fingerprint.setId(R.id.ca_fingerprint);
+        fingerprint.setTypeface(AppFonts.editor(activity));
+        fingerprint.setTextIsSelectable(true);
+        details.addView(fingerprint);
+        widgets.gap(details, 8);
+        var copy =
+                widgets.button(
+                        activity.getString(R.string.ca_copy_fingerprint),
+                        true,
+                        () -> {
+                            activity.getSystemService(ClipboardManager.class)
+                                    .setPrimaryClip(
+                                            ClipData.newPlainText(
+                                                    activity.getString(
+                                                            R.string.ui_sha_256_fingerprint),
+                                                    fingerprint
+                                                            .getText()
+                                                            .toString()
+                                                            .replace("\n", "")));
+                            if (android.os.Build.VERSION.SDK_INT < 33)
+                                message.accept(activity.getString(R.string.ca_fingerprint_copied));
+                        });
+        copy.setId(R.id.ca_copy_fingerprint);
+        copy.setEnabled(false);
+        copy.setIconResource(R.drawable.ic_copy);
+        copy.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
+        details.addView(copy, new LinearLayout.LayoutParams(-1, -2));
+        body.addView(details, new LinearLayout.LayoutParams(-1, -2));
+        card.addView(body, new FrameLayout.LayoutParams(-1, -2));
+        content.addView(card, new LinearLayout.LayoutParams(-1, -2));
     }
 }

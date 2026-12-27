@@ -81,29 +81,42 @@ public class SettingsOrganizationFlowTest {
         }
     }
 
-    private boolean dialogContains(int label) {
-        var instrumentation = InstrumentationRegistry.getInstrumentation();
-        var root = instrumentation.getUiAutomation().getRootInActiveWindow();
-        return root != null
-                && !root.findAccessibilityNodeInfosByText(
-                                instrumentation.getTargetContext().getString(label))
-                        .isEmpty();
+    private boolean certificateStatusReady(MainActivity activity) {
+        TextView status = activity.findViewById(R.id.ca_status);
+        if (status == null) return false;
+        String value = status.getText().toString();
+        return value.equals(activity.getString(R.string.ca_installed))
+                || value.equals(activity.getString(R.string.ca_missing));
     }
 
     @Test
     public void certificateSetupRechecksTrustAfterActivityRecreation() throws Exception {
+        scenario.onActivity(
+                a -> assertTrue(a.findViewById(R.id.settings_https_setup).performClick()));
         for (int attempt = 0; attempt < 2; attempt++) {
+            await(() -> read(this::certificateStatusReady));
             scenario.onActivity(
                     a -> {
-                        ((BottomNavigationView) a.findViewById(R.id.navigation))
-                                .setSelectedItemId(R.id.nav_settings);
-                        assertTrue(a.findViewById(R.id.settings_https_setup).performClick());
+                        TextView status = a.findViewById(R.id.ca_status);
+                        boolean missing = status.getText().equals(a.getString(R.string.ca_missing));
+                        assertEquals(missing, a.findViewById(R.id.ca_steps).isShown());
+                        assertTrue(a.findViewById(R.id.ca_export).isShown());
+                        assertTrue(a.findViewById(R.id.ca_open_settings).isShown());
+                        assertFalse(a.findViewById(R.id.ca_reload).isShown());
+                        TextView fingerprint = a.findViewById(R.id.ca_fingerprint);
+                        assertFalse(fingerprint.isShown());
+                        a.findViewById(R.id.ca_fingerprint_toggle).performClick();
+                        assertTrue(fingerprint.isShown());
+                        assertTrue(
+                                fingerprint
+                                        .getText()
+                                        .toString()
+                                        .replace("\n", "")
+                                        .matches("[A-F0-9]{2}(:[A-F0-9]{2}){31}"));
+                        assertTrue(a.findViewById(R.id.ca_copy_fingerprint).isEnabled());
+                        a.findViewById(R.id.ca_fingerprint_toggle).performClick();
+                        assertFalse(fingerprint.isShown());
                     });
-            await(
-                    () ->
-                            dialogContains(R.string.ui_https_on_your_device)
-                                    && (dialogContains(R.string.ca_installed)
-                                            || dialogContains(R.string.ca_missing)));
             if (attempt == 0) scenario.recreate();
         }
     }
@@ -150,6 +163,7 @@ public class SettingsOrganizationFlowTest {
                     R.id.settings_project_info,
                     R.id.settings_capture,
                     R.id.settings_category_proxy,
+                    R.id.settings_https_setup,
                     R.id.settings_network,
                     R.id.settings_appearance_entry,
                     R.id.settings_editor,

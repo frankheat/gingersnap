@@ -590,8 +590,8 @@ public final class MainActivity extends AppCompatActivity {
                             }
 
                             @Override
-                            public void openHttpsSetup() {
-                                certificates.showSetup();
+                            public void populateHttpsSetup(LinearLayout content) {
+                                certificates.populate(content);
                             }
 
                             @Override
@@ -845,6 +845,11 @@ public final class MainActivity extends AppCompatActivity {
                         browserTabs,
                         widgets,
                         () -> activityResumed && !appLock.locked(),
+                        () -> {
+                            navigation.setSelectedItemId(R.id.nav_settings);
+                            settingsView.showHttpsSetup();
+                        },
+                        () -> navigation.setSelectedItemId(R.id.nav_browser),
                         this::message);
         browserTabs.restore(BrowserState.blank());
         return browserScreen.root;

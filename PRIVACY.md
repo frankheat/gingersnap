@@ -1,6 +1,6 @@
 # Privacy
 
-Gingersnap stores projects locally, with no built-in analytics or automatic uploads to the developer. **URLs, headers and bodies can contain credentials.** Use a test account.
+Gingersnap stores projects locally, with no built-in analytics or automatic uploads to the developer. **URLs, headers and bodies in History can contain cookies, tokens and passwords.** Use a test account.
 
 ## What gets saved?
 
@@ -10,7 +10,7 @@ Gingersnap stores projects locally, with no built-in analytics or automatic uplo
 | Saved requests, drafts, rules and notes | Delete the project. Clearing History leaves these intact. |
 | Browser history, cookies, site storage and cache | Use **Browser settings → Delete browsing data**. This affects all projects. Open pages can store data again. |
 | Bookmarks and downloads | Delete them separately. Projects share both. |
-| HTTPS certificate | Remove the CA from Android’s trusted user credentials, even after uninstalling. The private key stays in app storage. |
+| HTTPS certificate | Remove the CA from Android’s trusted user credentials, even after uninstalling. Only the public certificate is exported. The private key stays in app-private storage. |
 
 Android backup is disabled. Clearing app storage removes local projects and keys. Shared or exported copies may remain elsewhere.
 
