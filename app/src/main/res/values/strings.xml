@@ -242,7 +242,7 @@
     <string name="settings_ui_font_preview">Search, browse and manage your projects. Choose the text size that feels comfortable.</string>
     <string name="settings_font_percent">%1$d%%</string>
     <string name="settings_font_reset">Reset</string>
-    <string name="settings_font_apply">Apply</string>
+    <string name="settings_apply">Apply</string>
     <string name="settings_fonts">Fonts</string>
     <string name="settings_ui_font">Interface font</string>
     <string name="settings_editor_font">Editor font</string>
@@ -563,9 +563,11 @@ Requests remain in History. New captured requests can make this entry appear aga
     <string name="ca_check_failed">Unable to verify CA status</string>
     <string name="ca_export_failed">Could not verify the saved certificate. Export it again.</string>
     <string name="ca_installed_retry">Android trusts the Gingersnap CA. Reload the page to try again.</string>
-    <string name="settings_save">Save</string>
+    <string name="settings_close">Close</string>
+    <string name="settings_restored">Default settings restored</string>
+    <string name="network_value">%1$d s</string>
+    <string name="network_range">Enter 5–%1$d seconds</string>
     <string name="settings_reset_defaults">Reset defaults</string>
-    <string name="settings_save_editor">Save editing preferences</string>
     <string name="settings_reset_editor">Reset editing preferences</string>
     <string name="notes_unsaved">Unsaved</string>
     <string name="notes_opening">Opening…</string>

@@ -22,6 +22,7 @@ import static io.frankheat.gingersnap.ToolLayout.Tool;
         "ViewConstructor") // Created programmatically with its preference callback.
 final class ToolTabsSettingsView extends LinearLayout {
     private ToolLayout layout;
+    private final SettingsUndo undo = new SettingsUndo();
     private final List<Tool> rows = new ArrayList<>();
     private final Consumer<ToolLayout> changed;
     private final RecyclerView list;
@@ -133,15 +134,22 @@ final class ToolTabsSettingsView extends LinearLayout {
         reset.setIconGravity(MaterialButton.ICON_GRAVITY_START);
         reset.setOnClickListener(
                 v -> {
-                    dragging = false;
-                    layout = ToolLayout.defaults();
-                    for (int i = 0; i < layout.order().size(); i++)
-                        move(rows.indexOf(layout.order().get(i)), i);
-                    adapter.notifyItemRangeChanged(0, rows.size());
-                    changed.accept(layout);
-                    list.post(this::refreshAccessibility);
+                    var previous = layout;
+                    if (previous.equals(ToolLayout.defaults())) return;
+                    applyLayout(ToolLayout.defaults());
+                    undo.show(this, () -> applyLayout(previous));
                 });
         addView(reset, new LayoutParams(-1, dp(56)));
+    }
+
+    private void applyLayout(ToolLayout next) {
+        dragging = false;
+        layout = next;
+        for (int i = 0; i < layout.order().size(); i++)
+            move(rows.indexOf(layout.order().get(i)), i);
+        adapter.notifyItemRangeChanged(0, rows.size());
+        changed.accept(layout);
+        list.post(this::refreshAccessibility);
     }
 
     private boolean move(int from, int to) {
@@ -157,6 +165,7 @@ final class ToolTabsSettingsView extends LinearLayout {
     private void save() {
         ToolLayout next = new ToolLayout(rows, layout.visible());
         if (!next.equals(layout)) {
+            undo.dismiss();
             layout = next;
             changed.accept(layout);
         }
@@ -170,7 +179,14 @@ final class ToolTabsSettingsView extends LinearLayout {
     }
 
     @Override
+    public void onVisibilityAggregated(boolean visible) {
+        super.onVisibilityAggregated(visible);
+        if (!visible) undo.dismiss();
+    }
+
+    @Override
     protected void onDetachedFromWindow() {
+        undo.dismiss();
         disposed = true;
         drag.attachToRecyclerView(null);
         super.onDetachedFromWindow();
@@ -246,6 +262,7 @@ final class ToolTabsSettingsView extends LinearLayout {
                                     getContext().getString(tool.label)));
             holder.check.setOnCheckedChangeListener(
                     (button, checked) -> {
+                        undo.dismiss();
                         layout = new ToolLayout(rows, layout.visibility(tool, checked).visible());
                         changed.accept(layout);
                     });

@@ -91,18 +91,6 @@ public final class SettingsView extends ScrollView {
         showHome();
     }
 
-    void saveBehaviorUi(android.os.Bundle state) {
-        View view = findViewWithTag("behavior_settings");
-        if (view instanceof BehaviorSettingsView behavior)
-            state.putBundle("settings_behavior", behavior.saveUi());
-    }
-
-    void restoreBehaviorUi(android.os.Bundle state) {
-        View view = findViewWithTag("behavior_settings");
-        if (view instanceof BehaviorSettingsView behavior)
-            behavior.restoreUi(state.getBundle("settings_behavior"));
-    }
-
     void restoreScroll(int value) {
         View current = getChildAt(0);
         post(
@@ -713,12 +701,24 @@ public final class SettingsView extends ScrollView {
                 R.string.settings_editor_font_size,
                 Integer.toString(settings.editorFontSize()),
                 () -> showFontSize(false));
-        widgets.settingRow(
-                fonts,
-                R.id.settings_editor_weight,
-                R.string.settings_editor_weight,
-                getContext().getString(settings.editorWeight().label),
-                this::showEditorWeight);
+        var weightTitle = text(R.string.settings_editor_weight, 16, false);
+        weightTitle.setId(R.id.settings_editor_weight);
+        fonts.addView(weightTitle);
+        var weights = new ChipGroup(getContext());
+        weights.setId(R.id.settings_weight_choices);
+        weights.setSaveFromParentEnabled(false);
+        weights.setSingleSelection(true);
+        weights.setSelectionRequired(true);
+        for (var weight : AppSettings.EditorWeight.values()) {
+            if (!settings.editorFont().supports(weight)) continue;
+            var chip = widgets.settingsChip();
+            chip.setId(View.generateViewId());
+            chip.setText(weight.label);
+            chip.setTag(weight);
+            weights.addView(chip);
+            chip.setChecked(weight == settings.editorWeight());
+        }
+        fonts.addView(weights);
         gap(content, 16);
         LinearLayout syntax = widgets.settingsSection(content, R.string.settings_editor_display);
         syntax.addView(text(R.string.settings_syntax_theme, 16, false));
@@ -728,32 +728,9 @@ public final class SettingsView extends ScrollView {
         themes.setSaveFromParentEnabled(false);
         int[] syntaxIds = {R.id.syntax_petrol, R.id.syntax_github, R.id.syntax_plain};
         for (var value : AppSettings.MessageTheme.values()) {
-            Chip chip =
-                    new Chip(
-                            new androidx.appcompat.view.ContextThemeWrapper(
-                                    getContext(), R.style.ThemeOverlay_Gingersnap_FilterChip));
-            chip.setTextAppearance(R.style.TextAppearance_Gingersnap_SettingsOption);
-            int[][] states = {new int[] {android.R.attr.state_checked}, new int[] {}};
-            chip.setChipBackgroundColor(
-                    new android.content.res.ColorStateList(
-                            states,
-                            new int[] {
-                                color(com.google.android.material.R.attr.colorPrimaryContainer),
-                                color(com.google.android.material.R.attr.colorSurfaceContainerLow)
-                            }));
-            var foreground =
-                    new android.content.res.ColorStateList(
-                            states,
-                            new int[] {
-                                color(com.google.android.material.R.attr.colorOnPrimaryContainer),
-                                color(com.google.android.material.R.attr.colorOnSurface)
-                            });
-            chip.setTextColor(foreground);
-            chip.setCheckedIconTint(foreground);
+            Chip chip = widgets.settingsChip();
             chip.setId(syntaxIds[value.ordinal()]);
             chip.setText(value.label);
-            chip.setCheckable(true);
-            chip.setEnsureMinTouchTargetSize(true);
             themes.addView(chip);
             if (settings.messageTheme() == value) chip.setChecked(true);
         }
@@ -777,6 +754,15 @@ public final class SettingsView extends ScrollView {
         preview.setTextIsSelectable(true);
         TrafficHighlighter.attach(preview);
         syntax.addView(preview);
+        weights.setOnCheckedStateChangeListener(
+                (group, ids) -> {
+                    if (ids.isEmpty()) return;
+                    var weight = (AppSettings.EditorWeight) group.findViewById(ids.get(0)).getTag();
+                    if (weight != settings.editorWeight()) {
+                        actions.editorWeightChanged(weight);
+                        FontSizing.applyEditor(preview);
+                    }
+                });
         return syntax;
     }
 
@@ -803,8 +789,7 @@ public final class SettingsView extends ScrollView {
                         : java.util.Arrays.stream(AppSettings.EditorFont.values())
                                 .mapToInt(f -> f.resource)
                                 .toArray();
-        int[] selected = {ui ? settings.uiFont().ordinal() : settings.editorFont().ordinal()},
-                ids = new int[names.length];
+        int[] ids = new int[names.length];
         for (int i = 0; i < names.length; i++) {
             var radio =
                     new com.google.android.material.radiobutton.MaterialRadioButton(getContext());
@@ -817,134 +802,28 @@ public final class SettingsView extends ScrollView {
             radio.setPadding(dp(4), dp(8), dp(8), dp(8));
             choices.addView(radio, new RadioGroup.LayoutParams(-1, -2));
         }
-        choices.check(ids[selected[0]]);
-        gap(body, 16);
-        MaterialTextView preview;
-        if (ui) {
-            preview = text(R.string.settings_ui_font_preview, 16, false);
-            preview.setPadding(dp(12), dp(12), dp(12), dp(12));
-        } else {
-            var editor = new NumberedMessageTextView(getContext());
-            editor.setText(
-                    "GET /api/items HTTP/2\nHost: example.com\nContent-Type: application/json\n\n{\n  \"name\": \"Gingersnap\"\n}");
-            TrafficHighlighter.attach(editor);
-            editor.numbering(true, 1, true, 7, false);
-            preview = editor;
-        }
-        preview.setId(R.id.settings_font_family_preview);
-        Runnable updateFont =
-                () -> {
-                    if (ui)
-                        preview.setTypeface(AppFonts.load(getContext(), resources[selected[0]]));
-                    else {
-                        var family = AppSettings.EditorFont.values()[selected[0]];
-                        preview.setTypeface(
-                                AppFonts.editor(
-                                        getContext(), family, settings.editorWeight(family)));
-                    }
-                };
-        updateFont.run();
-        body.addView(preview, new LinearLayout.LayoutParams(-1, -2));
-        choices.setOnCheckedChangeListener(
-                (group, id) -> {
-                    for (int i = 0; i < ids.length; i++)
-                        if (ids[i] == id) {
-                            selected[0] = i;
-                            updateFont.run();
-                            break;
-                        }
-                });
+        choices.check(ids[ui ? settings.uiFont().ordinal() : settings.editorFont().ordinal()]);
         ScrollView scroll = new ScrollView(getContext());
         scroll.addView(body);
-        fontDialog =
+        var dialog =
                 new com.google.android.material.dialog.MaterialAlertDialogBuilder(getContext())
                         .setTitle(ui ? R.string.settings_ui_font : R.string.settings_editor_font)
                         .setView(scroll)
                         .setNegativeButton(R.string.ui_cancel, null)
-                        .setNeutralButton(R.string.settings_font_reset, null)
-                        .setPositiveButton(
-                                R.string.settings_font_apply,
-                                (dialog, which) -> {
-                                    if (ui) {
-                                        var font = AppSettings.UiFont.values()[selected[0]];
-                                        if (font != settings.uiFont()) actions.uiFontChanged(font);
-                                    } else {
-                                        var font = AppSettings.EditorFont.values()[selected[0]];
-                                        if (font != settings.editorFont())
-                                            actions.editorFontChanged(font);
-                                    }
-                                })
+                        .setNeutralButton(
+                                R.string.settings_font_reset, (d, w) -> choices.check(ids[0]))
                         .create();
-        fontDialog.setOnDismissListener(d -> fontDialog = null);
-        fontDialog.show();
-        fontDialog
-                .getButton(android.content.DialogInterface.BUTTON_NEUTRAL)
-                .setOnClickListener(v -> choices.check(ids[0]));
-    }
-
-    private void showEditorWeight() {
-        if (fontDialog != null) return;
-        LinearLayout body = column(20);
-        RadioGroup choices = new RadioGroup(getContext());
-        choices.setOrientation(LinearLayout.VERTICAL);
-        choices.setId(R.id.settings_weight_choices);
-        body.addView(choices, new LinearLayout.LayoutParams(-1, -2));
-        var family = settings.editorFont();
-        var values = AppSettings.EditorWeight.values();
-        int[] ids = new int[values.length], selected = {settings.editorWeight().ordinal()};
-        for (int i = 0; i < values.length; i++) {
-            var choice =
-                    new com.google.android.material.radiobutton.MaterialRadioButton(getContext());
-            ids[i] = View.generateViewId();
-            choice.setId(ids[i]);
-            choice.setText(values[i].label);
-            if (!family.supports(values[i])) choice.setVisibility(View.GONE);
-            choice.setTextSize(16);
-            choice.setMinHeight(dp(56));
-            choices.addView(choice, new RadioGroup.LayoutParams(-1, -2));
-        }
-        choices.check(ids[selected[0]]);
-        gap(body, 16);
-        var preview = new NumberedMessageTextView(getContext());
-        preview.setId(R.id.settings_weight_preview);
-        preview.setText(
-                "POST /items?page=2&sort=id HTTP/2\nHost: example.com\nContent-Type: application/json\n\n{\n  \"name\": \"Gingersnap\",\n  \"enabled\": true\n}");
-        preview.numbering(true, 1, true, 8, false);
-        preview.setPadding(dp(12), dp(12), dp(12), dp(12));
-        TrafficHighlighter.attach(preview);
-        body.addView(preview, new LinearLayout.LayoutParams(-1, -2));
+        fontDialog = dialog;
+        dialog.setOnDismissListener(d -> fontDialog = null);
         choices.setOnCheckedChangeListener(
                 (group, id) -> {
-                    for (int i = 0; i < ids.length; i++)
-                        if (ids[i] == id) {
-                            selected[0] = i;
-                            preview.setTypeface(
-                                    AppFonts.editor(
-                                            getContext(), settings.editorFont(), values[i]));
-                            break;
-                        }
+                    int index = group.indexOfChild(group.findViewById(id));
+                    if (index < 0) return;
+                    dialog.dismiss();
+                    if (ui) actions.uiFontChanged(AppSettings.UiFont.values()[index]);
+                    else actions.editorFontChanged(AppSettings.EditorFont.values()[index]);
                 });
-        ScrollView scroll = new ScrollView(getContext());
-        scroll.addView(body);
-        fontDialog =
-                new com.google.android.material.dialog.MaterialAlertDialogBuilder(getContext())
-                        .setTitle(R.string.settings_editor_weight)
-                        .setView(scroll)
-                        .setNegativeButton(R.string.ui_cancel, null)
-                        .setNeutralButton(R.string.settings_font_reset, null)
-                        .setPositiveButton(
-                                R.string.settings_font_apply,
-                                (dialog, which) -> {
-                                    var weight = values[selected[0]];
-                                    if (weight != settings.editorWeight())
-                                        actions.editorWeightChanged(weight);
-                                })
-                        .create();
-        fontDialog.setOnDismissListener(d -> fontDialog = null);
-        fontDialog.show();
-        fontDialog
-                .getButton(android.content.DialogInterface.BUTTON_NEUTRAL)
-                .setOnClickListener(v -> choices.check(ids[0]));
+        dialog.show();
     }
 
     private void showFontSize(boolean ui) {
@@ -1009,39 +888,56 @@ public final class SettingsView extends ScrollView {
                                     : FontSizing.editorPixels(getContext(), size));
                 };
         update.accept(current);
-        slider.addOnChangeListener((s, n, fromUser) -> update.accept(Math.round(n)));
         ScrollView scroll = new ScrollView(getContext());
         scroll.addView(body);
-        fontDialog =
+        var dialog =
                 new com.google.android.material.dialog.MaterialAlertDialogBuilder(getContext())
                         .setTitle(
                                 ui
                                         ? R.string.settings_ui_font_size
                                         : R.string.settings_editor_font_size)
                         .setView(scroll)
-                        .setNegativeButton(R.string.ui_cancel, null)
-                        .setNeutralButton(R.string.settings_font_reset, null)
-                        .setPositiveButton(
-                                R.string.settings_font_apply,
-                                (dialog, which) -> {
-                                    int selected = Math.round(slider.getValue());
-                                    int percent = ui ? selected : settings.uiFontPercent(),
-                                            editor = ui ? settings.editorFontSize() : selected;
-                                    if (percent != settings.uiFontPercent()
-                                            || editor != settings.editorFontSize())
-                                        actions.fontSizesChanged(percent, editor);
-                                })
+                        .setNeutralButton(
+                                R.string.settings_font_reset,
+                                (d, w) ->
+                                        slider.setValue(
+                                                ui
+                                                        ? AppSettings.DEFAULT_UI_FONT_PERCENT
+                                                        : AppSettings.DEFAULT_EDITOR_FONT_SIZE))
+                        .setNegativeButton(R.string.settings_close, null)
                         .create();
-        fontDialog.setOnDismissListener(d -> fontDialog = null);
-        fontDialog.show();
-        fontDialog
-                .getButton(android.content.DialogInterface.BUTTON_NEUTRAL)
-                .setOnClickListener(
-                        v ->
-                                slider.setValue(
-                                        ui
-                                                ? AppSettings.DEFAULT_UI_FONT_PERCENT
-                                                : AppSettings.DEFAULT_EDITOR_FONT_SIZE));
+        fontDialog = dialog;
+        boolean[] dragging = {false};
+        Runnable apply =
+                () -> {
+                    int selected = Math.round(slider.getValue());
+                    if (selected == current || !dialog.isShowing()) return;
+                    dialog.dismiss();
+                    actions.fontSizesChanged(
+                            ui ? selected : settings.uiFontPercent(),
+                            ui ? settings.editorFontSize() : selected);
+                };
+        slider.addOnSliderTouchListener(
+                new com.google.android.material.slider.Slider.OnSliderTouchListener() {
+                    @Override
+                    public void onStartTrackingTouch(com.google.android.material.slider.Slider s) {
+                        dragging[0] = true;
+                    }
+
+                    @Override
+                    public void onStopTrackingTouch(com.google.android.material.slider.Slider s) {
+                        dragging[0] = false;
+                        apply.run();
+                    }
+                });
+        slider.addOnChangeListener(
+                (s, n, fromUser) -> {
+                    update.accept(Math.round(n));
+                    // Accessibility and keyboard changes don't have a touch-end event.
+                    if (!dragging[0]) apply.run();
+                });
+        dialog.setOnDismissListener(d -> fontDialog = null);
+        dialog.show();
     }
 
     private void showProxyPort() {
@@ -1072,7 +968,7 @@ public final class SettingsView extends ScrollView {
                         .setView(form)
                         .setNegativeButton(R.string.ui_cancel, null)
                         .setNeutralButton(R.string.settings_font_reset, null)
-                        .setPositiveButton(R.string.settings_font_apply, null)
+                        .setPositiveButton(R.string.settings_apply, null)
                         .create();
         portDialog = dialog;
         dialog.setOnDismissListener(
@@ -1241,7 +1137,7 @@ public final class SettingsView extends ScrollView {
                         .setView(scroll)
                         .setNegativeButton(R.string.ui_cancel, null)
                         .setNeutralButton(R.string.settings_font_reset, null)
-                        .setPositiveButton(R.string.settings_font_apply, null)
+                        .setPositiveButton(R.string.settings_apply, null)
                         .create();
         listenDialog = dialog;
         dialog.setOnDismissListener(

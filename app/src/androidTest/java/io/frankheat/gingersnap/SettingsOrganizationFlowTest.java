@@ -15,12 +15,14 @@ public class SettingsOrganizationFlowTest {
     @Rule public final IsolatedProjectRule project = new IsolatedProjectRule();
     private ActivityScenario<MainActivity> scenario;
     private AppSettings settings;
+    private boolean originalWrap;
     private int mode, uiSize, editorSize;
 
     @Before
     public void setup() {
         var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         settings = new AppSettings(context);
+        originalWrap = new EditorPreferences(context).wrap();
         mode = settings.themeMode();
         uiSize = settings.uiFontPercent();
         editorSize = settings.editorFontSize();
@@ -35,6 +37,10 @@ public class SettingsOrganizationFlowTest {
     public void cleanup() {
         if (scenario != null) scenario.close();
         settings.setFontSizes(uiSize, editorSize);
+        var prefs =
+                new EditorPreferences(
+                        InstrumentationRegistry.getInstrumentation().getTargetContext());
+        prefs.save(originalWrap, prefs.numbers(), prefs.json(), prefs.indent());
         settings.setThemeMode(mode);
         InstrumentationRegistry.getInstrumentation()
                 .runOnMainSync(() -> AppCompatDelegate.setDefaultNightMode(mode));
@@ -182,7 +188,7 @@ public class SettingsOrganizationFlowTest {
     }
 
     @Test
-    public void fontChangesKeepEditorPageAndUnsavedBehaviorChoices() throws Exception {
+    public void fontChangesKeepEditorPageAndSavedBehaviorChoices() throws Exception {
         boolean wrap =
                 new EditorPreferences(
                                 InstrumentationRegistry.getInstrumentation().getTargetContext())
@@ -207,7 +213,7 @@ public class SettingsOrganizationFlowTest {
                         ((com.google.android.material.slider.Slider)
                                         dialog.findViewById(R.id.settings_font_slider))
                                 .setValue(next);
-                        dialog.getButton(-1).performClick();
+
                     } catch (Exception e) {
                         throw new RuntimeException(e);
                     }
@@ -233,7 +239,7 @@ public class SettingsOrganizationFlowTest {
                                                         < .1f));
         assertEquals(next, settings.editorFontSize());
         assertEquals(
-                wrap,
+                !wrap,
                 new EditorPreferences(
                                 InstrumentationRegistry.getInstrumentation().getTargetContext())
                         .wrap());

@@ -1,6 +1,7 @@
 package io.frankheat.gingersnap;
 
 import android.content.Context;
+import com.google.android.material.chip.Chip;
 import android.graphics.Typeface;
 import android.text.*;
 import android.view.*;
@@ -105,7 +106,37 @@ final class ScreenWidgets {
         return body;
     }
 
-    void settingRow(LinearLayout parent, int id, int title, String value, Runnable action) {
+    Chip settingsChip() {
+        Chip chip =
+                new Chip(
+                        new androidx.appcompat.view.ContextThemeWrapper(
+                                context, R.style.ThemeOverlay_Gingersnap_FilterChip));
+        chip.setTextAppearance(R.style.TextAppearance_Gingersnap_SettingsOption);
+        int[][] states = {new int[] {android.R.attr.state_checked}, new int[] {}};
+        chip.setChipBackgroundColor(
+                new android.content.res.ColorStateList(
+                        states,
+                        new int[] {
+                            color(com.google.android.material.R.attr.colorPrimaryContainer),
+                            color(com.google.android.material.R.attr.colorSurfaceContainerLow)
+                        }));
+        var foreground =
+                new android.content.res.ColorStateList(
+                        states,
+                        new int[] {
+                            color(com.google.android.material.R.attr.colorOnPrimaryContainer),
+                            color(com.google.android.material.R.attr.colorOnSurface)
+                        });
+        chip.setTextColor(foreground);
+        chip.setCheckedIconTint(foreground);
+
+        chip.setCheckable(true);
+        chip.setEnsureMinTouchTargetSize(true);
+        return chip;
+    }
+
+    MaterialTextView settingRow(
+            LinearLayout parent, int id, int title, String value, Runnable action) {
         LinearLayout row = row();
         row.setId(id);
         row.setMinimumHeight(dp(64));
@@ -121,6 +152,7 @@ final class ScreenWidgets {
         androidx.core.view.ViewCompat.setScreenReaderFocusable(row, true);
         row.setOnClickListener(v -> action.run());
         parent.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        return summary;
     }
 
     ScrollView scroll(View child) {

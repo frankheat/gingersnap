@@ -159,6 +159,15 @@ public class ToolTabsSettingsFlowTest {
                     assertEquals(ToolLayout.defaults(), prefs.toolLayout());
                     assertEquals(INTERCEPT, selected(a));
                 });
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        scenario.onActivity(
+                a -> {
+                    a.findViewById(com.google.android.material.R.id.snackbar_action).performClick();
+                    assertEquals(
+                            List.of(INTERCEPT, REPEATER, HISTORY, INTRUDER, SITEMAP, RULES, NOTES),
+                            order(a));
+                    assertEquals(INTERCEPT, selected(a));
+                });
     }
 
     @Test

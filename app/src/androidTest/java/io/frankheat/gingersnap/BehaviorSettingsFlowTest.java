@@ -100,7 +100,6 @@ public class BehaviorSettingsFlowTest {
                     assertEquals(View.GONE, tag(a, "capture_limit_help").getVisibility());
                     choice[0].performClick();
                     assertEquals(View.VISIBLE, tag(a, "capture_limit_help").getVisibility());
-                    a.findViewById(R.id.behavior_save).performClick();
                 });
         await(
                 () -> {
@@ -112,12 +111,46 @@ public class BehaviorSettingsFlowTest {
                     }
                 });
         scenario.onActivity(a -> assertSame(choice[0], tag(a, "capture_limit:1")));
+        scenario.onActivity(a -> a.findViewById(R.id.behavior_reset).performClick());
+        undo();
         String owner = session.projectId();
+        assertEquals(64 * 1024, session.capturePolicy(owner).get().limit());
         scenario.close();
         scenario = null;
         session.closeProject().get();
         session.openProject(owner).get();
         assertEquals(64 * 1024, session.capturePolicy(owner).get().limit());
+    }
+
+    private void timeout(MainActivity a, String tagName, String value) {
+        tag(a, tagName).performClick();
+        var dialog = ((BehaviorSettingsView) tag(a, "behavior_settings")).timeoutDialog;
+        EditText input = dialog.getWindow().getDecorView().findViewWithTag(tagName + "_input");
+        input.setText(value);
+        dialog.getButton(-1).performClick();
+        if (value.equals("0")) {
+            assertTrue(dialog.isShowing());
+            dialog.dismiss();
+        } else assertFalse(dialog.isShowing());
+    }
+
+    private void undo() throws Exception {
+        await(
+                () -> {
+                    boolean[] ready = {false};
+                    scenario.onActivity(
+                            a -> {
+                                View action =
+                                        a.findViewById(
+                                                com.google.android.material.R.id.snackbar_action);
+                                ready[0] = action != null && action.isShown();
+                            });
+                    return ready[0];
+                });
+        scenario.onActivity(
+                a ->
+                        a.findViewById(com.google.android.material.R.id.snackbar_action)
+                                .performClick());
     }
 
     @Test
@@ -126,53 +159,58 @@ public class BehaviorSettingsFlowTest {
         NetworkTimeouts original = new AppSettings(context).networkTimeouts(false);
         scenario.onActivity(
                 a -> {
-                    ((EditText) tag(a, "network_connect")).setText("0");
-                    a.findViewById(R.id.behavior_save).performClick();
+                    timeout(a, "network_connect", "0");
                 });
         assertEquals(original, new AppSettings(context).networkTimeouts(false));
         scenario.onActivity(
                 a -> {
-                    ((EditText) tag(a, "network_connect")).setText("12");
-                    ((EditText) tag(a, "network_read")).setText("45");
+                    timeout(a, "network_connect", "12");
+                    timeout(a, "network_read", "45");
                     ((CompoundButton) tag(a, "network_override")).setChecked(true);
-                    ((EditText) tag(a, "network_tools_connect")).setText("8");
-                    ((EditText) tag(a, "network_tools_read")).setText("90");
-                    a.findViewById(R.id.behavior_save).performClick();
+                    timeout(a, "network_tools_connect", "8");
+                    timeout(a, "network_tools_read", "90");
                 });
         assertEquals(new NetworkTimeouts(12, 45), NetworkTimeouts.current(false));
         assertEquals(new NetworkTimeouts(8, 90), NetworkTimeouts.current(true));
         scenario.onActivity(
                 a -> {
                     a.findViewById(R.id.behavior_reset).performClick();
-                    a.findViewById(R.id.behavior_save).performClick();
                 });
         assertEquals(NetworkTimeouts.DEFAULT, NetworkTimeouts.current(false));
         assertEquals(NetworkTimeouts.DEFAULT, NetworkTimeouts.current(true));
+        undo();
+        assertEquals(new NetworkTimeouts(12, 45), NetworkTimeouts.current(false));
+        assertEquals(new NetworkTimeouts(8, 90), NetworkTimeouts.current(true));
     }
 
     @Test
-    public void unsavedNetworkAndEditorChoicesSurviveRecreation() throws Exception {
+    public void automaticNetworkAndEditorChoicesSurviveRecreation() throws Exception {
         open(R.id.settings_network);
         scenario.onActivity(
                 a -> {
-                    ((EditText) tag(a, "network_connect")).setText("17");
+                    timeout(a, "network_connect", "17");
                     ((CompoundButton) tag(a, "network_override")).setChecked(true);
-                    ((EditText) tag(a, "network_tools_read")).setText("91");
+                    timeout(a, "network_tools_read", "91");
                 });
         scenario.recreate();
         scenario.onActivity(
                 a -> {
-                    assertEquals("17", ((EditText) tag(a, "network_connect")).getText().toString());
+                    assertEquals(17, NetworkTimeouts.current(false).connect());
                     assertTrue(((CompoundButton) tag(a, "network_override")).isChecked());
-                    assertEquals(
-                            "91", ((EditText) tag(a, "network_tools_read")).getText().toString());
+                    assertEquals(91, NetworkTimeouts.current(true).read());
                 });
         open(R.id.settings_editor);
         scenario.onActivity(
                 a -> {
                     ((CompoundButton) tag(a, "editor_wrap")).setChecked(false);
                     tag(a, "editor_indent:1").performClick();
+                    assertFalse(new EditorPreferences(a).wrap());
+                    assertEquals(4, new EditorPreferences(a).indent());
+                    a.findViewById(R.id.behavior_reset).performClick();
+                    assertTrue(new EditorPreferences(a).wrap());
+                    assertEquals(2, new EditorPreferences(a).indent());
                 });
+        undo();
         scenario.recreate();
         scenario.onActivity(
                 a -> {
@@ -258,9 +296,7 @@ public class BehaviorSettingsFlowTest {
                                                         .findViewWithTag("behavior_settings");
                                 assertNotNull(view);
                                 assertTrue(view.getWidth() > 100);
-                                var save = a.findViewById(R.id.behavior_save);
-                                assertNotNull(save);
-                                assertTrue(save.getMinimumHeight() >= 0);
+                                assertNotNull(a.findViewById(R.id.behavior_reset));
                                 String selected =
                                         page == R.id.settings_capture
                                                 ? "capture_bodies:0"

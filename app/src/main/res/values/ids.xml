@@ -70,7 +70,6 @@
     <item name="settings_ui_font" type="id" />
     <item name="settings_editor_font" type="id" />
     <item name="settings_font_choices" type="id" />
-    <item name="settings_font_family_preview" type="id" />
     <item name="history_card_first_line" type="id" />
     <item name="history_card_id" type="id" />
     <item name="history_card_date" type="id" />
@@ -127,7 +126,6 @@
     <item name="exchange_response_pane" type="id"/>
     <item name="settings_editor_weight" type="id"/>
     <item name="settings_weight_choices" type="id"/>
-    <item name="settings_weight_preview" type="id"/>
     <item name="browser_storage_menu" type="id"/>
     <item name="browser_storage" type="id"/>
     <item name="browser_storage_origin" type="id"/>
@@ -208,7 +206,7 @@
     <item name="rules_match_replace" type="id"/>
     <item name="rules_screen" type="id"/>
     <item type="id" name="settings_capture"/><item type="id" name="settings_network"/><item type="id" name="settings_editor"/>
-    <item type="id" name="behavior_save"/><item type="id" name="behavior_reset"/>
+    <item type="id" name="behavior_reset"/>
     <item type="id" name="exchange_connection_details"/>
     <item type="id" name="exchange_connection_detail_text"/>
     <item type="id" name="repeater_follow_redirect"/>

@@ -814,7 +814,7 @@ final class BrowserHub {
                                     actions.userAgentChanged();
                                     show(Screen.SETTINGS);
                                 })
-                        .setPositiveButton(R.string.browser_save, null)
+                        .setPositiveButton(R.string.settings_apply, null)
                         .create();
         edit.setOnShowListener(
                 d ->

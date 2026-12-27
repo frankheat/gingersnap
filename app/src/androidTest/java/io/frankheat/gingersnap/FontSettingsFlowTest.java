@@ -3,6 +3,7 @@ package io.frankheat.gingersnap;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.widget.TextView;
+import android.view.MotionEvent;
 import android.widget.EditText;
 import androidx.appcompat.app.AlertDialog;
 import androidx.test.core.app.ActivityScenario;
@@ -90,7 +91,6 @@ public class FontSettingsFlowTest {
                 a -> {
                     AlertDialog d = dialog(a);
                     ((Slider) d.findViewById(R.id.settings_font_slider)).setValue(size);
-                    d.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
                 });
     }
 
@@ -131,18 +131,14 @@ public class FontSettingsFlowTest {
                 });
     }
 
-    private void selectFamily(boolean ui, int index, boolean apply) {
+    private void selectFamily(boolean ui, int index) {
         openFamily(ui);
         scenario.onActivity(
                 a -> {
                     AlertDialog d = dialog(a);
                     android.widget.RadioGroup choices = d.findViewById(R.id.settings_font_choices);
                     choices.check(choices.getChildAt(index).getId());
-                    d.getButton(
-                                    apply
-                                            ? DialogInterface.BUTTON_POSITIVE
-                                            : DialogInterface.BUTTON_NEGATIVE)
-                            .performClick();
+                    assertFalse(d.isShowing());
                 });
     }
 
@@ -167,29 +163,19 @@ public class FontSettingsFlowTest {
     }
 
     @Test
-    public void familyPreviewCancelAndResetAreNotSavedUntilApply() {
-        for (boolean ui : new boolean[] {true, false}) {
-            openFamily(ui);
-            scenario.onActivity(
-                    a -> {
-                        AlertDialog d = dialog(a);
-                        android.widget.RadioGroup choices =
-                                d.findViewById(R.id.settings_font_choices);
-                        TextView preview = d.findViewById(R.id.settings_font_family_preview);
-                        var original = preview.getTypeface();
-                        choices.check(choices.getChildAt(2).getId());
-                        assertNotEquals(original, preview.getTypeface());
-                        assertEquals(AppSettings.UiFont.ROBOTO, settings.uiFont());
-                        assertEquals(AppSettings.EditorFont.ROBOTO_MONO, settings.editorFont());
-                        d.getButton(DialogInterface.BUTTON_NEUTRAL).performClick();
+    public void familyRowsPreviewTheirFontAndCancelKeepsCurrentChoice() {
+        openFamily(false);
+        scenario.onActivity(
+                a -> {
+                    var d = dialog(a);
+                    android.widget.RadioGroup choices = d.findViewById(R.id.settings_font_choices);
+                    for (var family : AppSettings.EditorFont.values())
                         assertEquals(
-                                choices.getChildAt(0).getId(), choices.getCheckedRadioButtonId());
-                        assertEquals(
-                                ui ? original : AppFonts.load(a, R.font.dejavusansmono),
-                                preview.getTypeface());
-                        d.getButton(DialogInterface.BUTTON_NEGATIVE).performClick();
-                    });
-        }
+                                AppFonts.load(a, family.resource),
+                                ((TextView) choices.getChildAt(family.ordinal())).getTypeface());
+                    d.getButton(DialogInterface.BUTTON_NEGATIVE).performClick();
+                    assertEquals(AppSettings.EditorFont.ROBOTO_MONO, settings.editorFont());
+                });
     }
 
     @Test
@@ -201,7 +187,7 @@ public class FontSettingsFlowTest {
                 a ->
                         ((EditText) a.findViewById(R.id.repeater_raw))
                                 .setText("GET /font-family HTTP/1.1\nHost: example.test\n\n"));
-        selectFamily(true, 1, true);
+        selectFamily(true, 1);
         awaitTypeface(false, R.font.inter_family);
         awaitTypeface(true, R.font.robotomono_family);
         scenario.onActivity(
@@ -228,7 +214,7 @@ public class FontSettingsFlowTest {
             }
             assertEquals("Material control font " + id, widths[0], widths[1], .1f);
         }
-        selectFamily(false, AppSettings.EditorFont.JETBRAINS_MONO.ordinal(), true);
+        selectFamily(false, AppSettings.EditorFont.JETBRAINS_MONO.ordinal());
         awaitTypeface(true, R.font.jetbrainsmono_family);
         awaitTypeface(false, R.font.inter_family);
         scenario.recreate();
@@ -249,11 +235,11 @@ public class FontSettingsFlowTest {
         assertSame(engine, session.engine);
         assertEquals(100, settings.uiFontPercent());
         assertEquals(13, settings.editorFontSize());
-        selectFamily(true, 2, true);
+        selectFamily(true, 2);
         awaitTypeface(false, R.font.manrope_family);
-        selectFamily(false, AppSettings.EditorFont.IBM_PLEX_MONO.ordinal(), true);
+        selectFamily(false, AppSettings.EditorFont.IBM_PLEX_MONO.ordinal());
         awaitTypeface(true, R.font.ibmplexmono);
-        selectFamily(false, AppSettings.EditorFont.DEJAVU_MONO.ordinal(), true);
+        selectFamily(false, AppSettings.EditorFont.DEJAVU_MONO.ordinal());
         awaitTypeface(true, R.font.dejavusansmono);
     }
 
@@ -291,26 +277,48 @@ public class FontSettingsFlowTest {
     }
 
     @Test
-    public void previewsCancelAndResetDoNotChangeStoredValuesUntilApply() {
-        for (boolean ui : new boolean[] {true, false}) {
-            open(ui);
-            scenario.onActivity(
-                    a -> {
-                        AlertDialog d = dialog(a);
-                        Slider slider = d.findViewById(R.id.settings_font_slider);
-                        TextView preview = d.findViewById(R.id.settings_font_preview);
-                        float before = preview.getTextSize();
-                        slider.setValue(ui ? 150 : 24);
-                        assertTrue(preview.getTextSize() > before);
-                        assertEquals(100, settings.uiFontPercent());
-                        assertEquals(13, settings.editorFontSize());
-                        d.getButton(DialogInterface.BUTTON_NEUTRAL).performClick();
-                        assertEquals(ui ? 100 : 13, slider.getValue(), .001f);
-                        d.getButton(DialogInterface.BUTTON_NEGATIVE).performClick();
-                    });
-        }
-        assertEquals(100, settings.uiFontPercent());
-        assertEquals(13, settings.editorFontSize());
+    public void draggingPreviewsSizeUntilRelease() {
+        open(false);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        scenario.onActivity(
+                a -> {
+                    var d = dialog(a);
+                    Slider slider = d.findViewById(R.id.settings_font_slider);
+                    TextView preview = d.findViewById(R.id.settings_font_preview);
+                    float original = preview.getTextSize();
+                    long start = android.os.SystemClock.uptimeMillis();
+                    for (int action :
+                            new int[] {
+                                MotionEvent.ACTION_DOWN,
+                                MotionEvent.ACTION_MOVE,
+                                MotionEvent.ACTION_UP
+                            }) {
+                        float x =
+                                slider.getWidth()
+                                        * (action == MotionEvent.ACTION_DOWN ? .35f : .85f);
+                        var event =
+                                MotionEvent.obtain(
+                                        start,
+                                        android.os.SystemClock.uptimeMillis(),
+                                        action,
+                                        x,
+                                        slider.getHeight() / 2f,
+                                        0);
+                        try {
+                            slider.dispatchTouchEvent(event);
+                        } finally {
+                            event.recycle();
+                        }
+                        if (action == MotionEvent.ACTION_MOVE) {
+                            assertTrue(d.isShowing());
+                            assertTrue(preview.getTextSize() > original);
+                            assertEquals(13, settings.editorFontSize());
+                        }
+                    }
+                    assertFalse(d.isShowing());
+                    assertEquals(Math.round(slider.getValue()), settings.editorFontSize());
+                    assertEquals(100, settings.uiFontPercent());
+                });
     }
 
     @Test
@@ -374,7 +382,6 @@ public class FontSettingsFlowTest {
                 a -> {
                     AlertDialog d = dialog(a);
                     d.getButton(DialogInterface.BUTTON_NEUTRAL).performClick();
-                    d.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
                 });
         waitSizes(large[0], initial[1]);
         open(true);
@@ -382,7 +389,6 @@ public class FontSettingsFlowTest {
                 a -> {
                     AlertDialog d = dialog(a);
                     d.getButton(DialogInterface.BUTTON_NEUTRAL).performClick();
-                    d.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
                 });
         waitSizes(initial[0], initial[1]);
     }
@@ -406,30 +412,23 @@ public class FontSettingsFlowTest {
         }
     }
 
-    private void weight() {
+    private void weightChoice(AppSettings.EditorWeight value) {
         scenario.onActivity(
                 a -> {
-                    ((BottomNavigationView) a.findViewById(R.id.navigation))
-                            .setSelectedItemId(R.id.nav_settings);
+                    var nav = (BottomNavigationView) a.findViewById(R.id.navigation);
+                    nav.setSelectedItemId(R.id.nav_settings);
                     SettingsView page = a.findViewById(R.id.settings_screen);
-                    if (a.findViewById(R.id.settings_editor_weight) == null) page.showEditor();
-                    a.findViewById(R.id.settings_editor_weight).performClick();
-                });
-    }
-
-    private void weightChoice(AppSettings.EditorWeight value, boolean apply) {
-        weight();
-        scenario.onActivity(
-                a -> {
-                    AlertDialog d = dialog(a);
-                    android.widget.RadioGroup choices =
-                            d.findViewById(R.id.settings_weight_choices);
-                    choices.check(choices.getChildAt(value.ordinal()).getId());
-                    d.getButton(
-                                    apply
-                                            ? DialogInterface.BUTTON_POSITIVE
-                                            : DialogInterface.BUTTON_NEGATIVE)
+                    page.showEditor();
+                    a.findViewById(R.id.settings_weight_choices)
+                            .findViewWithTag(value)
                             .performClick();
+                    assertEquals(value, settings.editorWeight());
+                    assertEquals(
+                            value.weight,
+                            ((TextView) a.findViewById(R.id.syntax_preview))
+                                    .getTypeface()
+                                    .getWeight());
+                    nav.setSelectedItemId(R.id.nav_tools);
                 });
     }
 
@@ -449,23 +448,7 @@ public class FontSettingsFlowTest {
                     before[1] = ui.getPaint().measureText("Interface ABC 012345");
                     before[2] = ((TextView) a.findViewById(R.id.repeater_raw)).getTextSize();
                 });
-        weight();
-        scenario.onActivity(
-                a -> {
-                    AlertDialog d = dialog(a);
-                    android.widget.RadioGroup choices =
-                            d.findViewById(R.id.settings_weight_choices);
-                    TextView preview = d.findViewById(R.id.settings_weight_preview);
-                    choices.check(choices.getChildAt(1).getId());
-                    assertEquals(500, preview.getTypeface().getWeight());
-                    assertEquals(AppSettings.EditorWeight.REGULAR, settings.editorWeight());
-                    d.getButton(DialogInterface.BUTTON_NEUTRAL).performClick();
-                    assertEquals(400, preview.getTypeface().getWeight());
-                    d.getButton(DialogInterface.BUTTON_NEGATIVE).performClick();
-                });
-        weightChoice(AppSettings.EditorWeight.MEDIUM, false);
-        assertEquals(AppSettings.EditorWeight.REGULAR, settings.editorWeight());
-        weightChoice(AppSettings.EditorWeight.MEDIUM, true);
+        weightChoice(AppSettings.EditorWeight.MEDIUM);
         waitWeight(500);
         scenario.recreate();
         waitWeight(500);
@@ -484,11 +467,11 @@ public class FontSettingsFlowTest {
                 });
         assertArrayEquals(ca, session.ca.encoded());
         assertSame(engine, session.engine);
-        selectFamily(false, AppSettings.EditorFont.IBM_PLEX_MONO.ordinal(), true);
+        selectFamily(false, AppSettings.EditorFont.IBM_PLEX_MONO.ordinal());
         waitWeight(500);
-        weightChoice(AppSettings.EditorWeight.BOLD, true);
+        weightChoice(AppSettings.EditorWeight.BOLD);
         waitWeight(700);
-        weightChoice(AppSettings.EditorWeight.REGULAR, true);
+        weightChoice(AppSettings.EditorWeight.REGULAR);
         waitWeight(400);
     }
 
@@ -501,10 +484,7 @@ public class FontSettingsFlowTest {
                         ready[0] = true;
                         for (int id :
                                 new int[] {
-                                    R.id.repeater_raw,
-                                    R.id.intercept_raw,
-                                    R.id.intruder_raw,
-                                    R.id.syntax_preview
+                                    R.id.repeater_raw, R.id.intercept_raw, R.id.intruder_raw
                                 })
                             ready[0] &=
                                     ((TextView) a.findViewById(id)).getTypeface().getWeight()
@@ -540,7 +520,7 @@ public class FontSettingsFlowTest {
     @Test
     @androidx.test.filters.SdkSuppress(minSdkVersion = 28)
     public void weightChangesDoNotReplayAnOldTlsNotice() throws Exception {
-        selectFamily(false, AppSettings.EditorFont.DEJAVU_MONO.ordinal(), true);
+        selectFamily(false, AppSettings.EditorFont.DEJAVU_MONO.ordinal());
         awaitTypeface(true, R.font.dejavusansmono);
         var session = Session.get(context());
         String previous = "TLS handshake (localhost:443): Client sent non-TLS data";
@@ -551,7 +531,7 @@ public class FontSettingsFlowTest {
                 new AppSettings.EditorWeight[] {
                     AppSettings.EditorWeight.BOLD, AppSettings.EditorWeight.REGULAR
                 }) {
-            weightChoice(weight, true);
+            weightChoice(weight);
             waitWeight(weight.weight);
             assertNotReplayed(previous);
         }

@@ -31,6 +31,7 @@ public final class MainActivity extends AppCompatActivity {
     private ScreenWidgets widgets;
     private HistoryScreen historyScreen;
     private SettingsView settingsView;
+    private boolean editorRefreshPending;
     private ProjectsView projectsView;
     private ProjectHomeController projectHome;
     private SitemapView sitemapView;
@@ -277,7 +278,6 @@ public final class MainActivity extends AppCompatActivity {
             } else if (state.getBoolean("settings_appearance", false)) {
                 settingsView.showAppearance();
             } else settingsView.restoreCategory(state.getString("settings_category", "HOME"));
-            settingsView.restoreBehaviorUi(state);
             settingsView.restoreScroll(state.getInt("settings_scroll", 0));
             Tool restored = Tool.HISTORY;
             try {
@@ -491,13 +491,13 @@ public final class MainActivity extends AppCompatActivity {
 
                             @Override
                             public void editorBehaviorChanged() {
-                                recreate();
+                                editorRefreshPending = true;
                             }
 
                             @Override
                             public void editorWeightChanged(AppSettings.EditorWeight weight) {
                                 preferences.setEditorWeight(weight);
-                                recreate();
+                                editorRefreshPending = true;
                             }
 
                             @Override
@@ -714,6 +714,11 @@ public final class MainActivity extends AppCompatActivity {
                     renderHistory();
                     if (sitemapView != null) sitemapView.refresh();
                     hideKeyboard();
+                    // Apply all layout and weight changes to existing editors in one pass.
+                    if (editorRefreshPending && currentDestination != R.id.nav_settings) {
+                        editorRefreshPending = false;
+                        recreate();
+                    }
                     return true;
                 });
         navigation.setOnItemReselectedListener(
@@ -1575,7 +1580,6 @@ public final class MainActivity extends AppCompatActivity {
         if (notesView != null) notesView.flush();
         intruderView.saveUi(state);
         sitemapView.saveUi(state);
-        settingsView.saveBehaviorUi(state);
         state.putString("settings_category", settingsView.categoryName());
         state.putBoolean("settings_appearance", settingsView.appearanceOpen());
         state.putBoolean("settings_project_info", settingsView.projectInfoOpen());

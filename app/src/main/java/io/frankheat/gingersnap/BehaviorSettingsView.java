@@ -23,14 +23,16 @@ final class BehaviorSettingsView extends LinearLayout {
     }
 
     private final AppSettings settings;
-    private final Kind kind;
+    private final ScreenWidgets widgets;
     private final String owner;
     private final Session session;
-    private android.os.Bundle restored;
-    private MaterialButton save, reset;
+    private MaterialButton reset;
+    private boolean syncing;
+    private final SettingsUndo undo = new SettingsUndo();
+    androidx.appcompat.app.AlertDialog timeoutDialog;
     private MaterialTextView error;
     private boolean saving;
-    private final List<View> inputs = new ArrayList<>();
+    private final List<View> captureInputs = new ArrayList<>();
 
     BehaviorSettingsView(
             Context context,
@@ -41,7 +43,8 @@ final class BehaviorSettingsView extends LinearLayout {
             java.util.function.Function<LinearLayout, LinearLayout> appearance) {
         super(context);
         this.settings = settings;
-        this.kind = kind;
+        widgets = new ScreenWidgets(context);
+
         session = Session.get(context);
         owner = session.projectId();
         setOrientation(VERTICAL);
@@ -79,50 +82,14 @@ final class BehaviorSettingsView extends LinearLayout {
                                                     return;
                                                 removeView(message);
                                                 if (failure != null) {
-                                                    capture(CapturePolicy.DEFAULT);
+                                                    addView(error);
                                                     failure(failure);
                                                 } else {
                                                     capture(policy);
-                                                    restoreInputs();
                                                 }
                                             }));
         } else if (kind == Kind.NETWORK) network();
         else editor(editorChanged, appearance);
-    }
-
-    android.os.Bundle saveUi() {
-        var state = new android.os.Bundle();
-        state.putString("kind", kind.name());
-        state.putString("owner", owner);
-        for (View input : inputs) {
-            String tag = Objects.toString(input.getTag(), "");
-            if (tag.isEmpty()) continue;
-            if (input instanceof EditText text) state.putString(tag, text.getText().toString());
-            else if (input instanceof CompoundButton toggle)
-                state.putBoolean(tag, toggle.isChecked());
-        }
-        return state;
-    }
-
-    void restoreUi(android.os.Bundle state) {
-        if (state == null
-                || !kind.name().equals(state.getString("kind"))
-                || kind == Kind.CAPTURE && !owner.equals(state.getString("owner"))) return;
-        restored = state;
-        restoreInputs();
-    }
-
-    private void restoreInputs() {
-        if (restored == null || save == null) return;
-        for (View input : inputs) {
-            String tag = Objects.toString(input.getTag(), "");
-            if (!restored.containsKey(tag)) continue;
-            if (input instanceof EditText text) text.setText(restored.getString(tag));
-            else if (input instanceof CompoundButton toggle && restored.getBoolean(tag))
-                toggle.setChecked(true);
-            else if (input instanceof MaterialSwitch toggle) toggle.setChecked(false);
-        }
-        restored = null;
     }
 
     private int dp(int n) {
@@ -166,40 +133,12 @@ final class BehaviorSettingsView extends LinearLayout {
         group.setSingleSelection(true);
         group.setSelectionRequired(true);
         for (int i = 0; i < labels.length; i++) {
-            var chip =
-                    new Chip(
-                            new androidx.appcompat.view.ContextThemeWrapper(
-                                    getContext(), R.style.ThemeOverlay_Gingersnap_FilterChip));
-            optionText(chip);
-            int[][] states = {new int[] {android.R.attr.state_checked}, new int[] {}};
-            chip.setChipBackgroundColor(
-                    new android.content.res.ColorStateList(
-                            states,
-                            new int[] {
-                                color(com.google.android.material.R.attr.colorPrimaryContainer),
-                                color(com.google.android.material.R.attr.colorSurfaceContainerLow)
-                            }));
-            chip.setTextColor(
-                    new android.content.res.ColorStateList(
-                            states,
-                            new int[] {
-                                color(com.google.android.material.R.attr.colorOnPrimaryContainer),
-                                color(com.google.android.material.R.attr.colorOnSurface)
-                            }));
-            chip.setCheckedIconTint(
-                    new android.content.res.ColorStateList(
-                            states,
-                            new int[] {
-                                color(com.google.android.material.R.attr.colorOnPrimaryContainer),
-                                color(com.google.android.material.R.attr.colorOnSurface)
-                            }));
+            var chip = widgets.settingsChip();
             chip.setId(View.generateViewId());
             chip.setText(labels[i]);
             chip.setTag(tag + ":" + i);
-            chip.setCheckable(true);
             chip.setChecked(i == selected);
             group.addView(chip);
-            inputs.add(chip);
         }
         parent.addView(group, new LayoutParams(-1, -2));
         return group;
@@ -227,60 +166,12 @@ final class BehaviorSettingsView extends LinearLayout {
         view.setChecked(checked);
         view.setMinHeight(dp(56));
         parent.addView(view, new LayoutParams(-1, -2));
-        inputs.add(view);
+
         return view;
     }
 
-    private TextInputEditText seconds(int title, int help, String tag, int value) {
-        var box =
-                new TextInputLayout(
-                        getContext(),
-                        null,
-                        com.google.android.material.R.attr.textInputOutlinedStyle);
-        box.setHint(title);
-        box.setSuffixText(getContext().getString(R.string.network_seconds));
-        box.setHelperText(getContext().getString(help));
-        var input = new TextInputEditText(box.getContext());
-        optionText(input);
-        input.setSingleLine(true);
-        input.setInputType(InputType.TYPE_CLASS_NUMBER);
-        input.setFilters(
-                new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(3)});
-        input.setText(Integer.toString(value));
-        input.setTag(tag);
-        box.addView(input);
-        LayoutParams p = new LayoutParams(-1, -2);
-        p.topMargin = dp(10);
-        addView(box, p);
-        inputs.add(input);
-        return input;
-    }
-
-    private int number(EditText field) {
-        try {
-            return Integer.parseInt(field.getText().toString());
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Enter a timeout in seconds");
-        }
-    }
-
-    private void buttons(Runnable saveAction, Runnable resetAction) {
+    private void resetButton(Runnable resetAction) {
         addView(error);
-        save = new MaterialButton(getContext());
-        optionText(save);
-        save.setId(R.id.behavior_save);
-        save.setText(R.string.settings_save);
-        save.setOnClickListener(
-                v -> {
-                    if (saving) return;
-                    error.setVisibility(GONE);
-                    try {
-                        saveAction.run();
-                    } catch (RuntimeException e) {
-                        failure(e);
-                    }
-                });
-        addView(save, new LayoutParams(-1, dp(56)));
         View divider = new View(getContext());
         divider.setBackgroundColor(color(com.google.android.material.R.attr.colorOutlineVariant));
         LayoutParams line = new LayoutParams(-1, dp(1));
@@ -297,7 +188,6 @@ final class BehaviorSettingsView extends LinearLayout {
                 v -> {
                     if (!saving) {
                         resetAction.run();
-                        error.setVisibility(GONE);
                     }
                 });
         addView(reset, new LayoutParams(-1, dp(56)));
@@ -307,17 +197,30 @@ final class BehaviorSettingsView extends LinearLayout {
         while (failure.getCause() != null) failure = failure.getCause();
         error.setText(Objects.toString(failure.getMessage(), "Changes could not be saved"));
         error.setVisibility(VISIBLE);
+        error.post(
+                () ->
+                        error.requestRectangleOnScreen(
+                                new android.graphics.Rect(
+                                        0, 0, error.getWidth(), error.getHeight())));
     }
 
     private void busy(boolean value) {
         saving = value;
-        save.setEnabled(!value);
         reset.setEnabled(!value);
-        for (View input : inputs) input.setEnabled(!value);
+        for (View input : captureInputs) input.setEnabled(!value);
     }
 
-    private void saved() {
-        Toast.makeText(getContext(), "Settings saved", Toast.LENGTH_SHORT).show();
+    @Override
+    public void onVisibilityAggregated(boolean visible) {
+        super.onVisibilityAggregated(visible);
+        if (!visible) undo.dismiss();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        undo.dismiss();
+        if (timeoutDialog != null) timeoutDialog.dismiss();
+        super.onDetachedFromWindow();
     }
 
     private void capture(CapturePolicy policy) {
@@ -339,6 +242,8 @@ final class BehaviorSettingsView extends LinearLayout {
                         "capture_limit",
                         new String[] {"Unlimited", "64 KiB", "256 KiB", "1 MiB", "4 MiB", "8 MiB"},
                         index);
+        for (var group : List.of(bodies, limits))
+            for (int i = 0; i < group.getChildCount(); i++) captureInputs.add(group.getChildAt(i));
         var limitHelp = label(getContext().getString(R.string.capture_limit_help), 14);
         var resendHelp = label(getContext().getString(R.string.capture_resend_help), 14);
         limitHelp.setTag("capture_limit_help");
@@ -357,91 +262,210 @@ final class BehaviorSettingsView extends LinearLayout {
                                     ? VISIBLE
                                     : GONE);
                 };
-        bodies.setOnCheckedStateChangeListener((group, ids) -> updateHelp.run());
-        limits.setOnCheckedStateChangeListener((group, ids) -> updateHelp.run());
+        class Capture {
+            CapturePolicy current = policy;
+
+            void render() {
+                syncing = true;
+                select(bodies, current.bodies().ordinal());
+                for (int i = 0; i < CapturePolicy.LIMITS.length; i++)
+                    if (CapturePolicy.LIMITS[i] == current.limit()) select(limits, i);
+                syncing = false;
+                updateHelp.run();
+            }
+
+            void change() {
+                if (syncing) return;
+                updateHelp.run();
+                apply(
+                        new CapturePolicy(
+                                CapturePolicy.Bodies.values()[selected(bodies)],
+                                CapturePolicy.LIMITS[selected(limits)]),
+                        false);
+            }
+
+            void apply(CapturePolicy next, boolean resetting) {
+                if (saving || current.equals(next)) return;
+                undo.dismiss();
+                var previous = current;
+                error.setVisibility(GONE);
+                busy(true);
+                session.saveCapturePolicy(owner, next)
+                        .whenComplete(
+                                (v, e) ->
+                                        post(
+                                                () -> {
+                                                    if (!isAttachedToWindow()
+                                                            || !owner.equals(session.projectId()))
+                                                        return;
+                                                    busy(false);
+                                                    if (e != null) failure(e);
+                                                    else current = next;
+                                                    render();
+                                                    if (e == null && resetting)
+                                                        undo.show(
+                                                                BehaviorSettingsView.this,
+                                                                () -> apply(previous, false));
+                                                }));
+            }
+        }
+        var state = new Capture();
+        bodies.setOnCheckedStateChangeListener((group, ids) -> state.change());
+        limits.setOnCheckedStateChangeListener((group, ids) -> state.change());
         updateHelp.run();
-        buttons(
-                () -> {
-                    CapturePolicy next =
-                            new CapturePolicy(
-                                    CapturePolicy.Bodies.values()[selected(bodies)],
-                                    CapturePolicy.LIMITS[selected(limits)]);
-                    busy(true);
-                    session.saveCapturePolicy(owner, next)
-                            .whenComplete(
-                                    (v, e) ->
-                                            post(
-                                                    () -> {
-                                                        if (!isAttachedToWindow()) return;
-                                                        busy(false);
-                                                        if (e != null) failure(e);
-                                                        else saved();
-                                                    }));
-                },
-                () -> {
-                    select(bodies, 0);
-                    select(limits, 0);
-                });
+        resetButton(() -> state.apply(CapturePolicy.DEFAULT, true));
     }
 
+    private record Network(NetworkTimeouts proxy, boolean override, NetworkTimeouts tools) {
+        Network withValue(boolean tool, boolean connection, int value) {
+            var old = tool ? tools : proxy;
+            var next =
+                    connection
+                            ? new NetworkTimeouts(value, old.read())
+                            : new NetworkTimeouts(old.connect(), value);
+            return tool
+                    ? new Network(proxy, true, next)
+                    : new Network(next, override, override ? tools : next);
+        }
+    }
+
+    private Network network;
+    private MaterialSwitch override;
+    private LinearLayout toolRows;
+    private final List<Runnable> summaries = new ArrayList<>();
+
     private void network() {
-        NetworkTimeouts proxy = settings.networkTimeouts(false),
-                tools = settings.networkTimeouts(true);
-        var connect =
-                seconds(
-                        R.string.network_connect_label,
-                        R.string.network_connect_help,
-                        "network_connect",
-                        proxy.connect());
-        var read =
-                seconds(
-                        R.string.network_read_label,
-                        R.string.network_read_help,
-                        "network_read",
-                        proxy.read());
-        var override =
+        network =
+                new Network(
+                        settings.networkTimeouts(false),
+                        settings.networkToolsOverride(),
+                        settings.networkTimeouts(true));
+        timeoutRow(this, false, true, R.string.network_connect_label, "network_connect");
+        timeoutRow(this, false, false, R.string.network_read_label, "network_read");
+        override =
                 toggle(
                         "Use separate timeouts for Repeater and Intruder",
                         "network_override",
-                        settings.networkToolsOverride());
-        var toolConnect =
-                seconds(
-                        R.string.network_tool_connect_label,
-                        R.string.network_connect_help,
-                        "network_tools_connect",
-                        tools.connect());
-        var toolRead =
-                seconds(
-                        R.string.network_tool_read_label,
-                        R.string.network_read_help,
-                        "network_tools_read",
-                        tools.read());
-        Runnable visibility =
-                () -> {
-                    ((View) toolConnect.getParent().getParent())
-                            .setVisibility(override.isChecked() ? VISIBLE : GONE);
-                    ((View) toolRead.getParent().getParent())
-                            .setVisibility(override.isChecked() ? VISIBLE : GONE);
-                };
-        override.setOnCheckedChangeListener((v, on) -> visibility.run());
-        visibility.run();
-        buttons(
-                () -> {
-                    var normal = new NetworkTimeouts(number(connect), number(read));
-                    var separate =
-                            override.isChecked()
-                                    ? new NetworkTimeouts(number(toolConnect), number(toolRead))
-                                    : normal;
-                    settings.saveNetworkTimeouts(normal, override.isChecked(), separate);
-                    saved();
-                },
-                () -> {
-                    connect.setText(Integer.toString(NetworkTimeouts.DEFAULT.connect()));
-                    read.setText(Integer.toString(NetworkTimeouts.DEFAULT.read()));
-                    toolConnect.setText(Integer.toString(NetworkTimeouts.DEFAULT.connect()));
-                    toolRead.setText(Integer.toString(NetworkTimeouts.DEFAULT.read()));
-                    override.setChecked(false);
+                        network.override());
+        toolRows = new LinearLayout(getContext());
+        toolRows.setOrientation(VERTICAL);
+        addView(toolRows, new LayoutParams(-1, -2));
+        timeoutRow(
+                toolRows, true, true, R.string.network_tool_connect_label, "network_tools_connect");
+        timeoutRow(toolRows, true, false, R.string.network_tool_read_label, "network_tools_read");
+        override.setOnCheckedChangeListener(
+                (v, on) -> {
+                    if (!syncing) applyNetwork(new Network(network.proxy(), on, network.proxy()));
                 });
+        resetButton(
+                () -> {
+                    var previous = network;
+                    var defaults =
+                            new Network(NetworkTimeouts.DEFAULT, false, NetworkTimeouts.DEFAULT);
+                    if (!previous.equals(defaults) && applyNetwork(defaults))
+                        undo.show(this, () -> applyNetwork(previous));
+                });
+        renderNetwork();
+    }
+
+    private void renderNetwork() {
+        syncing = true;
+        override.setChecked(network.override());
+        toolRows.setVisibility(network.override() ? VISIBLE : GONE);
+        summaries.forEach(Runnable::run);
+        syncing = false;
+    }
+
+    private boolean applyNetwork(Network next) {
+        undo.dismiss();
+        error.setVisibility(GONE);
+        try {
+            settings.saveNetworkTimeouts(next.proxy(), next.override(), next.tools());
+            network = next;
+            return true;
+        } catch (IllegalStateException ex) {
+            failure(ex);
+            return false;
+        } finally {
+            renderNetwork();
+        }
+    }
+
+    private void timeoutRow(
+            LinearLayout parent, boolean tool, boolean connection, int title, String tag) {
+        java.util.function.IntSupplier value =
+                () -> {
+                    var pair = tool ? network.tools() : network.proxy();
+                    return connection ? pair.connect() : pair.read();
+                };
+        var summary =
+                widgets.settingRow(
+                        parent,
+                        View.generateViewId(),
+                        title,
+                        "",
+                        () -> editTimeout(tool, connection, title, tag, value.getAsInt()));
+        ((View) summary.getParent()).setTag(tag);
+        summaries.add(
+                () ->
+                        summary.setText(
+                                getContext().getString(R.string.network_value, value.getAsInt())));
+    }
+
+    private void editTimeout(boolean tool, boolean connection, int title, String tag, int value) {
+        if (timeoutDialog != null && timeoutDialog.isShowing()) return;
+        var box =
+                new TextInputLayout(
+                        getContext(),
+                        null,
+                        com.google.android.material.R.attr.textInputOutlinedStyle);
+        box.setHint(title);
+        box.setSuffixText(getContext().getString(R.string.network_seconds));
+        box.setHelperText(
+                getContext()
+                        .getString(
+                                connection
+                                        ? R.string.network_connect_help
+                                        : R.string.network_read_help));
+        var input = new TextInputEditText(box.getContext());
+        optionText(input);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        input.setText(Integer.toString(value));
+        input.setSelectAllOnFocus(true);
+        input.setTag(tag + "_input");
+        box.addView(input);
+        var body = new FrameLayout(getContext());
+        body.setPadding(dp(24), dp(16), dp(24), 0);
+        body.addView(box);
+        var dialog =
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(getContext())
+                        .setView(body)
+                        .setNegativeButton(R.string.ui_cancel, null)
+                        .setPositiveButton(R.string.settings_apply, null)
+                        .create();
+        timeoutDialog = dialog;
+        dialog.setOnDismissListener(
+                d -> {
+                    if (timeoutDialog == dialog) timeoutDialog = null;
+                });
+        dialog.show();
+        dialog.getButton(-1)
+                .setOnClickListener(
+                        v -> {
+                            try {
+                                int seconds = Integer.parseInt(input.getText().toString());
+                                var next = network.withValue(tool, connection, seconds);
+                                if (next.equals(network) || applyNetwork(next)) dialog.dismiss();
+                                else box.setError(error.getText());
+                            } catch (IllegalArgumentException ex) {
+                                box.setError(
+                                        getContext()
+                                                .getString(
+                                                        R.string.network_range,
+                                                        connection ? 120 : 300));
+                            }
+                        });
     }
 
     private void editor(
@@ -475,22 +499,50 @@ final class BehaviorSettingsView extends LinearLayout {
                         "editor_indent",
                         new String[] {"2 spaces", "4 spaces"},
                         prefs.indent() == 4 ? 1 : 0);
-        buttons(
-                () -> {
-                    prefs.save(
-                            wrap.isChecked(),
-                            numbers.isChecked(),
-                            json.isChecked(),
-                            selected(indent) == 1 ? 4 : 2);
-                    changed.run();
-                },
-                () -> {
-                    wrap.setChecked(true);
-                    numbers.setChecked(true);
-                    json.setChecked(true);
-                    select(indent, 0);
-                });
-        save.setText(R.string.settings_save_editor);
+        record Options(boolean wrap, boolean numbers, boolean json, int indent) {}
+        class Editor {
+            Options current =
+                    new Options(prefs.wrap(), prefs.numbers(), prefs.json(), prefs.indent());
+
+            void change() {
+                if (!syncing)
+                    apply(
+                            new Options(
+                                    wrap.isChecked(),
+                                    numbers.isChecked(),
+                                    json.isChecked(),
+                                    selected(indent) == 1 ? 4 : 2),
+                            false);
+            }
+
+            void apply(Options next, boolean resetting) {
+                if (next.equals(current)) return;
+                undo.dismiss();
+                error.setVisibility(GONE);
+                var previous = current;
+                try {
+                    prefs.save(next.wrap(), next.numbers(), next.json(), next.indent());
+                    current = next;
+                    if (next.wrap() != previous.wrap() || next.numbers() != previous.numbers())
+                        changed.run();
+                    if (resetting)
+                        undo.show(BehaviorSettingsView.this, () -> apply(previous, false));
+                } catch (IllegalStateException ex) {
+                    failure(ex);
+                }
+                syncing = true;
+                wrap.setChecked(current.wrap());
+                numbers.setChecked(current.numbers());
+                json.setChecked(current.json());
+                select(indent, current.indent() == 4 ? 1 : 0);
+                syncing = false;
+            }
+        }
+        var state = new Editor();
+        for (var control : List.of(wrap, numbers, json))
+            control.setOnCheckedChangeListener((v, on) -> state.change());
+        indent.setOnCheckedStateChangeListener((group, ids) -> state.change());
+        resetButton(() -> state.apply(new Options(true, true, true, 2), true));
         reset.setText(R.string.settings_reset_editor);
     }
 }
