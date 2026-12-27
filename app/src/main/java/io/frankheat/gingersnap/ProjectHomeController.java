@@ -84,7 +84,7 @@ final class ProjectHomeController implements ProjectsView.Actions {
         AlertDialog prompt =
                 new MaterialAlertDialogBuilder(activity)
                         .setTitle(title)
-                        .setView(body)
+                        .setView(InputDialogs.scroll(body))
                         .setNegativeButton(R.string.ui_cancel, null)
                         .setPositiveButton(title, null)
                         .create();

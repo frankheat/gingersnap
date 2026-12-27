@@ -327,6 +327,9 @@
     <string name="storage_cookie_read_only">Cookie attributes are unavailable in this WebView version. Update Android System WebView to edit or delete cookies safely.</string>
     <string name="storage_name">Name</string>
     <string name="storage_value">Value</string>
+    <string name="storage_value_page">Value (part %1$d of %2$d)</string>
+    <string name="storage_previous">Previous part</string>
+    <string name="storage_next">Next part</string>
     <string name="storage_cookie_attributes">Cookie attributes</string>
     <string name="storage_cookie_attributes_help">Set-Cookie attributes, for example Path=/; Secure; HttpOnly; SameSite=Lax. Name, domain, path and partition identify an existing cookie.</string>
     <string name="storage_page_changed">The page changed. Close Storage and open it again.</string>

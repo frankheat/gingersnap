@@ -367,7 +367,7 @@ final class RepeaterScreen {
         var dialog =
                 new MaterialAlertDialogBuilder(context)
                         .setTitle(R.string.repeater_rename_tab)
-                        .setView(content)
+                        .setView(InputDialogs.scroll(content))
                         .setNegativeButton(R.string.ui_cancel, null)
                         .setPositiveButton(
                                 R.string.repeater_save_name,

@@ -143,7 +143,7 @@ final class BrowserFrameSelector extends LinearLayout {
         adapter = new Choices();
         list.setAdapter(adapter);
         int height = Math.min(dp(480), getResources().getDisplayMetrics().heightPixels / 2);
-        LayoutParams listParams = new LayoutParams(-1, height);
+        LayoutParams listParams = new LayoutParams(-1, height, 1);
         listParams.topMargin = dp(8);
         body.addView(list, listParams);
         list.setOnItemClickListener(
@@ -181,24 +181,8 @@ final class BrowserFrameSelector extends LinearLayout {
                         .setNegativeButton(R.string.ui_close, null)
                         .create();
         AlertDialog opened = dialog;
-        android.view.ViewTreeObserver.OnGlobalLayoutListener sizing =
-                () -> {
-                    if (list == null || !opened.isShowing()) return;
-                    android.graphics.Rect visible = new android.graphics.Rect();
-                    opened.getWindow().getDecorView().getWindowVisibleDisplayFrame(visible);
-                    int available = Math.min(height, Math.max(dp(96), visible.height() - dp(220)));
-                    var params = list.getLayoutParams();
-                    if (params.height != available) {
-                        params.height = available;
-                        list.setLayoutParams(params);
-                    }
-                };
         opened.setOnDismissListener(
                 d -> {
-                    opened.getWindow()
-                            .getDecorView()
-                            .getViewTreeObserver()
-                            .removeOnGlobalLayoutListener(sizing);
                     if (dialog == opened) {
                         dialog = null;
                         adapter = null;
@@ -206,9 +190,7 @@ final class BrowserFrameSelector extends LinearLayout {
                         list = null;
                     }
                 });
-        opened.show();
-        opened.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        opened.getWindow().getDecorView().getViewTreeObserver().addOnGlobalLayoutListener(sizing);
+        InputDialogs.show(opened);
         opened.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> frames.refresh());
         adapter.filter();
         frames.refresh();

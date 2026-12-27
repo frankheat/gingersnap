@@ -1109,7 +1109,7 @@ final class IntruderView extends LinearLayout {
         var dialog =
                 new MaterialAlertDialogBuilder(activity)
                         .setTitle("Rename session")
-                        .setView(content)
+                        .setView(InputDialogs.scroll(content))
                         .setNegativeButton(R.string.ui_cancel, null)
                         .setPositiveButton(
                                 R.string.projects_rename,

@@ -532,7 +532,7 @@ final class IntruderDialogs {
                 body.addView(box);
                 var dialog =
                         new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
-                                .setView(body)
+                                .setView(InputDialogs.scroll(body))
                                 .setNegativeButton(R.string.ui_cancel, null)
                                 .setPositiveButton(R.string.settings_apply, null)
                                 .create();

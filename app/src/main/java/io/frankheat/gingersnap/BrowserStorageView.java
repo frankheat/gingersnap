@@ -331,6 +331,7 @@ final class BrowserStorageView extends LinearLayout {
         }
         boolean cookie = kind == BrowserPageStorage.Kind.COOKIES;
         LinearLayout fields = column(20);
+        fields.setPadding(dp(20), dp(10), dp(20), dp(8));
         TextInputLayout nameBox = field(fields, R.string.storage_name);
         TextInputEditText name = (TextInputEditText) nameBox.getEditText();
         name.setId(R.id.browser_storage_name);
@@ -341,9 +342,14 @@ final class BrowserStorageView extends LinearLayout {
         TextInputLayout valueBox = field(fields, R.string.storage_value);
         TextInputEditText value = (TextInputEditText) valueBox.getEditText();
         value.setId(R.id.browser_storage_value);
-        value.setMinLines(3);
+        value.setMinLines(2);
         value.setMaxLines(8);
-        value.setText(entry == null ? "" : entry.value());
+        String original = entry == null ? "" : entry.value();
+        ValuePages pages =
+                !cookie && original.length() > ValuePages.SIZE
+                        ? new ValuePages(fields, valueBox, value, original)
+                        : null;
+        if (pages == null) value.setText(original);
         FontSizing.applyEditor(value);
         TextInputEditText attributes;
         TextInputLayout attributesBox;
@@ -364,12 +370,10 @@ final class BrowserStorageView extends LinearLayout {
             attributes = null;
             attributesBox = null;
         }
-        ScrollView scroll = new ScrollView(getContext());
-        scroll.addView(fields);
         editor =
                 new MaterialAlertDialogBuilder(getContext())
                         .setTitle(entry == null ? R.string.storage_add : R.string.storage_edit)
-                        .setView(scroll)
+                        .setView(InputDialogs.scroll(fields))
                         .setNegativeButton(R.string.ui_cancel, null)
                         .setPositiveButton(
                                 entry == null ? R.string.ui_add : R.string.browser_save, null)
@@ -379,8 +383,8 @@ final class BrowserStorageView extends LinearLayout {
                 d -> {
                     if (editor == opened) editor = null;
                 });
-        opened.show();
         boolean[] saving = {false};
+        InputDialogs.show(opened, entry == null ? name : null);
         Runnable validate =
                 () -> {
                     if (cookie) {
@@ -437,7 +441,9 @@ final class BrowserStorageView extends LinearLayout {
                             BrowserPageStorage.Entry replacement =
                                     new BrowserPageStorage.Entry(
                                             name.getText().toString(),
-                                            value.getText().toString(),
+                                            pages == null
+                                                    ? value.getText().toString()
+                                                    : pages.join(),
                                             attributes == null
                                                     ? ""
                                                     : attributes.getText().toString());
@@ -449,6 +455,7 @@ final class BrowserStorageView extends LinearLayout {
                             opened.setCancelable(false);
                             name.setEnabled(false);
                             value.setEnabled(false);
+                            if (pages != null) pages.updateControls();
                             if (attributes != null) attributes.setEnabled(false);
                             storage.save(kind, entry, replacement)
                                     .whenComplete(
@@ -461,6 +468,8 @@ final class BrowserStorageView extends LinearLayout {
                                                                 name.setEnabled(
                                                                         !cookie || entry == null);
                                                                 value.setEnabled(true);
+                                                                if (pages != null)
+                                                                    pages.updateControls();
                                                                 if (attributes != null)
                                                                     attributes.setEnabled(true);
                                                                 opened.getButton(
@@ -498,7 +507,88 @@ final class BrowserStorageView extends LinearLayout {
                                                                 }
                                                             }));
                         });
-        InputDialogs.show(opened, entry == null ? name : value);
+    }
+
+    // maxLines only limits the visible height. Android still breaks the entire string
+    // into lines on the UI thread, which can take seconds for minified Web Storage data.
+    private final class ValuePages {
+        static final int SIZE = 4096;
+        private final List<String> parts = new ArrayList<>();
+        private final TextInputLayout box;
+        private final TextInputEditText input;
+        private int index;
+        private final MaterialButton previous =
+                icon(R.drawable.ic_back, R.string.storage_previous, () -> move(index - 1));
+        private final MaterialButton next =
+                icon(R.drawable.ic_forward, R.string.storage_next, () -> move(index + 1));
+        private final SeekBar position = new SeekBar(getContext());
+
+        ValuePages(
+                LinearLayout fields,
+                TextInputLayout box,
+                TextInputEditText input,
+                String original) {
+            this.box = box;
+            this.input = input;
+            for (int start = 0; start < original.length(); ) {
+                int end = Math.min(start + SIZE, original.length());
+                if (end < original.length()
+                        && Character.isHighSurrogate(original.charAt(end - 1))
+                        && Character.isLowSurrogate(original.charAt(end))) end--;
+                parts.add(original.substring(start, end));
+                start = end;
+            }
+            LinearLayout controls = new LinearLayout(getContext());
+            controls.setGravity(Gravity.CENTER_VERTICAL);
+            previous.setId(R.id.browser_storage_previous);
+            next.setId(R.id.browser_storage_next);
+            position.setId(R.id.browser_storage_page);
+            position.setMax(parts.size() - 1);
+            controls.addView(previous, new LayoutParams(dp(48), dp(48)));
+            controls.addView(position, new LayoutParams(0, dp(48), 1));
+            controls.addView(next, new LayoutParams(dp(48), dp(48)));
+            fields.addView(controls, fields.indexOfChild(box), new LayoutParams(-1, -2));
+            position.setOnSeekBarChangeListener(
+                    new SeekBar.OnSeekBarChangeListener() {
+                        public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                            if (fromUser && !bar.isPressed()) move(progress);
+                        }
+
+                        public void onStartTrackingTouch(SeekBar bar) {}
+
+                        public void onStopTrackingTouch(SeekBar bar) {
+                            move(bar.getProgress());
+                        }
+                    });
+            input.setText(parts.get(0));
+            updateControls();
+        }
+
+        private void move(int target) {
+            if (target == index || !input.isEnabled()) return;
+            parts.set(index, input.getText().toString());
+            index = target;
+            input.setText(parts.get(index));
+            input.setSelection(0);
+            input.scrollTo(0, 0);
+            updateControls();
+        }
+
+        private void updateControls() {
+            previous.setEnabled(input.isEnabled() && index > 0);
+            next.setEnabled(input.isEnabled() && index < parts.size() - 1);
+            position.setEnabled(input.isEnabled());
+            position.setProgress(index);
+            String label =
+                    getContext().getString(R.string.storage_value_page, index + 1, parts.size());
+            position.setContentDescription(label);
+            box.setHint(label);
+        }
+
+        String join() {
+            parts.set(index, input.getText().toString());
+            return String.join("", parts);
+        }
     }
 
     void compactKeyboard(boolean compact) {

@@ -697,25 +697,28 @@ final class BrowserHub {
                     LinearLayout fields = column(24);
                     fields.addView(box);
                     fields.addView(text(page.url, 12));
-                    new MaterialAlertDialogBuilder(activity)
-                            .setTitle(
-                                    existing == null
-                                            ? R.string.browser_bookmark_page
-                                            : R.string.browser_edit_bookmark)
-                            .setView(fields)
-                            .setNegativeButton(R.string.ui_cancel, null)
-                            .setPositiveButton(
-                                    R.string.browser_save,
-                                    (d, w) ->
-                                            later(
-                                                    library.bookmark(
-                                                            page.url, title.getText().toString()),
-                                                    v ->
-                                                            notice(
-                                                                    s(
-                                                                            R.string
-                                                                                    .browser_bookmark_saved))))
-                            .show();
+                    var bookmark =
+                            new MaterialAlertDialogBuilder(activity)
+                                    .setTitle(
+                                            existing == null
+                                                    ? R.string.browser_bookmark_page
+                                                    : R.string.browser_edit_bookmark)
+                                    .setView(InputDialogs.scroll(fields))
+                                    .setNegativeButton(R.string.ui_cancel, null)
+                                    .setPositiveButton(
+                                            R.string.browser_save,
+                                            (d, w) ->
+                                                    later(
+                                                            library.bookmark(
+                                                                    page.url,
+                                                                    title.getText().toString()),
+                                                            v ->
+                                                                    notice(
+                                                                            s(
+                                                                                    R.string
+                                                                                            .browser_bookmark_saved))))
+                                    .create();
+                    InputDialogs.show(bookmark);
                 });
     }
 
@@ -805,7 +808,7 @@ final class BrowserHub {
         androidx.appcompat.app.AlertDialog edit =
                 new MaterialAlertDialogBuilder(activity)
                         .setTitle(R.string.browser_user_agent)
-                        .setView(content)
+                        .setView(InputDialogs.scroll(content))
                         .setNegativeButton(R.string.ui_cancel, null)
                         .setNeutralButton(
                                 R.string.browser_reset_default,

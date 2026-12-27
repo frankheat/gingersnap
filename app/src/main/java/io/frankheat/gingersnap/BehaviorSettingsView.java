@@ -440,7 +440,7 @@ final class BehaviorSettingsView extends LinearLayout {
         body.addView(box);
         var dialog =
                 new com.google.android.material.dialog.MaterialAlertDialogBuilder(getContext())
-                        .setView(body)
+                        .setView(InputDialogs.scroll(body))
                         .setNegativeButton(R.string.ui_cancel, null)
                         .setPositiveButton(R.string.settings_apply, null)
                         .create();
@@ -449,7 +449,7 @@ final class BehaviorSettingsView extends LinearLayout {
                 d -> {
                     if (timeoutDialog == dialog) timeoutDialog = null;
                 });
-        dialog.show();
+        InputDialogs.show(dialog);
         dialog.getButton(-1)
                 .setOnClickListener(
                         v -> {

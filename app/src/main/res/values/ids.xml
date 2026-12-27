@@ -137,6 +137,9 @@
     <item name="browser_storage_list" type="id"/>
     <item name="browser_storage_name" type="id"/>
     <item name="browser_storage_value" type="id"/>
+    <item name="browser_storage_previous" type="id"/>
+    <item name="browser_storage_next" type="id"/>
+    <item name="browser_storage_page" type="id"/>
     <item name="browser_storage_attributes" type="id"/>
     <item name="browser_disable_cache" type="id"/>
     <item name="browser_desktop_site" type="id"/>

@@ -291,6 +291,128 @@ public class BrowserStorageTest {
     }
 
     @Test
+    public void storageActionsStayVisibleAcrossFieldChangesAndKeyboardDismissal() throws Exception {
+        scenario.onActivity(a -> hub(a).show(BrowserHub.Screen.STORAGE));
+        await(() -> read(a -> hubDialog(a).findViewById(R.id.browser_storage_add).isEnabled()));
+        scenario.onActivity(
+                a -> hubDialog(a).findViewById(R.id.browser_storage_add).performClick());
+        awaitStorageKeyboard(true);
+        scenario.onActivity(a -> editor(a).findViewById(R.id.browser_storage_value).requestFocus());
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        scenario.onActivity(
+                a -> {
+                    AlertDialog dialog = editor(a);
+                    View value = dialog.findViewById(R.id.browser_storage_value);
+                    assertTrue(value.hasFocus());
+                    new androidx.core.view.WindowInsetsControllerCompat(dialog.getWindow(), value)
+                            .hide(androidx.core.view.WindowInsetsCompat.Type.ime());
+                });
+        awaitStorageKeyboard(false);
+        scenario.onActivity(a -> editor(a).getButton(AlertDialog.BUTTON_NEGATIVE).performClick());
+        await(() -> read(a -> editor(a) == null));
+    }
+
+    private void awaitStorageKeyboard(boolean visible) throws Exception {
+        await(
+                () ->
+                        read(
+                                a -> {
+                                    View host = editor(a).findViewById(android.R.id.content);
+                                    var insets =
+                                            androidx.core.view.ViewCompat.getRootWindowInsets(host);
+                                    if (insets == null
+                                            || insets.isVisible(
+                                                            androidx.core.view.WindowInsetsCompat
+                                                                    .Type.ime())
+                                                    != visible) return false;
+                                    if (android.os.Build.VERSION.SDK_INT < 30) return true;
+                                    int margin =
+                                            Math.round(
+                                                    12
+                                                            * host.getResources()
+                                                                    .getDisplayMetrics()
+                                                                    .density);
+                                    return !host.isLayoutRequested()
+                                            && host.getPaddingBottom()
+                                                    == insets.getInsets(
+                                                                            WindowInsetsLayout
+                                                                                    .SAFE_AREA)
+                                                                    .bottom
+                                                            + margin;
+                                }));
+        scenario.onActivity(
+                a -> {
+                    AlertDialog dialog = editor(a);
+                    View host = dialog.findViewById(android.R.id.content);
+                    int[] top = new int[2];
+                    host.getLocationInWindow(top);
+                    int bottom = top[1] + host.getHeight() - host.getPaddingBottom();
+                    for (int action :
+                            new int[] {AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE}) {
+                        View button = dialog.getButton(action);
+                        android.graphics.Rect bounds = new android.graphics.Rect();
+                        int[] location = new int[2];
+                        button.getLocationInWindow(location);
+                        assertTrue(button.getGlobalVisibleRect(bounds));
+                        assertEquals(button.getHeight(), bounds.height());
+                        assertTrue(location[1] + button.getHeight() <= bottom);
+                    }
+                });
+    }
+
+    @Test
+    public void largeLocalStorageValueOpensAndPreservesEdits() throws Exception {
+        js(
+                "localStorage.setItem('mediawikimodulestore:itwiki', 'x'.repeat(4095) + '😀' + 'y'.repeat(1048576))");
+        scenario.onActivity(a -> hub(a).show(BrowserHub.Screen.MENU));
+        scenario.onActivity(
+                a -> hubDialog(a).findViewById(R.id.browser_storage_menu).performClick());
+        await(
+                () ->
+                        read(
+                                a ->
+                                        ((RecyclerView)
+                                                                hubDialog(a)
+                                                                        .findViewById(
+                                                                                R.id
+                                                                                        .browser_storage_list))
+                                                        .getChildCount()
+                                                == 1));
+        scenario.onActivity(
+                a ->
+                        ((RecyclerView) hubDialog(a).findViewById(R.id.browser_storage_list))
+                                .getChildAt(0)
+                                .performClick());
+        await(() -> read(a -> editor(a).findViewById(R.id.browser_storage_value).getHeight() > 0));
+        scenario.onActivity(
+                a -> {
+                    EditText field = editor(a).findViewById(R.id.browser_storage_value);
+                    assertEquals(4095, field.length());
+                    field.append("first");
+                    editor(a).findViewById(R.id.browser_storage_next).performClick();
+                    assertTrue(field.getText().toString().startsWith("😀"));
+                    field.getText().insert(2, "second");
+                    editor(a).findViewById(R.id.browser_storage_previous).performClick();
+                    assertTrue(field.getText().toString().endsWith("first"));
+                    SeekBar page = editor(a).findViewById(R.id.browser_storage_page);
+                    page.setKeyProgressIncrement(page.getMax());
+                    page.onKeyDown(
+                            android.view.KeyEvent.KEYCODE_DPAD_RIGHT,
+                            new android.view.KeyEvent(
+                                    android.view.KeyEvent.ACTION_DOWN,
+                                    android.view.KeyEvent.KEYCODE_DPAD_RIGHT));
+                    assertFalse(editor(a).findViewById(R.id.browser_storage_next).isEnabled());
+                    field.append("last");
+                    editor(a).getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                });
+        await(() -> read(a -> editor(a) == null));
+        assertEquals(
+                "true",
+                js(
+                        "localStorage.getItem('mediawikimodulestore:itwiki') === 'x'.repeat(4095) + 'first😀second' + 'y'.repeat(1048576) + 'last'"));
+    }
+
+    @Test
     public void nativeScreenAddsSearchesEditsAndSwitchesStorage() throws Exception {
         scenario.onActivity(a -> hub(a).show(BrowserHub.Screen.MENU));
         scenario.onActivity(

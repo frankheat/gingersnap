@@ -561,7 +561,7 @@ final class MatchReplaceEditor {
             var popup =
                     new MaterialAlertDialogBuilder(context)
                             .setTitle("Test text match")
-                            .setView(body)
+                            .setView(InputDialogs.scroll(body))
                             .setNegativeButton(R.string.ui_close, null)
                             .setPositiveButton("Test", null)
                             .create();
@@ -579,7 +579,7 @@ final class MatchReplaceEditor {
                                                     result.setText(e.getMessage());
                                                 }
                                             }));
-            popup.show();
+            InputDialogs.show(popup);
         } catch (IllegalArgumentException e) {
             error.setText(e.getMessage());
         }
