@@ -114,6 +114,17 @@ public class ProxyListenSettingsTest {
     }
 
     @Test
+    public void exposureWarningFollowsSelectionBeforeApplying() {
+        open();
+        assertFalse(read(a -> dialog(a).findViewById(R.id.proxy_address_warning).isShown()));
+        choose(ProxyListenAddress.ALL);
+        assertTrue(read(a -> dialog(a).findViewById(R.id.proxy_address_warning).isShown()));
+        choose(ProxyListenAddress.LOCAL);
+        assertFalse(read(a -> dialog(a).findViewById(R.id.proxy_address_warning).isShown()));
+        assertEquals(ProxyListenAddress.LOCAL, settings.proxyListenAddress());
+    }
+
+    @Test
     public void selectingWildcardKeepsLocalBrowserAndCanResetToLocal() throws Exception {
         String address = ProxyListenAddress.ALL;
         String clientAddress = network();

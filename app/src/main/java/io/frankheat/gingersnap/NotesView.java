@@ -115,7 +115,7 @@ final class NotesView extends LinearLayout {
         editor.setPadding(inset, dp(12), inset, dp(24));
         editor.setTextColor(color(com.google.android.material.R.attr.colorOnSurface));
         editor.setHintTextColor(color(com.google.android.material.R.attr.colorOnSurfaceVariant));
-        editor.setHint("Write a note…\n\nMarkdown is supported.");
+        editor.setHint(R.string.notes_placeholder);
         FontSizing.applyEditor(editor);
         editor.setInputType(
                 android.text.InputType.TYPE_CLASS_TEXT

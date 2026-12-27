@@ -726,8 +726,6 @@ final class BrowserHub {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         AdaptiveLayout.readable(root, scroll);
         ScreenWidgets widgets = new ScreenWidgets(activity);
-        content.addView(widgets.text(s(R.string.browser_settings_description), 14, false));
-        widgets.gap(content, 16);
         LinearLayout browsing = widgets.settingsSection(content, R.string.browser_browsing);
         widgets.settingRow(
                 browsing,

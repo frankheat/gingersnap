@@ -96,6 +96,33 @@ public class MatchReplaceFlowTest {
     }
 
     @Test
+    public void ruleHintsFollowSelectedOperationAndLocation() throws Exception {
+        scenario = ActivityScenario.launch(MainActivity.class);
+        open();
+        scenario.onActivity(
+                a -> {
+                    window("mr_add").findViewWithTag("mr_add").performClick();
+                    View form = window("mr_save_rule");
+                    View removal = form.findViewWithTag("mr_removal_help");
+                    View body = form.findViewWithTag("mr_body_help");
+                    form.findViewWithTag("body").performClick();
+                    assertEquals(View.VISIBLE, body.getVisibility());
+                    assertEquals(View.GONE, removal.getVisibility());
+                    form.findViewWithTag("remove header if value").performClick();
+                    assertEquals(View.GONE, body.getVisibility());
+                    assertEquals(View.VISIBLE, removal.getVisibility());
+                    form.findViewWithTag("remove header").performClick();
+                    assertEquals(View.GONE, removal.getVisibility());
+                    CompoundButton highlight = form.findViewWithTag("mr_highlight");
+                    View original = form.findViewWithTag("mr_highlight_help");
+                    highlight.setChecked(false);
+                    assertEquals(View.VISIBLE, original.getVisibility());
+                    highlight.setChecked(true);
+                    assertEquals(View.GONE, original.getVisibility());
+                });
+    }
+
+    @Test
     public void actualRuleEditorSurvivesRotationAndSavesImmediately() throws Exception {
         session.saveMatchReplace(session.projectId(), List.of()).get();
         scenario = ActivityScenario.launch(MainActivity.class);

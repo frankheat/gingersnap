@@ -29,30 +29,18 @@ final class RequestSendMenu {
             Request request,
             Map<Target, Consumer<Request>> handlers,
             Runnable beforeSend,
-            Target primary,
-            android.content.Context context) {
-        for (Target target : Target.values())
-            if (target != primary) {
-                boolean enabled = handlers.containsKey(target);
-                String title = context.getString(target.title);
-                menu.add(
-                                1,
-                                target.id,
-                                10 + target.ordinal(),
-                                enabled
-                                        ? title
-                                        : context.getString(
-                                                R.string.request_target_coming_soon, title))
-                        .setEnabled(enabled)
-                        .setOnMenuItemClickListener(
-                                item -> {
-                                    var handler = handlers.get(target);
-                                    if (handler == null) return false;
-                                    beforeSend.run();
-                                    handler.accept(request);
-                                    return true;
-                                });
-            }
+            Target primary) {
+        for (Target target : Target.values()) {
+            var handler = handlers.get(target);
+            if (target == primary || handler == null) continue;
+            menu.add(1, target.id, 10 + target.ordinal(), target.title)
+                    .setOnMenuItemClickListener(
+                            item -> {
+                                beforeSend.run();
+                                handler.accept(request);
+                                return true;
+                            });
+        }
     }
 
     static void show(
@@ -65,20 +53,8 @@ final class RequestSendMenu {
         PopupMenu menu = EditorMenu.popup(anchor);
         menu.setForceShowIcon(true);
         for (Target target : Target.values()) {
-            if (target == primary) continue;
-            boolean enabled = handlers.containsKey(target);
-            String title = context.getString(target.title);
-            var item =
-                    menu.getMenu()
-                            .add(
-                                    0,
-                                    target.id,
-                                    target.ordinal(),
-                                    enabled
-                                            ? title
-                                            : context.getString(
-                                                    R.string.request_target_coming_soon, title));
-            item.setEnabled(enabled);
+            if (target == primary || handlers.get(target) == null) continue;
+            var item = menu.getMenu().add(0, target.id, target.ordinal(), target.title);
             item.setIcon(target.icon);
             var icon = item.getIcon().mutate();
             icon.setTint(
@@ -86,7 +62,6 @@ final class RequestSendMenu {
                             context,
                             com.google.android.material.R.attr.colorOnSurface,
                             "Material theme required"));
-            if (!enabled) icon.setAlpha(97);
         }
         menu.setOnMenuItemClickListener(
                 item -> {
@@ -100,6 +75,6 @@ final class RequestSendMenu {
                         }
                     return false;
                 });
-        menu.show();
+        if (menu.getMenu().hasVisibleItems()) menu.show();
     }
 }

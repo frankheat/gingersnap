@@ -628,12 +628,10 @@ final class RepeaterScreen {
                         ? View.VISIBLE
                         : View.GONE);
         repeaterInfo.setText(
-                locked
-                        ? ToolMessageWorkspace.bodyRestrictionMessage(context, access)
-                        : getString(R.string.repeater_connection_info));
+                locked ? ToolMessageWorkspace.bodyRestrictionMessage(context, access) : "");
         if (repeaterOriginal != null && !repeaterOriginal.trailers().isEmpty())
             repeaterInfo.append(
-                    "\n"
+                    (locked ? "\n" : "")
                             + getString(R.string.http_trailers_preserved)
                             + "\n"
                             + headerText(repeaterOriginal.trailers()));

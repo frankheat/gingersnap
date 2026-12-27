@@ -472,16 +472,13 @@ final class IntruderDialogs {
 
     void settings(IntruderSpec initial, Consumer<IntruderSpec> saved) {
         Form form = new Form("Intruder settings");
-        TextInputEditText
-                workers = form.field("Workers (1–8)", Integer.toString(initial.workers()), 1),
-                delay =
-                        form.field(
-                                "Delay between requests (ms)", Long.toString(initial.delayMs()), 1);
+        var workers = form.field("Workers (1–8)", Integer.toString(initial.workers()), 1);
+        form.body.addView(label(context.getString(R.string.intruder_workers_help)));
+        var delay = form.field("Delay between requests (ms)", Long.toString(initial.delayMs()), 1);
+        form.body.addView(label(context.getString(R.string.intruder_delay_help)));
         MaterialSwitch close =
                 form.toggle("Close connection after each request", initial.closeConnection());
-        form.body.addView(
-                label(
-                        "Delay applies across all workers in this run. Intruder allows up to 8 simultaneous requests in total. Requests use the HTTP version in the editor; redirects are not followed."));
+        form.body.addView(label(context.getString(R.string.intruder_protocol_help)));
         form.save =
                 () -> {
                     int n = integer(workers);
@@ -496,9 +493,7 @@ final class IntruderDialogs {
 
     void extractors(List<Extractor> initial, Consumer<List<Extractor>> saved) {
         Form form = new Form("Extractors");
-        form.body.addView(
-                label(
-                        "Extract response values into result columns. Capture group 0 returns the entire match. RE2 syntax is supported; lookarounds and backreferences are not."));
+        form.body.addView(label(context.getString(R.string.intruder_extractors_help)));
         List<Extractor> extractors = new ArrayList<>(initial);
         LinearLayout list = column();
         form.body.addView(list);
@@ -561,9 +556,11 @@ final class IntruderDialogs {
 
     private void extractor(Extractor initial, Consumer<Extractor> saved) {
         Form form = new Form("Extractor");
-        TextInputEditText title = form.field("Column name", initial.name(), 1),
-                regex = form.field("Regex", initial.regex(), 3),
-                group = form.field("Capture group", Integer.toString(initial.group()), 1);
+        var title = form.field("Column name", initial.name(), 1);
+        var regex = form.field("Regex", initial.regex(), 3);
+        form.body.addView(label(context.getString(R.string.intruder_regex_help)));
+        var group = form.field("Capture group", Integer.toString(initial.group()), 1);
+        form.body.addView(label(context.getString(R.string.intruder_group_help)));
         MaterialSwitch body = form.toggle("Match response body only", initial.bodyOnly()),
                 insensitive = form.toggle("Ignore case", initial.insensitive());
         List<Operation> transforms =

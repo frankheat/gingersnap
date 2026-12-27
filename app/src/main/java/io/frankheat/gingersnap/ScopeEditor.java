@@ -113,7 +113,6 @@ final class ScopeEditor {
         content.addView(text(R.string.scope_help, 14));
         inList = section(content, R.string.scope_in, included);
         outList = section(content, R.string.scope_out, excluded);
-        content.addView(text(R.string.scope_wildcards, 14));
         scroll.addView(content);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         AdaptiveLayout.readable(root, scroll);
@@ -255,13 +254,18 @@ final class ScopeEditor {
         LinearLayout body = column();
         body.setPadding(dp(24), dp(8), dp(24), 0);
         body.addView(box);
+        var examples = text(R.string.scope_wildcards, 14);
+        examples.setPadding(0, dp(12), 0, 0);
+        body.addView(examples);
+        ScrollView scroll = new ScrollView(context);
+        scroll.addView(body);
         editing = values;
         editingIndex = index;
         editingInput = input;
         prompt =
                 new MaterialAlertDialogBuilder(context)
                         .setTitle(index < 0 ? R.string.scope_add : R.string.scope_edit)
-                        .setView(body)
+                        .setView(scroll)
                         .setNegativeButton(R.string.ui_cancel, null)
                         .setPositiveButton(R.string.browser_save, null)
                         .create();

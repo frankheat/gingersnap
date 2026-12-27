@@ -235,4 +235,5 @@
     <item type="id" name="ca_fingerprint"/>
     <item type="id" name="ca_copy_fingerprint"/>
     <item type="id" name="ca_reload"/>
+    <item type="id" name="proxy_address_warning"/>
 </resources>

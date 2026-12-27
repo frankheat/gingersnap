@@ -97,7 +97,9 @@ public class BehaviorSettingsFlowTest {
         scenario.onActivity(
                 a -> {
                     choice[0] = tag(a, "capture_limit:1");
+                    assertEquals(View.GONE, tag(a, "capture_limit_help").getVisibility());
                     choice[0].performClick();
+                    assertEquals(View.VISIBLE, tag(a, "capture_limit_help").getVisibility());
                     a.findViewById(R.id.behavior_save).performClick();
                 });
         await(

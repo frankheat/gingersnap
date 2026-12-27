@@ -328,7 +328,6 @@ final class InterceptionControls {
                     true);
             content.addView(text(R.string.intercept_filter_paths_help, 13));
             heading(R.string.intercept_filter_methods);
-            content.addView(text(R.string.intercept_filter_any_help, 13));
             ChipGroup group = new ChipGroup(context);
             group.setChipSpacingHorizontal(dp(6));
             group.setChipSpacingVertical(0);

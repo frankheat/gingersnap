@@ -168,8 +168,7 @@ final class ExchangeDetailsDialog extends AppCompatDialog {
                             item.request(),
                             handlers,
                             this::dismiss,
-                            RequestSendMenu.Target.REPEATER,
-                            context);
+                            RequestSendMenu.Target.REPEATER);
                     menu.show();
                 });
         var dock =

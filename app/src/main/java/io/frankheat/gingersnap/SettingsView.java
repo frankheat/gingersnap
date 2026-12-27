@@ -766,12 +766,10 @@ public final class SettingsView extends ScrollView {
                             actions.messageThemeChanged(value);
                 });
         syntax.addView(themes);
-        gap(syntax, 8);
-        syntax.addView(text(R.string.settings_editor_syntax_help, 14, false));
         gap(syntax, 16);
         MaterialTextView preview =
                 text(
-                        "POST /api/items?page=2&sort=name HTTP/2\nContent-Type: application/json\n\n{\"name\":\"Gingersnap\",\"active\":true}",
+                        "POST /items?page=2&sort=id HTTP/2\nContent-Type: application/json\n\n{\"name\":\"Gingersnap\",\"active\":true}",
                         12,
                         false);
         preview.setId(R.id.syntax_preview);
@@ -785,14 +783,6 @@ public final class SettingsView extends ScrollView {
     private void showFontFamily(boolean ui) {
         if (fontDialog != null) return;
         LinearLayout body = column(20);
-        body.addView(
-                text(
-                        ui
-                                ? R.string.settings_ui_font_choice_help
-                                : R.string.settings_editor_font_choice_help,
-                        14,
-                        false));
-        gap(body, 12);
         RadioGroup choices = new RadioGroup(getContext());
         choices.setId(R.id.settings_font_choices);
         choices.setOrientation(LinearLayout.VERTICAL);
@@ -895,8 +885,6 @@ public final class SettingsView extends ScrollView {
     private void showEditorWeight() {
         if (fontDialog != null) return;
         LinearLayout body = column(20);
-        body.addView(text(R.string.settings_editor_weight_help, 14, false));
-        gap(body, 12);
         RadioGroup choices = new RadioGroup(getContext());
         choices.setOrientation(LinearLayout.VERTICAL);
         choices.setId(R.id.settings_weight_choices);
@@ -920,7 +908,7 @@ public final class SettingsView extends ScrollView {
         var preview = new NumberedMessageTextView(getContext());
         preview.setId(R.id.settings_weight_preview);
         preview.setText(
-                "POST /api/items?page=2&sort=name HTTP/2\nHost: example.com\nContent-Type: application/json\n\n{\n  \"name\": \"Gingersnap\",\n  \"enabled\": true\n}");
+                "POST /items?page=2&sort=id HTTP/2\nHost: example.com\nContent-Type: application/json\n\n{\n  \"name\": \"Gingersnap\",\n  \"enabled\": true\n}");
         preview.numbering(true, 1, true, 8, false);
         preview.setPadding(dp(12), dp(12), dp(12), dp(12));
         TrafficHighlighter.attach(preview);
@@ -962,12 +950,6 @@ public final class SettingsView extends ScrollView {
     private void showFontSize(boolean ui) {
         int current = ui ? settings.uiFontPercent() : settings.editorFontSize();
         LinearLayout body = column(20);
-        body.addView(
-                text(
-                        ui ? R.string.settings_ui_font_help : R.string.settings_editor_font_help,
-                        14,
-                        false));
-        gap(body, 12);
         MaterialTextView value = text("", 22, true);
         value.setGravity(Gravity.CENTER);
         body.addView(value);
@@ -1194,8 +1176,6 @@ public final class SettingsView extends ScrollView {
     private void showProxyAddress() {
         if (listenDialog != null) return;
         LinearLayout body = column(24);
-        body.addView(text(R.string.proxy_listen_help, 14, false));
-        gap(body, 12);
         RadioGroup choices = new RadioGroup(getContext());
         choices.setOrientation(LinearLayout.VERTICAL);
         choices.setId(R.id.proxy_address_choices);
@@ -1230,6 +1210,12 @@ public final class SettingsView extends ScrollView {
             choices.addView(radio, new RadioGroup.LayoutParams(-1, -2));
             if (option.address().equals(current)) choices.check(radio.getId());
         }
+        var warning = text(R.string.proxy_listen_help, 14, false);
+        warning.setId(R.id.proxy_address_warning);
+        warning.setTextColor(color(androidx.appcompat.R.attr.colorError));
+        warning.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        warning.setVisibility(ProxyListenAddress.LOCAL.equals(current) ? View.GONE : View.VISIBLE);
+        body.addView(warning);
         if (values.size() == 2) body.addView(text(R.string.proxy_listen_no_network, 14, false));
         MaterialTextView error = text("", 14, false);
         error.setId(R.id.proxy_address_error);
@@ -1241,6 +1227,10 @@ public final class SettingsView extends ScrollView {
                     var choice = group.findViewById(id);
                     if (choice == null) return;
                     selected[0] = (String) choice.getTag();
+                    warning.setVisibility(
+                            ProxyListenAddress.LOCAL.equals(selected[0])
+                                    ? View.GONE
+                                    : View.VISIBLE);
                     error.setVisibility(View.GONE);
                 });
         ScrollView scroll = new ScrollView(getContext());

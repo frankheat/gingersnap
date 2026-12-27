@@ -231,14 +231,15 @@ final class BehaviorSettingsView extends LinearLayout {
         return view;
     }
 
-    private TextInputEditText seconds(String title, String tag, int value) {
+    private TextInputEditText seconds(int title, int help, String tag, int value) {
         var box =
                 new TextInputLayout(
                         getContext(),
                         null,
                         com.google.android.material.R.attr.textInputOutlinedStyle);
         box.setHint(title);
-        box.setSuffixText("seconds");
+        box.setSuffixText(getContext().getString(R.string.network_seconds));
+        box.setHelperText(getContext().getString(help));
         var input = new TextInputEditText(box.getContext());
         optionText(input);
         input.setSingleLine(true);
@@ -320,10 +321,7 @@ final class BehaviorSettingsView extends LinearLayout {
     }
 
     private void capture(CapturePolicy policy) {
-        addView(
-                label(
-                        "These project settings apply to future captures in History and Intruder results. Headers are always saved. Browser delivery, Intercept editing, drafts and downloaded files keep their full data. Existing captures are unchanged.",
-                        14));
+        addView(label(getContext().getString(R.string.capture_scope_help), 14));
         var bodies =
                 choices(
                         "Save bodies",
@@ -341,10 +339,27 @@ final class BehaviorSettingsView extends LinearLayout {
                         "capture_limit",
                         new String[] {"Unlimited", "64 KiB", "256 KiB", "1 MiB", "4 MiB", "8 MiB"},
                         index);
-        addView(
-                label(
-                        "Larger bodies retain their first bytes with a partial-capture notice. Searching only covers saved content. Incomplete requests cannot be sent to Repeater or Intruder. A compressed prefix may not be decodable.",
-                        14));
+        var limitHelp = label(getContext().getString(R.string.capture_limit_help), 14);
+        var resendHelp = label(getContext().getString(R.string.capture_resend_help), 14);
+        limitHelp.setTag("capture_limit_help");
+        addView(limitHelp);
+        addView(resendHelp);
+        Runnable updateHelp =
+                () -> {
+                    var saved = CapturePolicy.Bodies.values()[selected(bodies)];
+                    boolean limited = CapturePolicy.LIMITS[selected(limits)] != 0;
+                    limitHelp.setVisibility(
+                            limited && saved != CapturePolicy.Bodies.NONE ? VISIBLE : GONE);
+                    resendHelp.setVisibility(
+                            limited
+                                            || saved == CapturePolicy.Bodies.NONE
+                                            || saved == CapturePolicy.Bodies.RESPONSE
+                                    ? VISIBLE
+                                    : GONE);
+                };
+        bodies.setOnCheckedStateChangeListener((group, ids) -> updateHelp.run());
+        limits.setOnCheckedStateChangeListener((group, ids) -> updateHelp.run());
+        updateHelp.run();
         buttons(
                 () -> {
                     CapturePolicy next =
@@ -372,20 +387,35 @@ final class BehaviorSettingsView extends LinearLayout {
     private void network() {
         NetworkTimeouts proxy = settings.networkTimeouts(false),
                 tools = settings.networkTimeouts(true);
-        addView(
-                label(
-                        "Connection includes DNS, TCP and TLS negotiation (5–120 seconds). Read is the maximum inactivity while waiting for data (5–300 seconds), not the total download duration. Changes apply to new requests; active transfers retain their settings.",
-                        14));
-        var connect = seconds("Connection timeout", "network_connect", proxy.connect());
-        var read = seconds("Read timeout", "network_read", proxy.read());
+        var connect =
+                seconds(
+                        R.string.network_connect_label,
+                        R.string.network_connect_help,
+                        "network_connect",
+                        proxy.connect());
+        var read =
+                seconds(
+                        R.string.network_read_label,
+                        R.string.network_read_help,
+                        "network_read",
+                        proxy.read());
         var override =
                 toggle(
                         "Use separate timeouts for Repeater and Intruder",
                         "network_override",
                         settings.networkToolsOverride());
         var toolConnect =
-                seconds("Tools connection timeout", "network_tools_connect", tools.connect());
-        var toolRead = seconds("Tools read timeout", "network_tools_read", tools.read());
+                seconds(
+                        R.string.network_tool_connect_label,
+                        R.string.network_connect_help,
+                        "network_tools_connect",
+                        tools.connect());
+        var toolRead =
+                seconds(
+                        R.string.network_tool_read_label,
+                        R.string.network_read_help,
+                        "network_tools_read",
+                        tools.read());
         Runnable visibility =
                 () -> {
                     ((View) toolConnect.getParent().getParent())
@@ -432,10 +462,6 @@ final class BehaviorSettingsView extends LinearLayout {
         var heading = label("JSON assistance", 16);
         heading.setTextAppearance(R.style.TextAppearance_Gingersnap_TitleMedium_Emphasized);
         jsonBody.addView(heading);
-        jsonBody.addView(
-                label(
-                        "Assistance affects typing only. Existing messages are never reformatted automatically.",
-                        14));
         card.addView(jsonBody);
         LayoutParams spacing = new LayoutParams(-1, -2);
         spacing.topMargin = dp(16);

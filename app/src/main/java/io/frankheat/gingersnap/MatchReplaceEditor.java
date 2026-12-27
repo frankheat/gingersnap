@@ -35,7 +35,7 @@ final class MatchReplaceEditor {
     private TextInputEditText name, header, match, replacement;
     private MaterialSwitch enabled, sensitive, scoped, highlight;
     private ChipGroup tools, direction, location, field, operation;
-    private TextView error, emptyHint;
+    private TextView error, emptyHint, removalHelp, bodyHelp;
 
     MatchReplaceEditor(Context context, Session session, Bundle state) {
         this.context = context;
@@ -187,10 +187,7 @@ final class MatchReplaceEditor {
         page("Match & Replace");
         LinearLayout help = column();
         help.setPadding(dp(20), 0, dp(20), 0);
-        help.addView(
-                text(
-                        "Rules run from top to bottom before Intercept. Changes affect future sends. Intruder runs keep the rules active when started.",
-                        14));
+        help.addView(text(context.getString(R.string.rule_order_help), 14));
         root.addView(help);
         AdaptiveLayout.readable(root, help);
         list = new RecyclerView(context);
@@ -361,6 +358,19 @@ final class MatchReplaceEditor {
         editIndex = index;
         base = index < 0 ? MatchReplace.Rule.create() : rules.get(index);
         page(index < 0 ? "Add rule" : "Edit rule");
+        var info = toolbar.getMenu().add(R.string.rule_details);
+        info.setIcon(R.drawable.ic_info);
+        info.getIcon().mutate().setTint(color(com.google.android.material.R.attr.colorOnSurface));
+        info.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        info.setOnMenuItemClickListener(
+                item -> {
+                    new MaterialAlertDialogBuilder(context)
+                            .setTitle(R.string.rule_details)
+                            .setMessage(R.string.rule_details_text)
+                            .setPositiveButton(R.string.ui_close, null)
+                            .show();
+                    return true;
+                });
         ScrollView scroll = new ScrollView(context);
         LinearLayout body = column();
         body.setPadding(dp(20), dp(8), dp(20), dp(24));
@@ -401,6 +411,9 @@ final class MatchReplaceEditor {
                         new String[] {"headers", "body", "both"},
                         Set.of(label(base.location())),
                         true);
+        bodyHelp = text(context.getString(R.string.rule_body_help), 14);
+        bodyHelp.setTag("mr_body_help");
+        body.addView(bodyHelp);
         field =
                 choices(
                         body,
@@ -410,19 +423,20 @@ final class MatchReplaceEditor {
                         true);
         header = input(body, "Header name (optional)", base.headerName(), false);
         match = input(body, "Match", base.match(), true);
+        removalHelp = text(context.getString(R.string.rule_remove_help), 14);
+        removalHelp.setTag("mr_removal_help");
+        body.addView(removalHelp);
         replacement = input(body, "Replacement", base.replacement(), true);
         sensitive = toggle(body, "Case sensitive", base.caseSensitive());
         scoped = toggle(body, "In scope only", base.inScope());
         highlight = toggle(body, "Highlight changes", base.highlightChanges());
         highlight.setTag("mr_highlight");
-        body.addView(
-                text(
-                        "When off, changes from this rule do not highlight the message as modified. The original remains available in the editor menu. Manual changes are always highlighted.",
-                        14));
-        body.addView(
-                text(
-                        "Remove header if value matches the entire value (ignoring surrounding whitespace). Literal text only. Header names used to select a header are case insensitive. Text bodies are limited to 1 MiB before and after decoding. Streaming bodies must complete within one second; otherwise body rules are skipped and reported in History. HTTP framing is managed automatically.",
-                        14));
+        var highlightHelp = text(context.getString(R.string.rule_highlight_help), 14);
+        highlightHelp.setTag("mr_highlight_help");
+        highlightHelp.setVisibility(highlight.isChecked() ? View.GONE : View.VISIBLE);
+        body.addView(highlightHelp);
+        highlight.setOnCheckedChangeListener(
+                (v, checked) -> highlightHelp.setVisibility(checked ? View.GONE : View.VISIBLE));
         operation.setOnCheckedStateChangeListener((g, ids) -> visibility());
         location.setOnCheckedStateChangeListener((g, ids) -> visibility());
         error = text("", 14);
@@ -468,6 +482,9 @@ final class MatchReplaceEditor {
         if (!replace) select(location, Set.of("headers"));
         ((View) location.getParent()).setVisibility(replace ? View.VISIBLE : View.GONE);
         boolean headers = !selected(location).equals("body");
+        removalHelp.setVisibility(conditional ? View.VISIBLE : View.GONE);
+        bodyHelp.setVisibility(
+                replace && !selected(location).equals("headers") ? View.VISIBLE : View.GONE);
         box(header).setHint(replace ? "Header name (optional)" : "Header name");
         ((View) field.getParent()).setVisibility(replace && headers ? View.VISIBLE : View.GONE);
         box(header).setVisibility(headers ? View.VISIBLE : View.GONE);

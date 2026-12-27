@@ -114,7 +114,6 @@ final class HistoryControls {
         AdaptiveLayout.readable(root, scroll);
         java.util.function.Supplier<HistoryQuery> result;
         content.addView(text(R.string.history_filter_status, true));
-        content.addView(text(R.string.history_filter_status_help, false));
         ChipGroup statusGroup = chips(content, false);
         Map<Integer, Chip> statuses = new TreeMap<>();
         for (int code = 1; code <= 5; code++)
@@ -166,7 +165,6 @@ final class HistoryControls {
         content.addView(show);
         content.addView(hide);
         content.addView(text(R.string.history_filter_tools, true));
-        content.addView(text(R.string.history_filter_tools_help, false));
         ChipGroup toolGroup = chips(content, false);
         Map<String, Chip> sources = new LinkedHashMap<>();
         Set<String> known =

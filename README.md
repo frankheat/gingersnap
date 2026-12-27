@@ -49,6 +49,8 @@ Use Console to run JavaScript with autocomplete and search logs, warnings and er
 
 Hold Tools, slide to a tool and release to open it.
 
+[More about capture, search, connections and the browser](docs/usage.md)
+
 ## Build
 
 Use JDK 17 or 21 and Android SDK Platform 36. Set `ANDROID_HOME` or specify `sdk.dir` in `local.properties`.

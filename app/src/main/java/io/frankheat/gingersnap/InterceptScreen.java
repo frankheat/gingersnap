@@ -312,7 +312,7 @@ final class InterceptScreen {
             Request request = currentRequest();
             if (request != null)
                 RequestSendMenu.add(
-                        menu.getMenu(), request, actions.destinations(), () -> {}, null, context);
+                        menu.getMenu(), request, actions.destinations(), () -> {}, null);
         } catch (IOException e) {
             message(e.getMessage());
         }
