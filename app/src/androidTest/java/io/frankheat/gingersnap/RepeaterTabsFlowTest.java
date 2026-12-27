@@ -426,7 +426,7 @@ public class RepeaterTabsFlowTest {
                 assertTrue(
                         node("repeater_tab_name")
                                 .performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args));
-                click("Save");
+                click("Rename");
                 InstrumentationRegistry.getInstrumentation().waitForIdleSync();
                 Thread.sleep(350);
                 final int index = i;
@@ -479,7 +479,7 @@ public class RepeaterTabsFlowTest {
             args.putCharSequence(
                     AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Saved request");
             assertTrue(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args));
-            click("Save");
+            click("Rename");
             RepeaterUi.closeSessions(scenario);
             scenario.onActivity(a -> assertEquals(ids[1], session().repeaterTabs().selected().id));
             RepeaterUi.select(scenario, ids[0]);
@@ -593,7 +593,7 @@ public class RepeaterTabsFlowTest {
             args.putCharSequence(
                     AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Login check");
             assertTrue(name.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args));
-            click("Save");
+            click("Rename");
             screenshot("repeater-tabs-renamed.png");
             RepeaterUi.select(scenario, session().repeaterTabs().entries().get(0).id);
             scenario.onActivity(

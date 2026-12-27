@@ -1450,7 +1450,7 @@ public class BrowserTabsFlowTest {
         assertEquals(BrowserAddress.Engine.GOOGLE, new BrowserPreferences(context).searchEngine());
         click(BuildConfig.APPLICATION_ID + ":id/browser_user_agent", null);
         setDialogText("browser_user_agent_value", "Gingersnap Browser Test/1.0");
-        click(null, "Save");
+        click(null, "Apply");
         assertEquals("Gingersnap Browser Test/1.0", new BrowserPreferences(context).userAgent());
         click(null, "Back");
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);

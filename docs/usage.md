@@ -10,9 +10,11 @@ Switches and choices take effect immediately. Drag a font size slider to preview
 
 A size limit keeps the beginning of each oversized body. History marks partial captures. A partial compressed body may fail to decode. To resend an incomplete request, increase the limit or enable request body capture, then capture the request again.
 
-**History → Filters** searches saved traffic across the project. Body search uses up to 8 MiB per body and decodes content when possible. Use `*` for any sequence of characters and `?` for a single character. Other characters are literal.
+**History → Filters** updates the list as you choose filters. Finish entering extensions with the plus button, the keyboard action or by leaving the field. **Clear filters** keeps the search text and sort order. Tap **Undo** to restore the previous filters. Body search uses up to 8 MiB per body and decodes content when possible. Use `*` for any sequence of characters and `?` for a single character. Other characters are literal.
 
-**Rules → Scope** defines the project’s targets. Enable scope separately in History filters and Intercept settings. Exclusions take priority. For example, include both `example.com` and `*.example.com` to match the base domain and its subdomains.
+**Rules → Scope** defines the project’s targets. Adding or editing a target updates the project immediately after confirmation. Removing the last included target brings all non-excluded hosts into scope. Enable scope separately in History filters and Intercept settings. Use **Apply** to enable a complete set of interception filters. Exclusions take priority. For example, include both `example.com` and `*.example.com` to match the base domain and its subdomains.
+
+**Intruder** saves changes to the current session’s settings and extractor list automatically. Preprocessors edited inside a payload stay in its draft until you save the payload.
 
 ## Connections
 
@@ -26,6 +28,6 @@ A size limit keeps the beginning of each oversized body. History marks partial c
 
 **Browser settings** apply across tabs and projects. Reload an open page to use a changed user agent. Disabling the HTTP cache leaves cookies, site storage and service worker caches intact.
 
-**Console** runs JavaScript in the selected tab and frame. Use `var` or assign a property on `window` to retain a value between commands in the same page. Top-level `let` and `const` declarations do not persist across commands. Autocomplete handles simple identifier paths and skips accessor chains and function calls. Tap a suggestion or press Tab on a hardware keyboard.
+**Console** remembers the selected message levels across sessions. It runs JavaScript in the selected tab and frame. Use `var` or assign a property on `window` to retain a value between commands in the same page. Top-level `let` and `const` declarations do not persist across commands. Autocomplete handles simple identifier paths and skips accessor chains and function calls. Tap a suggestion or press Tab on a hardware keyboard.
 
 WebView does not reliably distinguish log, info and debug messages, so they share a filter. Commands and results remain visible when level filters are active. Console messages and command history are kept in memory with size limits. The console does not classify XHR or Fetch traffic or show CSS engine diagnostics.

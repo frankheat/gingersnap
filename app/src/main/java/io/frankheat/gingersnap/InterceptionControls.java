@@ -74,7 +74,25 @@ final class InterceptionControls {
         return dialog.isShowing();
     }
 
+    private androidx.appcompat.app.AlertDialog discard;
+    private boolean dirty;
+
+    private void back() {
+        if (saving) return;
+        if (!dirty) {
+            dismiss();
+            return;
+        }
+        discard =
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+                        .setMessage("Discard changes to interception filters?")
+                        .setNegativeButton(R.string.ui_cancel, null)
+                        .setPositiveButton("Discard", (d, w) -> dismiss())
+                        .show();
+    }
+
     void dismiss() {
+        if (discard != null) discard.dismiss();
         dialog.dismiss();
     }
 
@@ -87,10 +105,15 @@ final class InterceptionControls {
         toolbar.setNavigationIcon(R.drawable.ic_back);
         toolbar.setNavigationIconTint(color(com.google.android.material.R.attr.colorOnSurface));
         toolbar.setNavigationContentDescription(R.string.ui_back);
-        toolbar.setNavigationOnClickListener(
-                v -> {
-                    if (!saving) dialog.dismiss();
-                });
+        toolbar.setNavigationOnClickListener(v -> back());
+        dialog.getOnBackPressedDispatcher()
+                .addCallback(
+                        new androidx.activity.OnBackPressedCallback(true) {
+                            @Override
+                            public void handleOnBackPressed() {
+                                back();
+                            }
+                        });
         root.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(56)));
         AdaptiveLayout.readable(root, toolbar);
         tabs =
@@ -140,7 +163,7 @@ final class InterceptionControls {
         reset.setOnClickListener(
                 v -> {
                     (tabs.getSelectedTabPosition() == 1 ? response : request).reset();
-                    error.setVisibility(View.GONE);
+                    updateApply();
                 });
         footer.addView(reset, new LinearLayout.LayoutParams(0, -2, 1));
         done = new MaterialButton(context);
@@ -165,6 +188,8 @@ final class InterceptionControls {
             response.restore(restored.getBundle("intercept_response_draft"));
             tabs.getTabAt(restored.getInt("intercept_filter_stage", 0) == 1 ? 1 : 0).select();
         }
+        request.observe();
+        response.observe();
         select(tabs.getSelectedTabPosition());
         updateApply();
         dialog.setContentView(root);
@@ -197,9 +222,20 @@ final class InterceptionControls {
     }
 
     private void updateApply() {
-        if (done != null)
-            done.setEnabled(
-                    !saving && (request.enabled.isChecked() || response.enabled.isChecked()));
+        if (done == null || saving) return;
+        error.setVisibility(View.GONE);
+        var a = request.read();
+        var b = response.read();
+        dirty =
+                request.enabled.isChecked() != initial.requests()
+                        || response.enabled.isChecked() != initial.responses()
+                        || !request.original.equals(a)
+                        || !response.original.equals(b);
+        done.setEnabled(
+                dirty
+                        && a != null
+                        && b != null
+                        && (request.enabled.isChecked() || response.enabled.isChecked()));
     }
 
     void saveUi(Bundle state) {
@@ -212,6 +248,7 @@ final class InterceptionControls {
     }
 
     private void save() {
+        if (!done.isEnabled()) return;
         InterceptFilters a = request.read();
         if (a == null) {
             tabs.getTabAt(0).select();
@@ -280,7 +317,23 @@ final class InterceptionControls {
         final Map<String, ExtensionChips> extensions = new LinkedHashMap<>();
         final Map<String, Chip> methods = new LinkedHashMap<>();
 
+        final InterceptFilters original;
+
+        void observe() {
+            var widgets = new ScreenWidgets(context);
+            inputs.values()
+                    .forEach(input -> widgets.watch(input, InterceptionControls.this::updateApply));
+            extensions
+                    .values()
+                    .forEach(view -> view.observeEdits(InterceptionControls.this::updateApply));
+            methods.values()
+                    .forEach(chip -> chip.setOnCheckedChangeListener((v, on) -> updateApply()));
+            scope.setOnCheckedChangeListener((v, on) -> updateApply());
+            enabled.setOnCheckedChangeListener((v, on) -> updateApply());
+        }
+
         Pane(boolean responseStage, boolean active, InterceptFilters filters) {
+            original = filters;
             this.responseStage = responseStage;
             scroll = new ScrollView(context);
             scroll.setId(
@@ -298,7 +351,7 @@ final class InterceptionControls {
                                     : R.string.intercept_filter_enable_requests,
                             "enabled",
                             active);
-            enabled.setOnCheckedChangeListener((v, checked) -> updateApply());
+
             content.addView(text(R.string.intercept_filters_help, 13));
             scope = toggle(R.string.scope_apply_intercept, "scope", filters.inScope);
             MaterialButton manage =
@@ -449,7 +502,6 @@ final class InterceptionControls {
         }
 
         InterceptFilters read() {
-            error.setVisibility(View.GONE);
             Set<String> verbs = new HashSet<>();
             methods.forEach(
                     (method, chip) -> {

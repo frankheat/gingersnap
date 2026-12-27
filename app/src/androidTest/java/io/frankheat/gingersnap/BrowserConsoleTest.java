@@ -24,6 +24,7 @@ public class BrowserConsoleTest {
     private BrowserConsolePage page;
     private BrowserPreferences prefs;
     private boolean preserve, autocomplete;
+    private Set<String> originalLevels;
     private String url;
 
     private Context context() {
@@ -33,6 +34,8 @@ public class BrowserConsoleTest {
     @Before
     public void setup() throws Exception {
         prefs = new BrowserPreferences(context());
+        originalLevels = prefs.consoleLevels();
+        prefs.setConsoleLevels(Set.of("ERROR", "WARNING", "LOG"));
         preserve = prefs.consolePreserveLog();
         autocomplete = prefs.consoleAutocomplete();
         prefs.setConsolePreserveLog(false);
@@ -69,9 +72,38 @@ public class BrowserConsoleTest {
         assertTrue(read(a -> page.available()));
     }
 
+    @Test
+    public void consoleFiltersPersistImmediatelyAndReset() throws Exception {
+        scenario.onActivity(a -> hub(a).show(BrowserHub.Screen.CONSOLE));
+        await(() -> read(a -> dialog(a).findViewById(R.id.console_filter) != null));
+        scenario.onActivity(a -> dialog(a).findViewById(R.id.console_filter).performClick());
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        scenario.onActivity(
+                a -> {
+                    try {
+                        var screen = dialog(a).findViewById(R.id.console_screen);
+                        var field = BrowserConsoleView.class.getDeclaredField("auxiliary");
+                        field.setAccessible(true);
+                        var picker = (androidx.appcompat.app.AlertDialog) field.get(screen);
+                        var list = picker.getListView();
+                        list.performItemClick(list.getChildAt(0), 0, list.getItemIdAtPosition(0));
+                        assertEquals(
+                                Set.of("WARNING", "LOG"),
+                                new BrowserPreferences(a).consoleLevels());
+                        picker.getButton(-3).performClick();
+                        assertEquals(Set.of("ERROR", "WARNING", "LOG"), prefs.consoleLevels());
+                        assertTrue(picker.isShowing());
+                        picker.dismiss();
+                    } catch (ReflectiveOperationException e) {
+                        throw new AssertionError(e);
+                    }
+                });
+    }
+
     @After
     public void cleanup() {
         if (scenario != null) scenario.close();
+        prefs.setConsoleLevels(originalLevels);
         prefs.setConsolePreserveLog(preserve);
         prefs.setConsoleAutocomplete(autocomplete);
     }

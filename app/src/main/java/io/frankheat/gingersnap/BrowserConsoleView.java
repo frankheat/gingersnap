@@ -54,6 +54,8 @@ final class BrowserConsoleView extends LinearLayout {
         store = page == null ? new BrowserConsoleStore() : page.store;
         key = page == null ? new BrowserConsoleStore.Key("", "") : page.key;
         prefs = new BrowserPreferences(context);
+        var savedLevels = prefs.consoleLevels();
+        levels.removeIf(level -> !savedLevels.contains(level.name()));
         setOrientation(VERTICAL);
         setId(R.id.console_screen);
         contextPicker =
@@ -388,26 +390,49 @@ final class BrowserConsoleView extends LinearLayout {
         };
         boolean[] selected = new boolean[values.length];
         for (int i = 0; i < values.length; i++) selected[i] = levels.contains(values[i]);
+        var undo = new SettingsUndo();
         showAux(
                 new MaterialAlertDialogBuilder(getContext())
                         .setTitle(R.string.console_filters)
-                        .setMultiChoiceItems(labels, selected, (d, i, value) -> selected[i] = value)
-                        .setNegativeButton(R.string.ui_cancel, null)
-                        .setNeutralButton(
-                                R.string.history_reset_preferences,
-                                (d, w) -> {
-                                    levels.clear();
-                                    levels.addAll(List.of(values));
-                                    render();
+                        .setMultiChoiceItems(
+                                labels,
+                                selected,
+                                (d, i, value) -> {
+                                    undo.dismiss();
+                                    if (value) levels.add(values[i]);
+                                    else levels.remove(values[i]);
+                                    saveLevels();
                                 })
-                        .setPositiveButton(
-                                R.string.history_apply,
-                                (d, w) -> {
-                                    levels.clear();
-                                    for (int i = 0; i < values.length; i++)
-                                        if (selected[i]) levels.add(values[i]);
-                                    render();
-                                }));
+                        .setNeutralButton(R.string.history_reset_preferences, null)
+                        .setPositiveButton(R.string.ui_close, null));
+        var dialog = auxiliary;
+        dialog.getButton(-3)
+                .setOnClickListener(
+                        v -> {
+                            var previous = EnumSet.noneOf(Level.class);
+                            previous.addAll(levels);
+                            if (previous.size() == values.length) return;
+                            levels.addAll(List.of(values));
+                            for (int i = 0; i < values.length; i++)
+                                dialog.getListView().setItemChecked(i, true);
+                            saveLevels();
+                            undo.show(
+                                    dialog.getListView(),
+                                    () -> {
+                                        levels.clear();
+                                        levels.addAll(previous);
+                                        for (int i = 0; i < values.length; i++)
+                                            dialog.getListView()
+                                                    .setItemChecked(i, levels.contains(values[i]));
+                                        saveLevels();
+                                    });
+                        });
+    }
+
+    private void saveLevels() {
+        prefs.setConsoleLevels(
+                levels.stream().map(Level::name).collect(java.util.stream.Collectors.toSet()));
+        render();
     }
 
     private void options(View anchor) {

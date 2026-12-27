@@ -99,7 +99,13 @@ final class IntruderDialogs {
         final MaterialTextView error = label("");
         Runnable save = () -> {};
 
+        final SettingsUndo undo = new SettingsUndo();
+
         Form(String title) {
+            this(title, "Save");
+        }
+
+        Form(String title, String confirmation) {
             int surface = color(root, com.google.android.material.R.attr.colorSurface);
             root.setBackgroundColor(surface);
             MaterialToolbar toolbar = new MaterialToolbar(context);
@@ -120,25 +126,31 @@ final class IntruderDialogs {
             error.setPadding(dp(20), dp(8), dp(20), dp(8));
             error.setVisibility(View.GONE);
             root.addView(error);
-            LinearLayout footer = new LinearLayout(context);
-            footer.setPadding(dp(16), dp(8), dp(16), dp(16));
-            footer.setGravity(Gravity.END);
-            footer.addView(
-                    button(
-                            "Save",
-                            () ->
-                                    attempt(
-                                            () -> {
-                                                save.run();
-                                                dialog.dismiss();
-                                            })));
-            root.addView(footer);
-            AdaptiveLayout.readable(root, footer);
+            if (confirmation != null) {
+                LinearLayout footer = new LinearLayout(context);
+                footer.setPadding(dp(16), dp(8), dp(16), dp(16));
+                footer.setGravity(Gravity.END);
+                footer.addView(
+                        button(
+                                confirmation,
+                                () ->
+                                        attempt(
+                                                () -> {
+                                                    save.run();
+                                                    dialog.dismiss();
+                                                })));
+                root.addView(footer);
+                AdaptiveLayout.readable(root, footer);
+            }
             dialog.setContentView(root);
             root.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
             WindowInsetsLayout.install(dialog.getWindow(), root);
             dialog.setCanceledOnTouchOutside(false);
-            dialog.setOnDismissListener(d -> opened.remove(dialog));
+            dialog.setOnDismissListener(
+                    d -> {
+                        undo.dismiss();
+                        opened.remove(dialog);
+                    });
             opened.add(dialog);
         }
 
@@ -373,13 +385,19 @@ final class IntruderDialogs {
     }
 
     void processors(List<Processor> initial, Consumer<List<Processor>> saved) {
-        Form form = new Form("Preprocessors");
+        Form form = new Form("Preprocessors", null);
         form.body.addView(
                 label("Applied in the displayed order before a payload replaces a position."));
         List<Processor> steps = new ArrayList<>(initial);
         LinearLayout active = column();
         form.body.addView(active);
         Runnable[] render = {null};
+        Runnable publish =
+                () -> {
+                    form.undo.dismiss();
+                    saved.accept(List.copyOf(steps));
+                    render[0].run();
+                };
         render[0] =
                 () -> {
                     active.removeAllViews();
@@ -404,7 +422,7 @@ final class IntruderDialogs {
                                         "Move up",
                                         () -> {
                                             Collections.swap(steps, index, index - 1);
-                                            render[0].run();
+                                            publish.run();
                                         });
                         up.setEnabled(i > 0);
                         row.addView(up, new LinearLayout.LayoutParams(dp(48), dp(48)));
@@ -414,7 +432,7 @@ final class IntruderDialogs {
                                         "Move down",
                                         () -> {
                                             Collections.swap(steps, index, index + 1);
-                                            render[0].run();
+                                            publish.run();
                                         });
                         down.setEnabled(i < steps.size() - 1);
                         row.addView(down, new LinearLayout.LayoutParams(dp(48), dp(48)));
@@ -424,7 +442,7 @@ final class IntruderDialogs {
                                         "Remove preprocessor",
                                         () -> {
                                             steps.remove(index);
-                                            render[0].run();
+                                            publish.run();
                                         }),
                                 new LinearLayout.LayoutParams(dp(48), dp(48)));
                         active.addView(row);
@@ -464,40 +482,149 @@ final class IntruderDialogs {
                                                             type[0],
                                                             value.getText().toString(),
                                                             nonAscii.isChecked()));
-                                            render[0].run();
+                                            publish.run();
                                         })));
-        form.save = () -> saved.accept(List.copyOf(steps));
+
         form.show();
     }
 
     void settings(IntruderSpec initial, Consumer<IntruderSpec> saved) {
-        Form form = new Form("Intruder settings");
-        var workers = form.field("Workers (1–8)", Integer.toString(initial.workers()), 1);
+        Form form = new Form("Intruder settings", null);
+        record Options(int workers, long delay, boolean close) {}
+        class Controls {
+            Options current =
+                    new Options(initial.workers(), initial.delayMs(), initial.closeConnection());
+            final MaterialSwitch close = new MaterialSwitch(context);
+            MaterialTextView workers, delay;
+
+            void render() {
+                workers.setText(context.getString(R.string.intruder_number, current.workers()));
+                delay.setText(context.getString(R.string.intruder_milliseconds, current.delay()));
+                close.setChecked(current.close());
+            }
+
+            void apply(Options next) {
+                if (next.equals(current)) return;
+                form.undo.dismiss();
+                current = next;
+                saved.accept(initial.settings(next.workers(), next.delay(), next.close()));
+                render();
+            }
+
+            void number(boolean count) {
+                var box =
+                        new TextInputLayout(
+                                context,
+                                null,
+                                com.google.android.material.R.attr.textInputOutlinedStyle);
+                box.setHint(count ? R.string.intruder_workers : R.string.intruder_delay);
+                var input = new TextInputEditText(box.getContext());
+                input.setSingleLine(true);
+                input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+                input.setText(
+                        context.getString(
+                                R.string.intruder_number,
+                                count ? current.workers() : current.delay()));
+                input.setSelectAllOnFocus(true);
+                box.addView(input);
+                var body = column();
+                body.setPadding(dp(24), dp(16), dp(24), dp(8));
+                body.addView(box);
+                var dialog =
+                        new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+                                .setView(body)
+                                .setNegativeButton(R.string.ui_cancel, null)
+                                .setPositiveButton(R.string.settings_apply, null)
+                                .create();
+                opened.add(dialog);
+                dialog.setOnDismissListener(d -> opened.remove(dialog));
+                InputDialogs.show(dialog, input);
+                dialog.getButton(-1)
+                        .setOnClickListener(
+                                v -> {
+                                    try {
+                                        long next = IntruderDialogs.number(input);
+                                        if (count
+                                                ? (next < 1 || next > 8)
+                                                : (next < 0 || next > 3600000))
+                                            throw new IllegalArgumentException();
+                                        apply(
+                                                count
+                                                        ? new Options(
+                                                                (int) next,
+                                                                current.delay(),
+                                                                current.close())
+                                                        : new Options(
+                                                                current.workers(),
+                                                                next,
+                                                                current.close()));
+                                        dialog.dismiss();
+                                    } catch (IllegalArgumentException ex) {
+                                        box.setError(count ? "Enter 1–8" : "Enter 0–3600000 ms");
+                                    }
+                                });
+            }
+        }
+        var state = new Controls();
+        var widgets = new ScreenWidgets(context);
+        state.workers =
+                widgets.settingRow(
+                        form.body,
+                        View.generateViewId(),
+                        R.string.intruder_workers,
+                        "",
+                        () -> state.number(true));
         form.body.addView(label(context.getString(R.string.intruder_workers_help)));
-        var delay = form.field("Delay between requests (ms)", Long.toString(initial.delayMs()), 1);
+        state.delay =
+                widgets.settingRow(
+                        form.body,
+                        View.generateViewId(),
+                        R.string.intruder_delay,
+                        "",
+                        () -> state.number(false));
         form.body.addView(label(context.getString(R.string.intruder_delay_help)));
-        MaterialSwitch close =
-                form.toggle("Close connection after each request", initial.closeConnection());
+        state.close.setText(R.string.intruder_close_connection);
+        state.close.setMinHeight(dp(56));
+        state.close.setSwitchPadding(dp(16));
+        form.body.addView(state.close, new LinearLayout.LayoutParams(-1, -2));
         form.body.addView(label(context.getString(R.string.intruder_protocol_help)));
-        form.save =
-                () -> {
-                    int n = integer(workers);
-                    long wait = number(delay);
-                    if (n < 1 || n > 8 || wait < 0 || wait > 3_600_000)
-                        throw new IllegalArgumentException(
-                                "Use 1–8 workers and a delay between 0 and 3600000 ms");
-                    saved.accept(initial.settings(n, wait, close.isChecked()));
-                };
+        state.render();
+        state.close.setOnCheckedChangeListener(
+                (v, on) ->
+                        state.apply(
+                                new Options(state.current.workers(), state.current.delay(), on)));
+        var reset =
+                widgets.button(
+                        context.getString(R.string.settings_reset_defaults),
+                        true,
+                        () -> {
+                            var previous = state.current;
+                            var defaults = IntruderSpec.empty();
+                            state.apply(
+                                    new Options(
+                                            defaults.workers(),
+                                            defaults.delayMs(),
+                                            defaults.closeConnection()));
+                            if (!state.current.equals(previous))
+                                form.undo.show(form.root, () -> state.apply(previous));
+                        });
+        form.body.addView(reset);
         form.show();
     }
 
     void extractors(List<Extractor> initial, Consumer<List<Extractor>> saved) {
-        Form form = new Form("Extractors");
+        Form form = new Form("Extractors", null);
         form.body.addView(label(context.getString(R.string.intruder_extractors_help)));
         List<Extractor> extractors = new ArrayList<>(initial);
         LinearLayout list = column();
         form.body.addView(list);
         Runnable[] render = {null};
+        Runnable publish =
+                () -> {
+                    form.undo.dismiss();
+                    saved.accept(List.copyOf(extractors));
+                    render[0].run();
+                };
         render[0] =
                 () -> {
                     list.removeAllViews();
@@ -509,10 +636,11 @@ final class IntruderDialogs {
                                         extractors.get(i).name(),
                                         () ->
                                                 extractor(
+                                                        false,
                                                         extractors.get(at),
                                                         next -> {
                                                             extractors.set(at, next);
-                                                            render[0].run();
+                                                            publish.run();
                                                         })),
                                 new LinearLayout.LayoutParams(0, -2, 1));
                         row.addView(
@@ -520,8 +648,15 @@ final class IntruderDialogs {
                                         R.drawable.ic_close,
                                         "Remove extractor",
                                         () -> {
-                                            extractors.remove(at);
-                                            render[0].run();
+                                            var removed = extractors.remove(at);
+                                            publish.run();
+                                            form.undo.show(
+                                                    form.root,
+                                                    "Extractor removed",
+                                                    () -> {
+                                                        extractors.add(at, removed);
+                                                        publish.run();
+                                                    });
                                         }),
                                 new LinearLayout.LayoutParams(dp(48), dp(48)));
                         list.addView(row);
@@ -538,6 +673,7 @@ final class IntruderDialogs {
                                                 throw new IllegalArgumentException(
                                                         "Use at most 8 extractors");
                                             extractor(
+                                                    true,
                                                     new Extractor(
                                                             "Extractor " + (extractors.size() + 1),
                                                             "",
@@ -547,15 +683,15 @@ final class IntruderDialogs {
                                                             null),
                                                     next -> {
                                                         extractors.add(next);
-                                                        render[0].run();
+                                                        publish.run();
                                                     });
                                         })));
-        form.save = () -> saved.accept(List.copyOf(extractors));
+
         form.show();
     }
 
-    private void extractor(Extractor initial, Consumer<Extractor> saved) {
-        Form form = new Form("Extractor");
+    private void extractor(boolean adding, Extractor initial, Consumer<Extractor> saved) {
+        Form form = new Form("Extractor", adding ? "Add" : "Save");
         var title = form.field("Column name", initial.name(), 1);
         var regex = form.field("Regex", initial.regex(), 3);
         form.body.addView(label(context.getString(R.string.intruder_regex_help)));

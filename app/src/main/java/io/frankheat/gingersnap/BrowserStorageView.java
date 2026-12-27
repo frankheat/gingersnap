@@ -371,7 +371,8 @@ final class BrowserStorageView extends LinearLayout {
                         .setTitle(entry == null ? R.string.storage_add : R.string.storage_edit)
                         .setView(scroll)
                         .setNegativeButton(R.string.ui_cancel, null)
-                        .setPositiveButton(R.string.browser_save, null)
+                        .setPositiveButton(
+                                entry == null ? R.string.ui_add : R.string.browser_save, null)
                         .create();
         AlertDialog opened = editor;
         opened.setOnDismissListener(

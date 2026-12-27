@@ -91,10 +91,47 @@ public class InterceptionFiltersFlowTest {
     }
 
     @Test
+    public void backRequiresConfirmationOnlyForChangedFilters() throws Exception {
+        open();
+        scenario.onActivity(a -> input(false, "hosts").setText("example.test"));
+        await(() -> root().hasWindowFocus());
+        InstrumentationRegistry.getInstrumentation()
+                .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        scenario.onActivity(
+                a -> {
+                    var confirm =
+                            android.view.inspector.WindowInspector.getGlobalWindowViews().stream()
+                                    .filter(v -> v.findViewById(android.R.id.button2) != null)
+                                    .findFirst()
+                                    .orElseThrow();
+                    confirm.findViewById(android.R.id.button2).performClick();
+                });
+        await(
+                () ->
+                        android.view.inspector.WindowInspector.getGlobalWindowViews().stream()
+                                .noneMatch(v -> v.findViewById(android.R.id.button2) != null));
+        scenario.onActivity(
+                a -> {
+                    input(false, "hosts").setText("");
+                    assertFalse(root().findViewById(R.id.intercept_filter_apply).isEnabled());
+                });
+        await(() -> root().hasWindowFocus());
+        InstrumentationRegistry.getInstrumentation()
+                .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+        await(
+                () ->
+                        android.view.inspector.WindowInspector.getGlobalWindowViews().stream()
+                                .noneMatch(
+                                        v -> v.findViewById(R.id.intercept_filter_apply) != null));
+    }
+
+    @Test
     public void uiDraftsRestoreValidateResetAndPersistIndependentProjectFilters() throws Exception {
         open();
         scenario.onActivity(
                 a -> {
+                    assertFalse(root().findViewById(R.id.intercept_filter_apply).isEnabled());
                     ((MaterialSwitch) pane(false).findViewWithTag("intercept:enabled"))
                             .setChecked(true);
                     ((MaterialSwitch) pane(false).findViewWithTag("intercept:scope"))
@@ -142,6 +179,7 @@ public class InterceptionFiltersFlowTest {
                     assertEquals("*.example.com", input(false, "hosts").getText().toString());
                     assertEquals("301, 4xx", input(true, "statuses").getText().toString());
                     input(true, "statuses").setText("999");
+                    assertFalse(root().findViewById(R.id.intercept_filter_apply).isEnabled());
                     root().findViewById(R.id.intercept_filter_apply).performClick();
                 });
         assertEquals(InterceptFilters.ALL, session.engine.interceptionPolicy().responseFilters());

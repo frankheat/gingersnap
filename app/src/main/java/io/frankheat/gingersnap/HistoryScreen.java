@@ -412,6 +412,7 @@ final class HistoryScreen {
                     for (var check : checks.values())
                         check.setEnabled(count > 1 || !check.isChecked());
                 };
+        var undo = new SettingsUndo();
         for (var field : HistoryCardLayout.Field.values()) {
             var check = new com.google.android.material.checkbox.MaterialCheckBox(context);
             check.setText(field.label);
@@ -424,6 +425,7 @@ final class HistoryScreen {
             check.setOnCheckedChangeListener(
                     (button, checked) -> {
                         if (binding[0]) return;
+                        undo.dismiss();
                         var selected = preferences.historyFields();
                         if (checked) selected.add(field);
                         else selected.remove(field);
@@ -446,7 +448,22 @@ final class HistoryScreen {
                         getString(R.string.history_reset_preferences),
                         true,
                         () -> {
+                            var previous = preferences.historyFields();
                             preferences.resetHistoryFields();
+                            if (!previous.equals(preferences.historyFields()))
+                                undo.show(
+                                        content,
+                                        () -> {
+                                            preferences.setHistoryFields(previous);
+                                            binding[0] = true;
+                                            checks.forEach(
+                                                    (field, check) ->
+                                                            check.setChecked(
+                                                                    previous.contains(field)));
+                                            binding[0] = false;
+                                            updateEnabled.run();
+                                            render();
+                                        });
                             binding[0] = true;
                             for (var field : checks.keySet())
                                 checks.get(field).setChecked(field.enabled);

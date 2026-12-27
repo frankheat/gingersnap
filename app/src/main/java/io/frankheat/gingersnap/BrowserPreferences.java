@@ -25,6 +25,14 @@ public final class BrowserPreferences {
         prefs.edit().putString("search_engine", value.name()).apply();
     }
 
+    java.util.Set<String> consoleLevels() {
+        return prefs.getStringSet("console_levels", java.util.Set.of("LOG", "WARNING", "ERROR"));
+    }
+
+    void setConsoleLevels(java.util.Set<String> levels) {
+        prefs.edit().putStringSet("console_levels", levels).apply();
+    }
+
     public boolean consolePreserveLog() {
         return prefs.getBoolean("console_preserve_log", false);
     }

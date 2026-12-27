@@ -55,6 +55,21 @@ public class ScopeFlowTest {
                 "");
     }
 
+    private void confirmExpansion() {
+        var warning =
+                android.view.inspector.WindowInspector.getGlobalWindowViews().stream()
+                        .filter(v -> text(v, "Expand scope?") != null)
+                        .findFirst()
+                        .orElseThrow();
+        warning.findViewById(android.R.id.button1).performClick();
+    }
+
+    private void back(View root) {
+        var matches = new java.util.ArrayList<View>();
+        root.findViewsWithText(matches, "Back", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+        matches.get(0).performClick();
+    }
+
     @Test
     public void sqliteAndLiveRulesAgreeAcrossPrefixesPortsWildcardsAndExclusions()
             throws Exception {
@@ -226,28 +241,24 @@ public class ScopeFlowTest {
                             ((EditText) prompt.findViewById(R.id.scope_target))
                                     .getText()
                                     .toString());
-                    text(prompt, "Save").performClick();
+                    text(prompt, "Add").performClick();
                 });
-        scenario.recreate();
-        await(
-                () ->
-                        android.view.inspector.WindowInspector.getGlobalWindowViews().stream()
-                                .anyMatch(v -> v.findViewById(R.id.scope_screen) != null));
-        assertTrue(session.scopeRules().included.isEmpty());
-        scenario.onActivity(
-                a -> window(R.id.scope_screen).findViewById(R.id.scope_save).performClick());
         await(() -> session.scopeRules().included.equals(List.of("*.example.com")));
         scenario.onActivity(
                 a -> {
+                    back(window(R.id.scope_screen));
                     ((BottomNavigationView) a.findViewById(R.id.navigation))
                             .setSelectedItemId(R.id.nav_tools);
                     ((TabLayout) a.findViewById(R.id.tool_tabs)).getTabAt(0).select();
                     a.findViewById(R.id.history_filters).performClick();
-                    View root = window(R.id.history_filter_apply);
+                    View root = window(R.id.history_filter_clear);
                     ((MaterialSwitch) root.findViewWithTag("filter:scope")).setChecked(true);
-                    root.findViewById(R.id.history_filter_apply).performClick();
+                    back(root);
                 });
-        await(() -> !session.historySnapshot().loading());
+        await(
+                () ->
+                        session.historySnapshot().query().inScope
+                                && !session.historySnapshot().loading());
         assertEquals(1, session.historySnapshot().total());
         assertEquals("scope-ui-in", session.historySnapshot().items().get(0).id());
         scenario.recreate();
@@ -264,7 +275,7 @@ public class ScopeFlowTest {
                     View prompt = window(R.id.scope_target);
                     ((EditText) prompt.findViewById(R.id.scope_target))
                             .setText("private.example.com");
-                    text(prompt, "Save").performClick();
+                    text(prompt, "Add").performClick();
                 });
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         Thread.sleep(300);
@@ -291,12 +302,11 @@ public class ScopeFlowTest {
                     ((EditText) prompt.findViewById(R.id.scope_target))
                             .setText("secret.example.com");
                     text(prompt, "Save").performClick();
-                    window(R.id.scope_screen).findViewById(R.id.scope_save).performClick();
+                    confirmExpansion();
                 });
         await(() -> session.scopeRules().excluded.equals(List.of("secret.example.com")));
         scenario.onActivity(
                 a -> {
-                    RulesTestNavigation.open(a, R.id.rules_scope);
                     View root = window(R.id.scope_screen);
                     ArrayList<View> matches = new ArrayList<>();
                     root.findViewsWithText(
@@ -305,9 +315,24 @@ public class ScopeFlowTest {
                             View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
                     assertEquals(1, matches.size());
                     matches.get(0).performClick();
-                    root.findViewById(R.id.scope_save).performClick();
+                    confirmExpansion();
                 });
         await(() -> session.scopeRules().excluded.isEmpty());
+        await(
+                () ->
+                        android.view.inspector.WindowInspector.getGlobalWindowViews().stream()
+                                .anyMatch(
+                                        v ->
+                                                v.findViewById(
+                                                                com.google.android.material.R.id
+                                                                        .snackbar_action)
+                                                        != null));
+        scenario.onActivity(
+                a ->
+                        window(R.id.scope_screen)
+                                .findViewById(com.google.android.material.R.id.snackbar_action)
+                                .performClick());
+        await(() -> session.scopeRules().excluded.equals(List.of("secret.example.com")));
     }
 
     @Test

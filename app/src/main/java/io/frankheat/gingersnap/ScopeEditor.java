@@ -25,7 +25,8 @@ final class ScopeEditor {
     private int editingIndex;
     private TextInputEditText editingInput;
     private LinearLayout inList, outList;
-    private MaterialButton save;
+    private final SettingsUndo undo = new SettingsUndo();
+    private androidx.appcompat.app.AlertDialog warning;
     private TextView error;
     private boolean saving;
 
@@ -34,16 +35,8 @@ final class ScopeEditor {
         this.session = session;
         this.restored = restored;
         owner = session.projectId();
-        included =
-                new ArrayList<>(
-                        restored == null
-                                ? session.scopeRules().included
-                                : restored.getStringArrayList("scope_in"));
-        excluded =
-                new ArrayList<>(
-                        restored == null
-                                ? session.scopeRules().excluded
-                                : restored.getStringArrayList("scope_out"));
+        included = new ArrayList<>(session.scopeRules().included);
+        excluded = new ArrayList<>(session.scopeRules().excluded);
         dialog = new AppCompatDialog(context, R.style.Theme_Gingersnap_Fullscreen);
     }
 
@@ -52,6 +45,7 @@ final class ScopeEditor {
     }
 
     void dismiss() {
+        if (warning != null) warning.dismiss();
         if (prompt != null) prompt.dismiss();
         dialog.dismiss();
     }
@@ -60,8 +54,6 @@ final class ScopeEditor {
         if (!showing() || saving) return;
         state.putBoolean("scope_open", true);
         state.putString("scope_owner", owner);
-        state.putStringArrayList("scope_in", new ArrayList<>(included));
-        state.putStringArrayList("scope_out", new ArrayList<>(excluded));
         if (prompt != null) {
             state.putBoolean("scope_prompt", true);
             state.putBoolean("scope_edit_out", editing == excluded);
@@ -122,15 +114,7 @@ final class ScopeEditor {
         error.setVisibility(View.GONE);
         error.setPadding(dp(20), dp(8), dp(20), 0);
         root.addView(error);
-        LinearLayout footer = column();
-        footer.setPadding(dp(20), dp(8), dp(20), dp(12));
-        save = new MaterialButton(context);
-        save.setId(R.id.scope_save);
-        save.setText(R.string.history_apply);
-        save.setOnClickListener(v -> save());
-        footer.addView(save);
-        root.addView(footer);
-        AdaptiveLayout.readable(root, footer);
+        dialog.setOnDismissListener(d -> undo.dismiss());
         dialog.setContentView(root);
         root.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-1, -1));
         WindowInsetsLayout.install(dialog.getWindow(), root);
@@ -227,8 +211,9 @@ final class ScopeEditor {
             remove.setOnClickListener(
                     v -> {
                         if (!saving) {
-                            values.remove(index);
-                            render();
+                            var next = new ArrayList<>(values);
+                            next.remove(index);
+                            change(values, next, true);
                         }
                     });
             row.addView(remove, new LinearLayout.LayoutParams(dp(48), dp(48)));
@@ -267,7 +252,8 @@ final class ScopeEditor {
                         .setTitle(index < 0 ? R.string.scope_add : R.string.scope_edit)
                         .setView(scroll)
                         .setNegativeButton(R.string.ui_cancel, null)
-                        .setPositiveButton(R.string.browser_save, null)
+                        .setPositiveButton(
+                                index < 0 ? R.string.ui_add : R.string.browser_save, null)
                         .create();
         prompt.setOnShowListener(
                 d ->
@@ -289,14 +275,14 @@ final class ScopeEditor {
                                                     throw new IllegalArgumentException(
                                                             context.getString(
                                                                     R.string.scope_duplicate));
+                                                var next = new ArrayList<>(values);
                                                 if (index < 0) {
                                                     if (values.size() >= 100)
                                                         throw new IllegalArgumentException(
                                                                 "Use at most 100 targets per list");
-                                                    values.add(normalized);
-                                                } else values.set(index, normalized);
-                                                render();
-                                                prompt.dismiss();
+                                                    next.add(normalized);
+                                                } else next.set(index, normalized);
+                                                change(values, next, false);
                                             } catch (IllegalArgumentException e) {
                                                 box.setError(e.getMessage());
                                             }
@@ -310,29 +296,85 @@ final class ScopeEditor {
         InputDialogs.show(prompt, input);
     }
 
-    private void save() {
+    private void change(List<String> values, List<String> next, boolean removal) {
+        if (saving || !showing()) return;
+        if (values.equals(next)) {
+            if (prompt != null) prompt.dismiss();
+            return;
+        }
+        // Without any includes, every non-excluded host is in scope.
+        boolean last = values == included && !values.isEmpty() && next.isEmpty();
+        boolean expands =
+                values == included
+                        ? last || (!values.isEmpty() && !values.containsAll(next))
+                        : !next.containsAll(values);
+        if (!expands) {
+            persist(values, next, removal);
+            return;
+        }
+        warning =
+                new MaterialAlertDialogBuilder(context)
+                        .setTitle("Expand scope?")
+                        .setMessage(
+                                last
+                                        ? "Removing the last included target puts all non-excluded hosts in scope. This affects interception and active rules."
+                                        : "This change may bring additional traffic into scope for interception and active rules.")
+                        .setNegativeButton(R.string.ui_cancel, null)
+                        .setPositiveButton(
+                                R.string.settings_apply, (d, w) -> persist(values, next, removal))
+                        .show();
+    }
+
+    private void persist(List<String> values, List<String> next, boolean removal) {
+        undo.dismiss();
+        var previous = List.copyOf(values);
+        var rules =
+                values == included
+                        ? new ScopeRules(next, excluded)
+                        : new ScopeRules(included, next);
+        var editor = prompt;
+        if (editor != null) {
+            editor.setCancelable(false);
+            editor.getButton(-1).setEnabled(false);
+            editor.getButton(-2).setEnabled(false);
+            editingInput.setEnabled(false);
+        }
         saving = true;
-        save.setEnabled(false);
-        save.setText(R.string.scope_saving);
         error.setVisibility(View.GONE);
         dialog.setCancelable(false);
-        session.saveScope(owner, new ScopeRules(included, excluded), null)
+        session.saveScope(owner, rules, null)
                 .whenComplete(
                         (unused, failure) ->
-                                save.post(
+                                error.post(
                                         () -> {
+                                            if (!showing()) return;
                                             saving = false;
                                             dialog.setCancelable(true);
-                                            if (failure == null) dialog.dismiss();
-                                            else {
-                                                save.setEnabled(true);
-                                                save.setText(R.string.history_apply);
+                                            if (failure != null) {
                                                 Throwable cause = failure;
                                                 while (cause.getCause() != null)
                                                     cause = cause.getCause();
+                                                if (editor != null && editor.isShowing()) {
+                                                    editor.setCancelable(true);
+                                                    editor.getButton(-1).setEnabled(true);
+                                                    editor.getButton(-2).setEnabled(true);
+                                                    editingInput.setEnabled(true);
+                                                    editingInput.setError(cause.getMessage());
+                                                    return;
+                                                }
                                                 error.setText(cause.getMessage());
                                                 error.setVisibility(View.VISIBLE);
+                                                return;
                                             }
+                                            if (editor != null) editor.dismiss();
+                                            values.clear();
+                                            values.addAll(next);
+                                            render();
+                                            if (removal)
+                                                undo.show(
+                                                        inList,
+                                                        "Target removed",
+                                                        () -> change(values, previous, false));
                                         }));
     }
 }

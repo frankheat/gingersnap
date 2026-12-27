@@ -229,7 +229,8 @@
     <string name="repeater_close_left">Close tabs above</string>
     <string name="repeater_close_right">Close tabs below</string>
     <string name="repeater_close_others">Close other tabs</string>
-    <string name="repeater_save_name">Save</string>
+    <string name="repeater_save_name">Rename</string>
+    <string name="ui_add">Add</string>
     <string name="message_editable_chunk">HTTP message text</string>
     <string name="message_body_limit">Body is read-only: decoded size exceeds the 1 MiB editing limit. Headers remain editable.</string>
     <string name="message_body_non_text">Body is read-only: binary content or text incompatible with %1$s. Headers remain editable.</string>
@@ -624,4 +625,9 @@ Requests remain in History. New captured requests can make this entry appear aga
     <string name="intruder_extractors_help">Extract response values into result columns.</string>
     <string name="intruder_regex_help">RE2 syntax without lookarounds or backreferences.</string>
     <string name="intruder_group_help">Group 0 returns the entire match.</string>
+    <string name="intruder_workers">Workers (1–8)</string>
+    <string name="intruder_delay">Delay between requests (ms)</string>
+    <string name="intruder_number">%1$d</string>
+    <string name="intruder_milliseconds">%1$d ms</string>
+    <string name="intruder_close_connection">Close connection after each request</string>
 </resources>

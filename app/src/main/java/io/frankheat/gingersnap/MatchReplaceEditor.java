@@ -83,15 +83,14 @@ final class MatchReplaceEditor {
         dialog.setContentView(root);
         WindowInsetsLayout.install(dialog.getWindow(), root);
         dialog.setCanceledOnTouchOutside(false);
-        dialog.setOnKeyListener(
-                (d, key, event) -> {
-                    if (key == android.view.KeyEvent.KEYCODE_BACK
-                            && event.getAction() == android.view.KeyEvent.ACTION_UP) {
-                        back();
-                        return true;
-                    }
-                    return false;
-                });
+        dialog.getOnBackPressedDispatcher()
+                .addCallback(
+                        new androidx.activity.OnBackPressedCallback(true) {
+                            @Override
+                            public void handleOnBackPressed() {
+                                back();
+                            }
+                        });
         showList();
         dialog.show();
         Window window = dialog.getWindow();
@@ -171,8 +170,21 @@ final class MatchReplaceEditor {
         AdaptiveLayout.readable(root, toolbar);
     }
 
+    private Bundle original;
+
+    private boolean modified() {
+        Bundle current = formState();
+        for (String key : original.keySet())
+            if (!java.util.Objects.equals(original.get(key), current.get(key))) return true;
+        return false;
+    }
+
     private void back() {
         if (saving) return;
+        if (editing && !modified()) {
+            showList();
+            return;
+        }
         if (editing) {
             new MaterialAlertDialogBuilder(context)
                     .setMessage("Discard changes to this rule?")
@@ -435,10 +447,6 @@ final class MatchReplaceEditor {
         highlightHelp.setTag("mr_highlight_help");
         highlightHelp.setVisibility(highlight.isChecked() ? View.GONE : View.VISIBLE);
         body.addView(highlightHelp);
-        highlight.setOnCheckedChangeListener(
-                (v, checked) -> highlightHelp.setVisibility(checked ? View.GONE : View.VISIBLE));
-        operation.setOnCheckedStateChangeListener((g, ids) -> visibility());
-        location.setOnCheckedStateChangeListener((g, ids) -> visibility());
         error = text("", 14);
         visibility();
         error.setTextColor(color(androidx.appcompat.R.attr.colorError));
@@ -462,6 +470,24 @@ final class MatchReplaceEditor {
                         });
         save.setTag("mr_save_rule");
         body.addView(save);
+        original = formState();
+        Runnable update = () -> save.setEnabled(!saving && modified());
+        var widgets = new ScreenWidgets(context);
+        for (var input : List.of(name, header, match, replacement)) widgets.watch(input, update);
+        for (var toggle : List.of(enabled, sensitive, scoped, highlight))
+            toggle.setOnCheckedChangeListener(
+                    (v, on) -> {
+                        highlightHelp.setVisibility(
+                                highlight.isChecked() ? View.GONE : View.VISIBLE);
+                        update.run();
+                    });
+        for (var group : List.of(tools, direction, location, field, operation))
+            group.setOnCheckedStateChangeListener(
+                    (g, ids) -> {
+                        if (g == operation || g == location) visibility();
+                        update.run();
+                    });
+        update.run();
         var test = button("Test text match", this::test);
         body.addView(test);
         test.setTag("mr_test");

@@ -14,7 +14,7 @@ import com.google.android.material.textview.MaterialTextView;
 import java.util.*;
 import java.util.function.Consumer;
 
-/** Draft filter controls apply atomically; capture and the loaded window remain active underneath. */
+/** Coalesce rapid changes and flush pending filter edits on exit. */
 final class HistoryControls {
     private final Context context;
     private final HistoryQuery initial;
@@ -102,7 +102,7 @@ final class HistoryControls {
                 MaterialColors.getColor(
                         heading, com.google.android.material.R.attr.colorOnSurface));
         heading.setNavigationContentDescription(R.string.ui_back);
-        heading.setNavigationOnClickListener(v -> dialog.dismiss());
+
         root.addView(heading, new LinearLayout.LayoutParams(-1, dp(56)));
         AdaptiveLayout.readable(root, heading);
         LinearLayout content = column();
@@ -259,33 +259,85 @@ final class HistoryControls {
                                 context, R.style.ThemeOverlay_Gingersnap_TextButton));
         reset.setText(R.string.ux_clear_filters);
         reset.setAllCaps(false);
-        reset.setOnClickListener(
+        reset.setId(R.id.history_filter_clear);
+        class Filters implements View.OnAttachStateChangeListener {
+            final SettingsUndo undo = new SettingsUndo();
+            boolean binding, pending;
+            final Runnable publish =
+                    () -> {
+                        if (pending) {
+                            pending = false;
+                            apply.accept(result.get());
+                        }
+                    };
+
+            void change() {
+                if (binding) return;
+                undo.dismiss();
+                pending = true;
+                root.removeCallbacks(publish);
+                root.postDelayed(publish, 120);
+            }
+
+            void display(HistoryQuery q) {
+                binding = true;
+                pending = false;
+                root.removeCallbacks(publish);
+                baseline[0] = q;
+                statuses.forEach((code, c) -> c.setChecked(q.statusClasses.contains(code)));
+                sources.forEach((source, c) -> c.setChecked(q.sources.contains(source)));
+                scope.setChecked(q.inScope);
+                sensitive.setChecked(q.caseSensitive);
+                negative.setChecked(q.negative);
+                show.replace(q.showExtensions);
+                hide.replace(q.hideExtensions);
+                request.setChecked(q.parts.contains(0) || q.parts.contains(1));
+                response.setChecked(q.parts.contains(2) || q.parts.contains(3));
+                headers.setChecked(q.parts.contains(0) || q.parts.contains(2));
+                body.setChecked(q.parts.contains(1) || q.parts.contains(3));
+                binding = false;
+                apply.accept(q);
+            }
+
+            void clear() {
+                var previous = result.get();
+                var next = HistoryQueryPresentation.clear(previous);
+                display(next);
+                if (!next.equals(previous))
+                    undo.show(root, "Filters cleared", () -> display(previous));
+            }
+
+            @Override
+            public void onViewAttachedToWindow(View v) {}
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                flush();
+            }
+
+            void flush() {
+                undo.dismiss();
+                show.commit();
+                hide.commit();
+                root.removeCallbacks(publish);
+                publish.run();
+            }
+        }
+        var filters = new Filters();
+        heading.setNavigationOnClickListener(
                 v -> {
-                    HistoryQuery next = HistoryQueryPresentation.clear(initial);
-                    baseline[0] = next;
-                    statusGroup.clearCheck();
-                    toolGroup.clearCheck();
-                    options.clearCheck();
-                    scope.setChecked(false);
-                    show.clear();
-                    hide.clear();
-                    request.setChecked(true);
-                    response.setChecked(true);
-                    headers.setChecked(true);
-                    body.setChecked(true);
-                    apply.accept(next);
-                });
-        footer.addView(reset, new LinearLayout.LayoutParams(0, -2, 1));
-        MaterialButton done = new MaterialButton(context);
-        done.setText(R.string.history_apply);
-        done.setAllCaps(false);
-        done.setId(R.id.history_filter_apply);
-        done.setOnClickListener(
-                v -> {
-                    apply.accept(result.get());
+                    filters.flush();
                     dialog.dismiss();
                 });
-        footer.addView(done, new LinearLayout.LayoutParams(-2, -2));
+        root.addOnAttachStateChangeListener(filters);
+        for (var group : List.of(statusGroup, toolGroup, options, messages, partsGroup))
+            group.setOnCheckedStateChangeListener((g, ids) -> filters.change());
+        scope.setOnCheckedChangeListener((button, checked) -> filters.change());
+        for (var extensions : List.of(show, hide)) {
+            extensions.onChange(filters::change);
+        }
+        reset.setOnClickListener(v -> filters.clear());
+        footer.addView(reset, new LinearLayout.LayoutParams(-1, -2));
         root.addView(footer);
         AdaptiveLayout.readable(root, footer);
         dialog.setContentView(root);

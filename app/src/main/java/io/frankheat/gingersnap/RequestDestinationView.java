@@ -172,7 +172,7 @@ final class RequestDestinationView extends LinearLayout {
                         .setTitle(R.string.destination_edit)
                         .setView(scroll)
                         .setNegativeButton(R.string.ui_cancel, null)
-                        .setPositiveButton(R.string.browser_save, null)
+                        .setPositiveButton(R.string.settings_apply, null)
                         .create();
         dialog = opened;
         opened.setOnShowListener(

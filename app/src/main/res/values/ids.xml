@@ -92,7 +92,7 @@
     <item name="tool_tabs_reset" type="id" />
     <item name="history_sort" type="id"/>
     <item name="history_filters" type="id"/>
-    <item name="history_filter_apply" type="id"/>
+    <item name="history_filter_clear" type="id"/>
     <item name="history_order" type="id"/>
     <item name="history_sort_fields" type="id"/>
     <item name="intruder_screen" type="id"/>
@@ -177,7 +177,7 @@
     <item name="settings_proxy_enabled" type="id"/>
     <item name="history_clear_status" type="id"/>
     <item name="tool_response_diagnostics" type="id"/>
-    <item name="scope_screen" type="id"/><item name="scope_save" type="id"/><item name="scope_target" type="id"/><item name="rules_scope" type="id"/>
+    <item name="scope_screen" type="id"/><item name="scope_target" type="id"/><item name="rules_scope" type="id"/>
     <item name="settings_category_proxy" type="id"/>
     <item name="intercept_filters_screen" type="id"/><item name="intercept_filter_tabs" type="id"/><item name="intercept_filter_apply" type="id"/><item name="intercept_filter_reset" type="id"/><item name="intercept_request_filters" type="id"/><item name="intercept_response_filters" type="id"/>
 <item name="history_search_clear" type="id"/><item name="history_query_bar" type="id"/><item name="ux_empty_action" type="id"/>

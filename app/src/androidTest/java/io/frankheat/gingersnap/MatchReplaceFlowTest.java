@@ -103,6 +103,12 @@ public class MatchReplaceFlowTest {
                 a -> {
                     window("mr_add").findViewWithTag("mr_add").performClick();
                     View form = window("mr_save_rule");
+                    assertFalse(form.findViewWithTag("mr_save_rule").isEnabled());
+                    CompoundButton toggle = form.findViewWithTag("mr_highlight");
+                    toggle.toggle();
+                    assertTrue(form.findViewWithTag("mr_save_rule").isEnabled());
+                    toggle.toggle();
+                    assertFalse(form.findViewWithTag("mr_save_rule").isEnabled());
                     View removal = form.findViewWithTag("mr_removal_help");
                     View body = form.findViewWithTag("mr_body_help");
                     form.findViewWithTag("body").performClick();

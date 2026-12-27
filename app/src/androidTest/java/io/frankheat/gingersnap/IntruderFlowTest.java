@@ -28,6 +28,54 @@ public class IntruderFlowTest {
         owner = session.projectId();
     }
 
+    @Test
+    @androidx.test.filters.SdkSuppress(minSdkVersion = 29)
+    public void settingsAndListsCommitWithoutPageSave() {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            var changes = new AtomicReference<>(IntruderSpec.empty());
+            var items = new AtomicReference<List<Extractor>>(List.of());
+            var steps = new AtomicReference<List<Processor>>(List.of());
+            scenario.onActivity(
+                    a -> {
+                        var dialogs = new IntruderDialogs(a, session.intruder);
+                        dialogs.settings(changes.get(), changes::set);
+                        var page = pageWith("Close connection after each request");
+                        assertNull(text(page, "Save"));
+                        text(page, "Close connection after each request").performClick();
+                        assertTrue(changes.get().closeConnection());
+                        text(page, a.getString(R.string.settings_reset_defaults)).performClick();
+                        assertFalse(changes.get().closeConnection());
+                        dialogs.dismiss();
+                        dialogs.processors(steps.get(), steps::set);
+                        var processors = pageWith("Preprocessors");
+                        assertNull(text(processors, "Save"));
+                        ((android.widget.EditText)
+                                        processors.findViewWithTag("Value / characters to encode"))
+                                .setText("test");
+                        text(processors, "Add").performClick();
+                        assertEquals(1, steps.get().size());
+                        dialogs.dismiss();
+                        dialogs.extractors(items.get(), items::set);
+                        var list = pageWith("Add extractor");
+                        assertNull(text(list, "Save"));
+                        text(list, "Add extractor").performClick();
+                        var form = pageWith("Match response body only");
+                        ((android.widget.EditText) form.findViewWithTag("Regex")).setText("sample");
+                        text(form, "Add").performClick();
+                        assertEquals(1, items.get().size());
+                        dialogs.dismiss();
+                    });
+        }
+    }
+
+    @android.annotation.TargetApi(29)
+    private android.view.View pageWith(String label) {
+        return android.view.inspector.WindowInspector.getGlobalWindowViews().stream()
+                .filter(v -> text(v, label) != null)
+                .findFirst()
+                .orElseThrow();
+    }
+
     @After
     public void cleanup() throws Exception {
         session.intruder.stopProject(owner);

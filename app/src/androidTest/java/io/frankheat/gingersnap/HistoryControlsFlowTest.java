@@ -132,6 +132,12 @@ public class HistoryControlsFlowTest {
         Thread.sleep(300);
     }
 
+    private void backFromFilters(View root) {
+        var matches = new java.util.ArrayList<View>();
+        root.findViewsWithText(matches, "Back", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+        matches.get(0).performClick();
+    }
+
     @Test
     public void sortMenuAppliesNumericIdAscendingAndSurvivesRecreation() throws Exception {
         menu("Sort by: Date");
@@ -160,17 +166,32 @@ public class HistoryControlsFlowTest {
     }
 
     @Test
+    public void extensionInputIsCommittedWhenLeavingFilters() throws Exception {
+        scenario.onActivity(a -> a.findViewById(R.id.history_filters).performClick());
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        scenario.onActivity(
+                a -> {
+                    var page = dialog(R.id.history_filter_clear);
+                    ((EditText) page.findViewWithTag("filter:show")).setText(".json, .css");
+                    backFromFilters(page);
+                    assertEquals(
+                            Set.of("json", "css"),
+                            new AppSettings(a).historyQuery().showExtensions);
+                });
+    }
+
+    @Test
     public void filtersAndBodySearchComposeAndPersist() throws Exception {
         scenario.onActivity(a -> a.findViewById(R.id.history_filters).performClick());
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         scenario.onActivity(
                 a -> {
-                    View root = dialog(R.id.history_filter_apply);
+                    View root = dialog(R.id.history_filter_clear);
                     ((Chip) root.findViewWithTag("status:2")).setChecked(true);
                     ((Chip) root.findViewWithTag("location:request")).setChecked(false);
                     ((Chip) root.findViewWithTag("location:headers")).setChecked(false);
                     ((Chip) root.findViewWithTag("filter:case")).setChecked(true);
-                    root.findViewById(R.id.history_filter_apply).performClick();
+                    backFromFilters(root);
                     ((EditText) a.findViewById(R.id.history_filter)).setText("Body*?");
                 });
         settled();
@@ -184,7 +205,7 @@ public class HistoryControlsFlowTest {
     }
 
     @Test
-    public void clearingFiltersKeepsTheScreenOpenAndDoesNotRestoreOldCriteriaOnApply()
+    public void clearingFiltersKeepsTheScreenOpenAndDoesNotRestoreOldCriteriaOnBack()
             throws Exception {
         HistoryQuery initial =
                 new HistoryQuery.Builder()
@@ -204,7 +225,7 @@ public class HistoryControlsFlowTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         scenario.onActivity(
                 a -> {
-                    View root = dialog(R.id.history_filter_apply);
+                    View root = dialog(R.id.history_filter_clear);
                     findText(root, a.getString(R.string.ux_clear_filters)).performClick();
                     assertTrue("Clear filters closed the filter screen", root.isShown());
                     assertFalse(((Chip) root.findViewWithTag("status:2")).isChecked());
@@ -230,10 +251,16 @@ public class HistoryControlsFlowTest {
         assertTrue(session.historySnapshot().query().ascending);
         scenario.onActivity(
                 a -> {
-                    View root = dialog(R.id.history_filter_apply);
+                    View root = dialog(R.id.history_filter_clear);
                     assertTrue(root.isShown());
+                    root.findViewById(com.google.android.material.R.id.snackbar_action)
+                            .performClick();
+                    assertTrue(((Chip) root.findViewWithTag("status:2")).isChecked());
+                    assertTrue(((Chip) root.findViewWithTag("location:body")).isChecked());
+                    assertFalse(((Chip) root.findViewWithTag("location:headers")).isChecked());
+                    root.findViewById(R.id.history_filter_clear).performClick();
                     ((Chip) root.findViewWithTag("status:4")).setChecked(true);
-                    root.findViewById(R.id.history_filter_apply).performClick();
+                    backFromFilters(root);
                 });
         settled();
         assertEquals(1, session.historySnapshot().total());

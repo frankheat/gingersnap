@@ -1112,7 +1112,7 @@ final class IntruderView extends LinearLayout {
                         .setView(content)
                         .setNegativeButton(R.string.ui_cancel, null)
                         .setPositiveButton(
-                                "Save",
+                                R.string.projects_rename,
                                 (d, w) -> {
                                     if (!available(target)) return;
                                     result(

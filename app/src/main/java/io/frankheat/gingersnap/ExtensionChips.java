@@ -60,8 +60,32 @@ final class ExtensionChips extends LinearLayout {
         return HistoryQuery.extensions(Arrays.asList(input.getText().toString().split("[,;\\s]+")));
     }
 
-    private void commit() {
+    private Runnable changed = () -> {};
+
+    void onChange(Runnable action) {
+        changed = action;
+        input.setOnFocusChangeListener(
+                (v, focused) -> {
+                    if (!focused) commit();
+                });
+    }
+
+    void observeEdits(Runnable action) {
+        changed = action;
+        new ScreenWidgets(getContext()).watch(input, action);
+    }
+
+    void commit() {
+        if (input.length() == 0) return;
         selected.addAll(draft());
+        input.setText("");
+        render();
+        changed.run();
+    }
+
+    void replace(Collection<String> values) {
+        selected.clear();
+        selected.addAll(values);
         input.setText("");
         render();
     }
@@ -73,9 +97,7 @@ final class ExtensionChips extends LinearLayout {
     }
 
     void clear() {
-        selected.clear();
-        input.setText("");
-        render();
+        replace(List.of());
     }
 
     Bundle state() {
@@ -116,6 +138,7 @@ final class ExtensionChips extends LinearLayout {
                     v -> {
                         selected.remove(value);
                         render();
+                        changed.run();
                     });
             chips.addView(chip);
         }
