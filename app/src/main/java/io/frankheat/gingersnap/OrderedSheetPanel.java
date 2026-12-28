@@ -10,6 +10,8 @@ import com.google.android.material.bottomsheet.*;
 import com.google.android.material.color.MaterialColors;
 
 /** Common window sizing, toolbar, list spacing and initial selection reveal. */
+// Constructed in Java with required collaborators, never inflated from XML.
+@android.annotation.SuppressLint("ViewConstructor")
 final class OrderedSheetPanel extends LinearLayout {
     final MaterialToolbar toolbar;
     final RecyclerView list;

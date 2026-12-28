@@ -13,7 +13,7 @@ import java.util.function.Consumer;
 final class ProxyForegroundController {
     private final AppCompatActivity activity;
     private final Session session;
-    private final Runnable requestNotifications;
+    private final Consumer<String> requestNotifications;
     private final Consumer<String> error;
     private ProxyEngine attempted;
     private boolean foregroundEntry;
@@ -21,7 +21,7 @@ final class ProxyForegroundController {
     ProxyForegroundController(
             AppCompatActivity activity,
             Session session,
-            Runnable requestNotifications,
+            Consumer<String> requestNotifications,
             Consumer<String> error) {
         this.activity = activity;
         this.session = session;
@@ -75,7 +75,7 @@ final class ProxyForegroundController {
         var preferences = activity.getPreferences(Context.MODE_PRIVATE);
         if (!preferences.getBoolean("notifications_requested", false)) {
             preferences.edit().putBoolean("notifications_requested", true).apply();
-            requestNotifications.run();
+            requestNotifications.accept(Manifest.permission.POST_NOTIFICATIONS);
         }
     }
 }

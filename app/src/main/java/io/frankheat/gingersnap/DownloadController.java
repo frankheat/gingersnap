@@ -41,6 +41,8 @@ final class DownloadController {
         }
     }
 
+    // get() passes only the application context to the private constructor.
+    @android.annotation.SuppressLint("StaticFieldLeak")
     private static volatile DownloadController instance;
 
     static synchronized DownloadController get(Context context) {

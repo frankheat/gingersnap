@@ -823,7 +823,7 @@ final class SitemapView extends LinearLayout {
                         return true;
                     });
             holder.title.setText(node.label());
-            holder.count.setText(Long.toString(node.requests()));
+            holder.count.setText(getContext().getString(R.string.display_count, node.requests()));
             holder.symbol.setVisibility(VISIBLE);
             holder.symbol.setImageResource(
                     node.path().isEmpty()

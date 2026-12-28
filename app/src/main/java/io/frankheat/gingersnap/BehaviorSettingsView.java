@@ -435,7 +435,7 @@ final class BehaviorSettingsView extends LinearLayout {
         optionText(input);
         input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_NUMBER);
-        input.setText(Integer.toString(value));
+        ScreenWidgets.setDecimalInput(input, value);
         input.setSelectAllOnFocus(true);
         input.setTag(tag + "_input");
         box.addView(input);

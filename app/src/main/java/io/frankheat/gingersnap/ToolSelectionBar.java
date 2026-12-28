@@ -67,7 +67,7 @@ final class ToolSelectionBar extends LinearLayout {
 
     void render(View search, int size, boolean allSelected) {
         updateAll(allSelected);
-        count.setText(getContext().getString(R.string.history_selected_count, size));
+        count.setText(ScreenWidgets.selectedCount(getContext(), size));
         SelectionLayout.swap(search, this, size > 0);
     }
 

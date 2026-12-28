@@ -351,7 +351,19 @@ public class BrowserHistoryGroupsTest {
         library.bookmark("https://fixture.example/saved", "Saved page").get(5, TimeUnit.SECONDS);
         showHistory();
         await(() -> read(() -> list().getAdapter().getItemCount() == 101));
-        scenario.onActivity(a -> ((View) field("more")).performClick());
+        var resets = new java.util.concurrent.atomic.AtomicInteger();
+        scenario.onActivity(
+                a -> {
+                    list().getAdapter()
+                            .registerAdapterDataObserver(
+                                    new RecyclerView.AdapterDataObserver() {
+                                        @Override
+                                        public void onChanged() {
+                                            resets.incrementAndGet();
+                                        }
+                                    });
+                    ((View) field("more")).performClick();
+                });
         await(() -> read(() -> list().getAdapter().getItemCount() == 104));
         scenario.onActivity(
                 a ->
@@ -399,6 +411,7 @@ public class BrowserHistoryGroupsTest {
                     remove.performClick();
                 });
         await(() -> read(() -> list().getAdapter().getItemCount() == 3));
+        assertEquals("Paging, filtering and deleting should not reset the list", 0, resets.get());
         scenario.onActivity(a -> hub.show(BrowserHub.Screen.BOOKMARKS));
         await(() -> read(() -> list().getAdapter().getItemCount() == 1));
         scenario.onActivity(a -> assertEquals(1, list().getAdapter().getItemViewType(0)));

@@ -106,7 +106,7 @@ final class BrowserToolbar {
 
     void renderTabs(int count) {
         newTabButton.setEnabled(count < BrowserState.MAX_TABS);
-        tabsCount.setText(Integer.toString(count));
+        tabsCount.setText(context.getString(R.string.display_count, count));
         tabsButton.setContentDescription(
                 context.getResources().getQuantityString(R.plurals.tabs_open_count, count, count));
     }

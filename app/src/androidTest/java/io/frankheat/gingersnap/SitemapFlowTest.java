@@ -370,7 +370,8 @@ public class SitemapFlowTest {
                     node(a, "/keep").performClick();
                     TextView counter = a.findViewById(R.id.sitemap_selection_count);
                     assertEquals(
-                            a.getString(R.string.history_selected_count, 2),
+                            a.getResources()
+                                    .getQuantityString(R.plurals.history_selected_count, 2, 2),
                             counter.getText().toString());
                     a.findViewById(R.id.sitemap_selection_cancel).performClick();
                     assertTrue(a.findViewById(R.id.sitemap_search).isShown());

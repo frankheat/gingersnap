@@ -56,32 +56,43 @@ final class BrowserFrames {
     BrowserFrames(WebView view, BooleanSupplier valid) {
         this.view = view;
         this.valid = valid;
-        supported =
-                WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
-                        && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
-        if (!supported) return;
-        WebViewCompat.addWebMessageListener(
-                view,
-                bridge,
-                Set.of("*"),
-                (source, message, origin, isMain, proxy) -> {
-                    if (closed
-                            || !valid.getAsBoolean()
-                            || message.getType() != WebMessageCompat.TYPE_STRING) return;
-                    String text = message.getData();
-                    if (text == null || text.length() > 2100000) return;
-                    String scheme = origin.getScheme();
-                    if (!"http".equals(scheme) && !"https".equals(scheme)) return;
-                    receive(text, origin.toString(), proxy, isMain);
-                });
-        script =
-                WebViewCompat.addDocumentStartJavaScript(
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                supported = true;
+                WebViewCompat.addWebMessageListener(
                         view,
-                        BrowserConsolePage.script(view, "browser/frames.js")
-                                + "("
-                                + JSONObject.quote(bridge)
-                                + ")",
-                        Set.of("*"));
+                        bridge,
+                        Set.of("*"),
+                        (source, message, origin, isMain, proxy) -> {
+                            if (closed
+                                    || !valid.getAsBoolean()
+                                    || message.getType() != WebMessageCompat.TYPE_STRING) return;
+                            String text = message.getData();
+                            if (text == null || text.length() > 2100000) return;
+                            String scheme = origin.getScheme();
+                            if (!"http".equals(scheme) && !"https".equals(scheme)) return;
+                            receive(text, origin.toString(), proxy, isMain);
+                        });
+                script =
+                        WebViewCompat.addDocumentStartJavaScript(
+                                view,
+                                BrowserConsolePage.script(view, "browser/frames.js")
+                                        + "("
+                                        + JSONObject.quote(bridge)
+                                        + ")",
+                                Set.of("*"));
+                return;
+            }
+        }
+        supported = false;
+    }
+
+    private static void post(JavaScriptReplyProxy proxy, String message) {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            proxy.postMessage(message);
+        } else {
+            throw new IllegalStateException("Frame messaging is unavailable.");
+        }
     }
 
     String mainUrl() {
@@ -132,7 +143,8 @@ final class BrowserFrames {
         if (closed) return;
         for (Route route : List.copyOf(routes.values()))
             try {
-                route.proxy.postMessage(
+                post(
+                        route.proxy,
                         "{\"type\":\"refresh\",\"channel\":" + JSONObject.quote(route.id) + "}");
             } catch (RuntimeException ignored) {
             }
@@ -163,8 +175,7 @@ final class BrowserFrames {
                     frame.name = clip(message.optString("name"));
                     frame.title = clip(message.optString("title"));
                 }
-                proxy.postMessage(
-                        "{\"type\":\"bind\",\"channel\":" + JSONObject.quote(route.id) + "}");
+                post(proxy, "{\"type\":\"bind\",\"channel\":" + JSONObject.quote(route.id) + "}");
                 changed();
                 return;
             }
@@ -327,7 +338,8 @@ final class BrowserFrames {
                                         new IllegalStateException("The page changed."));
                         });
             else
-                frame.route.proxy.postMessage(
+                post(
+                        frame.route.proxy,
                         "{\"type\":\"execute\",\"channel\":"
                                 + JSONObject.quote(frame.route.id)
                                 + ",\"target\":"
@@ -383,8 +395,11 @@ final class BrowserFrames {
         closed = true;
         navigation();
         observers.clear();
-        if (script != null) script.remove();
-        if (supported) WebViewCompat.removeWebMessageListener(view, bridge);
+        if (script != null
+                && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
+            script.remove();
+        if (supported && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
+            WebViewCompat.removeWebMessageListener(view, bridge);
         main.removeCallbacksAndMessages(null);
     }
 }

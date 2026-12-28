@@ -299,6 +299,8 @@ final class ToolMessageWorkspace extends LinearLayout {
         floatingDock.collapseAuxiliary();
     }
 
+    // The touch listener tracks the active pane. The editor keeps its native click handling.
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
     void floatingActions(
             com.google.android.material.button.MaterialButton send,
             View menu,

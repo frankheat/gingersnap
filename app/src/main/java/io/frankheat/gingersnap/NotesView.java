@@ -579,6 +579,33 @@ final class NotesView extends LinearLayout {
         boolean[] reveal = {true};
         List<NotesStore.Entry> entries = new ArrayList<>();
         final class Ordering extends ItemTouchHelper.SimpleCallback {
+            // Boundary rows have different move actions even if their text is unchanged.
+            record Row(NotesStore.Entry entry, boolean first, boolean last, boolean current) {}
+
+            String currentId;
+
+            List<Row> rows() {
+                List<Row> result = new ArrayList<>(entries.size());
+                for (int i = 0; i < entries.size(); i++) {
+                    var item = entries.get(i);
+                    result.add(
+                            new Row(
+                                    item,
+                                    i == 0,
+                                    i == entries.size() - 1,
+                                    item.id().equals(currentId)));
+                }
+                return result;
+            }
+
+            void replace(List<NotesStore.Entry> next) {
+                var old = rows();
+                entries.clear();
+                entries.addAll(next);
+                currentId = note == null ? null : note.id();
+                ScreenWidgets.updateRows(list.getAdapter(), old, rows());
+            }
+
             boolean moving, cancelled, saving;
             String id;
             List<NotesStore.Entry> before = List.of();
@@ -637,8 +664,20 @@ final class NotesView extends LinearLayout {
                 return true;
             }
 
-            void persist(String noteId, int position) {
+            void persist(String noteId, int original, int position) {
                 if (!valid.getAsBoolean() || loading) return;
+                // Moving a holder across an edge changes the available move actions.
+                int last = entries.size() - 1;
+                if (position != original
+                        && (position == 0
+                                || position == last
+                                || original == 0
+                                || original == last)) {
+                    list.getAdapter()
+                            .notifyItemRangeChanged(
+                                    Math.min(original, position),
+                                    Math.abs(original - position) + 1);
+                }
                 saving = true;
                 session.moveNote(project, noteId, position)
                         .whenComplete(
@@ -663,14 +702,12 @@ final class NotesView extends LinearLayout {
                 if (!moving) return;
                 moving = false;
                 if (cancelled) {
-                    entries.clear();
-                    entries.addAll(before);
-                    list.getAdapter().notifyDataSetChanged();
+                    replace(before);
                     return;
                 }
                 for (int i = 0; i < entries.size(); i++)
                     if (entries.get(i).id().equals(id)) {
-                        persist(id, i);
+                        persist(id, before.indexOf(entries.get(i)), i);
                         break;
                     }
             }
@@ -689,17 +726,10 @@ final class NotesView extends LinearLayout {
                         false);
         ItemTouchHelper drag = new ItemTouchHelper(ordering);
         drag.attachToRecyclerView(list);
-        list.setOnTouchListener(
-                (view, event) -> {
-                    if (ordering.moving
-                            && (event.getActionMasked() == MotionEvent.ACTION_CANCEL
-                                    || event.getActionMasked() == MotionEvent.ACTION_UP
-                                            && (event.getX() < 0
-                                                    || event.getX() > list.getWidth()
-                                                    || event.getY() < 0
-                                                    || event.getY() > list.getHeight())))
-                        ordering.cancelled = true;
-                    return false;
+        OrderedSheetRow.observeDragCancellation(
+                list,
+                () -> {
+                    if (ordering.moving) ordering.cancelled = true;
                 });
         RecyclerView.Adapter<NoteHolder> adapter =
                 new RecyclerView.Adapter<>() {
@@ -740,20 +770,13 @@ final class NotesView extends LinearLayout {
                                 holder.more,
                                 holder.handle,
                                 holder.row.radio);
-                        holder.handle.setContentDescription(
+                        holder.row.bindDrag(
+                                list,
+                                holder,
+                                drag,
+                                () -> valid.getAsBoolean() && !loading && !ordering.saving,
+                                R.id.notes_drag,
                                 getContext().getString(R.string.notes_reorder, item.title()));
-                        holder.handle.setTooltipText(holder.handle.getContentDescription());
-                        holder.handle.setOnTouchListener(
-                                (v, event) -> {
-                                    if (valid.getAsBoolean()
-                                            && !loading
-                                            && !ordering.saving
-                                            && event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                                        list.getParent().requestDisallowInterceptTouchEvent(true);
-                                        drag.startDrag(holder);
-                                    }
-                                    return false;
-                                });
                         androidx.core.view.ViewCompat.removeAccessibilityAction(
                                 holder.row, R.id.notes_move_up);
                         androidx.core.view.ViewCompat.removeAccessibilityAction(
@@ -769,7 +792,7 @@ final class NotesView extends LinearLayout {
                                     (v, args) -> {
                                         int from = holder.getBindingAdapterPosition();
                                         if (ordering.move(from, from - 1)) {
-                                            ordering.persist(item.id(), from - 1);
+                                            ordering.persist(item.id(), from, from - 1);
                                             return true;
                                         }
                                         return false;
@@ -785,7 +808,7 @@ final class NotesView extends LinearLayout {
                                     (v, args) -> {
                                         int from = holder.getBindingAdapterPosition();
                                         if (ordering.move(from, from + 1)) {
-                                            ordering.persist(item.id(), from + 1);
+                                            ordering.persist(item.id(), from, from + 1);
                                             return true;
                                         }
                                         return false;
@@ -830,15 +853,12 @@ final class NotesView extends LinearLayout {
                                                                 error.accept(message(failure));
                                                                 return;
                                                             }
-                                                            entries.clear();
-                                                            entries.addAll(loaded);
+                                                            ordering.replace(loaded);
                                                             if (selection.active())
                                                                 selection.retain(
                                                                         entries.stream()
                                                                                 .map(e -> e.id())
                                                                                 .toList());
-                                                            list.getAdapter()
-                                                                    .notifyDataSetChanged();
                                                             if (reveal[0]) {
                                                                 reveal[0] = false;
                                                                 if (note != null)

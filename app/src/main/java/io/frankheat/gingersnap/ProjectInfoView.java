@@ -14,6 +14,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
 /** Read-only, explicitly refreshed project snapshot. Never polls storage during live capture. */
+// Constructed in Java with required collaborators, never inflated from XML.
+@android.annotation.SuppressLint("ViewConstructor")
 final class ProjectInfoView extends LinearLayout {
     private final Supplier<CompletableFuture<ProjectInfo>> load;
     private final MaterialTextView status,

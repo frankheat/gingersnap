@@ -204,6 +204,17 @@ final class ScreenWidgets {
         if (newEnd > oldEnd) adapter.notifyItemRangeInserted(oldEnd, newEnd - oldEnd);
     }
 
+    static String selectedCount(Context context, int count) {
+        return context.getResources()
+                .getQuantityString(R.plurals.history_selected_count, count, count);
+    }
+
+    // Editable ports and timeouts must round-trip through the decimal parser without grouping.
+    @android.annotation.SuppressLint("SetTextI18n")
+    static void setDecimalInput(EditText field, int value) {
+        field.setText(Integer.toString(value));
+    }
+
     static String size(long bytes) {
         return bytes < 1024
                 ? bytes + " B"

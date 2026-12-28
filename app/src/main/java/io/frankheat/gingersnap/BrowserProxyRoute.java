@@ -36,26 +36,27 @@ final class BrowserProxyRoute {
         int port = session.proxyPort();
         boolean enabled = session.proxyEnabled();
         var request = state.begin(port, enabled);
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
-            if (!enabled) acknowledge(request);
-            else
-                error.accept(
-                        context.getString(
-                                R.string
-                                        .ui_update_android_system_webview_proxy_configuration_is_not_supporte));
-            return;
-        }
-        try {
-            ProxyConfig.Builder route = new ProxyConfig.Builder().removeImplicitRules();
-            if (enabled) route.addProxyRule("http://127.0.0.1:" + port);
-            else route.addDirect();
-            ProxyController.getInstance()
-                    .setProxyOverride(
-                            route.build(),
-                            ContextCompat.getMainExecutor(context),
-                            () -> acknowledge(request));
-        } catch (Exception failure) {
-            error.accept(context.getString(R.string.ui_webview_setup) + failure.getMessage());
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
+            try {
+                ProxyConfig.Builder route = new ProxyConfig.Builder().removeImplicitRules();
+                if (enabled) route.addProxyRule("http://127.0.0.1:" + port);
+                else route.addDirect();
+                ProxyController.getInstance()
+                        .setProxyOverride(
+                                route.build(),
+                                ContextCompat.getMainExecutor(context),
+                                () -> acknowledge(request));
+            } catch (Exception failure) {
+                error.accept(context.getString(R.string.ui_webview_setup) + failure.getMessage());
+            }
+        } else if (!enabled) {
+            acknowledge(request);
+        } else {
+            // Leave this route unacknowledged so canBrowse() cannot fall back to direct access.
+            error.accept(
+                    context.getString(
+                            R.string
+                                    .ui_update_android_system_webview_proxy_configuration_is_not_supporte));
         }
     }
 

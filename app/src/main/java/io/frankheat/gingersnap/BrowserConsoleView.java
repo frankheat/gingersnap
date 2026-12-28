@@ -515,17 +515,28 @@ final class BrowserConsoleView extends LinearLayout {
                         .setNegativeButton(R.string.ui_close, null));
     }
 
+    private String sourceLabel(BrowserConsoleStore.Entry entry) {
+        return entry.line() > 0
+                ? getContext()
+                        .getString(
+                                R.string.console_source_line,
+                                entry.source(),
+                                Integer.toString(entry.line()))
+                : entry.source();
+    }
+
     private void details(BrowserConsoleStore.Entry entry) {
         MaterialTextView text = text(14, true);
         FontSizing.applyEditor(text);
         text.setTextIsSelectable(true);
         text.setText(
-                entry.text()
-                        + (entry.source().isEmpty()
-                                ? ""
-                                : "\n\n"
-                                        + entry.source()
-                                        + (entry.line() > 0 ? ":" + entry.line() : "")));
+                entry.source().isEmpty()
+                        ? entry.text()
+                        : getContext()
+                                .getString(
+                                        R.string.console_details_source,
+                                        entry.text(),
+                                        sourceLabel(entry)));
         text.setPadding(dp(20), dp(12), dp(20), dp(12));
         ScrollView scroll = new ScrollView(getContext());
         scroll.addView(text);
@@ -719,11 +730,14 @@ final class BrowserConsoleView extends LinearLayout {
                                             : com.google.android.material.R.attr
                                                     .colorOnSurfaceVariant));
             holder.message.setText(
-                    (entry.level() == Level.INPUT
-                                    ? "> "
-                                    : entry.level() == Level.RESULT ? "← " : "")
-                            + entry.text());
-            holder.source.setText(entry.source() + (entry.line() > 0 ? ":" + entry.line() : ""));
+                    switch (entry.level()) {
+                        case INPUT ->
+                                getContext().getString(R.string.console_input_line, entry.text());
+                        case RESULT ->
+                                getContext().getString(R.string.console_result_line, entry.text());
+                        default -> entry.text();
+                    });
+            holder.source.setText(sourceLabel(entry));
             holder.source.setVisibility(entry.source().isEmpty() ? GONE : VISIBLE);
             holder.itemView.setOnClickListener(v -> details(entry));
             holder.itemView.setOnLongClickListener(
@@ -782,7 +796,11 @@ final class BrowserConsoleView extends LinearLayout {
 
         public void onBindViewHolder(@NonNull SuggestionHolder holder, int position) {
             var candidate = getItem(position);
-            holder.text.setText(candidate.name() + (candidate.method() ? "(…)" : ""));
+            holder.text.setText(
+                    candidate.method()
+                            ? getContext()
+                                    .getString(R.string.console_method_signature, candidate.name())
+                            : candidate.name());
             holder.text.setBackground(
                     ExpressiveUi.rowRipple(
                             holder.text,

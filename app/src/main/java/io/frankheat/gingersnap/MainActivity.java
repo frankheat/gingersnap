@@ -1,6 +1,5 @@
 package io.frankheat.gingersnap;
 
-import android.Manifest;
 import android.content.*;
 import android.content.res.ColorStateList;
 import android.os.*;
@@ -178,11 +177,7 @@ public final class MainActivity extends AppCompatActivity {
                 registerForActivityResult(
                         new ActivityResultContracts.RequestPermission(), granted -> {});
         proxyForeground =
-                new ProxyForegroundController(
-                        this,
-                        session,
-                        () -> notifications.launch(Manifest.permission.POST_NOTIFICATIONS),
-                        this::message);
+                new ProxyForegroundController(this, session, notifications::launch, this::message);
         if (state != null) pendingDownloadExport = state.getString("download_export", "");
         exportDownload =
                 registerForActivityResult(

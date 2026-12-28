@@ -390,7 +390,7 @@ final class HistoryScreen {
         own(new MaterialAlertDialogBuilder(context)
                         .setTitle(R.string.history_delete_title)
                         .setMessage(
-                                getString(R.string.history_selected_count, ids.size())
+                                ScreenWidgets.selectedCount(context, ids.size())
                                         + ". "
                                         + getString(R.string.history_delete_confirmation))
                         .setNegativeButton(R.string.ui_cancel, null)
@@ -579,7 +579,9 @@ final class HistoryScreen {
         String filterLabel =
                 activeFilters == 0
                         ? getString(R.string.history_filters)
-                        : getString(R.string.ux_active_filters, activeFilters);
+                        : context.getResources()
+                                .getQuantityString(
+                                        R.plurals.ux_active_filters, activeFilters, activeFilters);
         historyFilterAction.setContentDescription(filterLabel);
         historyFilterAction.setTooltipText(filterLabel);
         historyFilterAction.setBackgroundTintList(

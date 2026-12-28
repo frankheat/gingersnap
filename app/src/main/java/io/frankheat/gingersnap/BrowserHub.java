@@ -1031,7 +1031,7 @@ final class BrowserHub {
             }
             heading.setTitle(
                     active
-                            ? activity.getString(R.string.history_selected_count, selected.size())
+                            ? ScreenWidgets.selectedCount(activity, selected.size())
                             : s(title(screen)));
             heading.setNavigationIcon(active ? R.drawable.ic_close : R.drawable.ic_back);
             heading.setNavigationContentDescription(active ? R.string.ui_cancel : R.string.ui_back);
@@ -1059,7 +1059,7 @@ final class BrowserHub {
             }
             var ids = Set.copyOf(selected);
             new MaterialAlertDialogBuilder(activity)
-                    .setTitle(activity.getString(R.string.history_selected_count, ids.size()))
+                    .setTitle(ScreenWidgets.selectedCount(activity, ids.size()))
                     .setMessage(
                             type == BrowserLibrary.Kind.HISTORY
                                     ? s(R.string.browser_remove_selected_confirm)
@@ -1084,6 +1084,7 @@ final class BrowserHub {
             List<Row> grouped = new ArrayList<>();
             java.time.LocalDate previous = null;
             var timezone = TimeZone.getDefault();
+            boolean zoneChanged = !timezone.equals(time.getTimeZone());
             time.setTimeZone(timezone);
             dateTime.setTimeZone(timezone);
             var zone = timezone.toZoneId();
@@ -1107,8 +1108,10 @@ final class BrowserHub {
                 if (selected.retainAll(visible)) updateSelection();
             }
             if (!selected.isEmpty()) MultiSelection.updateAll(heading, selected.size() == total);
+            var old = rows;
             rows = List.copyOf(grouped);
-            notifyDataSetChanged();
+            ScreenWidgets.updateRows(this, old, rows);
+            if (zoneChanged) notifyItemRangeChanged(0, rows.size());
         }
 
         @Override

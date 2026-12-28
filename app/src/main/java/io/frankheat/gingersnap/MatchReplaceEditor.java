@@ -366,6 +366,27 @@ final class MatchReplaceEditor {
         return v;
     }
 
+    // Keep stable rule keys independent of the translated chip text.
+    private static int choiceLabel(String value) {
+        return switch (value) {
+            case "proxy" -> R.string.rule_choice_proxy;
+            case "repeater" -> R.string.rule_choice_repeater;
+            case "intruder" -> R.string.rule_choice_intruder;
+            case "request" -> R.string.rule_choice_request;
+            case "response" -> R.string.rule_choice_response;
+            case "both" -> R.string.rule_choice_both;
+            case "replace" -> R.string.rule_choice_replace;
+            case "set header" -> R.string.rule_choice_set_header;
+            case "remove header" -> R.string.rule_choice_remove_header;
+            case "remove header if value" -> R.string.rule_choice_remove_header_if_value;
+            case "headers" -> R.string.rule_choice_headers;
+            case "body" -> R.string.rule_choice_body;
+            case "name" -> R.string.rule_choice_name;
+            case "value" -> R.string.rule_choice_value;
+            default -> throw new IllegalArgumentException(value);
+        };
+    }
+
     private ChipGroup choices(
             LinearLayout parent,
             String label,
@@ -382,7 +403,7 @@ final class MatchReplaceEditor {
                     new Chip(
                             new androidx.appcompat.view.ContextThemeWrapper(
                                     context, R.style.ThemeOverlay_Gingersnap_FilterChip));
-            chip.setText(Character.toUpperCase(value.charAt(0)) + value.substring(1));
+            chip.setText(choiceLabel(value));
             chip.setTag(value);
             chip.setCheckable(true);
             chip.setEnsureMinTouchTargetSize(true);
@@ -650,6 +671,8 @@ final class MatchReplaceEditor {
         error.setVisibility(View.VISIBLE);
     }
 
+    // A failed save restores the entire authoritative rule set, including order.
+    @android.annotation.SuppressLint("NotifyDataSetChanged")
     private void save() {
         if (saving) return;
         boolean fromList = !editing;

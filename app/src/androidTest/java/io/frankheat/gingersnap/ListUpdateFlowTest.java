@@ -106,6 +106,16 @@ public class ListUpdateFlowTest {
         assertEquals(
                 "1 of 2 pages",
                 resources.getQuantityString(R.plurals.browser_library_count, 2, 1, 2));
+        assertEquals(
+                "1 selected", resources.getQuantityString(R.plurals.history_selected_count, 1, 1));
+        assertEquals(
+                "2 selected", resources.getQuantityString(R.plurals.history_selected_count, 2, 2));
+        assertEquals(
+                "Filters · 1 active",
+                resources.getQuantityString(R.plurals.ux_active_filters, 1, 1));
+        assertEquals(
+                "Filters · 3 active",
+                resources.getQuantityString(R.plurals.ux_active_filters, 3, 3));
         assertEquals("1 error", resources.getQuantityString(R.plurals.intruder_errors, 1, 1L));
         assertEquals("0 errors", resources.getQuantityString(R.plurals.intruder_errors, 0, 0L));
     }

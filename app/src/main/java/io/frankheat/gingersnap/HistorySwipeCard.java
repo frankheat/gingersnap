@@ -219,6 +219,9 @@ final class HistorySwipeCard extends FrameLayout {
                     other.close();
     }
 
+    // The child card handles taps and exposes Send as an accessibility action.
+    // Releasing this intercepted swipe must never open the request.
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         int type = event.getActionMasked();

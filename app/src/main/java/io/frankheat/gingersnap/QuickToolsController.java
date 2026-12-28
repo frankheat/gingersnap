@@ -44,6 +44,8 @@ final class QuickToolsController {
         navigation.post(() -> bind(navigation, id));
     }
 
+    // Observe the input source only. The native item owns taps and the accessible long click.
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
     void bind(View navigation, int id) {
         if (disposed || navigation == null) return;
         boolean rail = id == R.id.rail_tools;

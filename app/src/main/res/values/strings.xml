@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Gingersnap</string>
     <string name="webview_required">Android WebView is unavailable</string>
     <string name="webview_missing_help">Enable or install a compatible WebView provider on this device, then try again.</string>
@@ -122,7 +122,8 @@
     <string name="tabs_copy_image">Copy image</string>
     <string name="tabs_save_image">Save image</string>
     <string name="tabs_copy_image_address">Copy image address</string>
-    <string name="tabs_limit">Close a tab before opening another (%1$d tab limit).</string>
+    <!-- "tab limit" is a compound noun, independent of the maximum. -->
+    <string name="tabs_limit" tools:ignore="PluralsCandidate">Close a tab before opening another (%1$d tab limit).</string>
     <string name="tabs_restore_hint">This tab will load when the proxy is ready. Restored or suspended pages may reload; unsaved forms may not be preserved.</string>
     <string name="tabs_no_resubmit">Form data was not resent automatically. Open the page again to submit a new request.</string>
     <string name="tabs_renderer_stopped">The browser renderer stopped. Reload the tab to continue.</string>
@@ -462,7 +463,10 @@
     <string name="ux_show_extensions">Show: %1$s</string>
     <string name="ux_hide_extensions">Hide: %1$s</string>
     <string name="ux_remove_criterion">Remove %1$s</string>
-    <string name="ux_active_filters">Filters · %1$d active</string>
+    <plurals name="ux_active_filters">
+        <item quantity="one">Filters · %1$d active</item>
+        <item quantity="other">Filters · %1$d active</item>
+    </plurals>
     <string name="ux_clear_search">Clear search</string>
     <string name="ux_history_empty_title">No traffic yet</string>
     <string name="ux_history_empty_body">Open a website in Browser. Its requests and responses will appear here.</string>
@@ -504,7 +508,10 @@
     <string name="settings_proxy_auto_start">Start proxy automatically</string>
     <string name="settings_proxy_auto_start_summary">Start when opening a project or returning after stopping from the notification.</string>
     <string name="intercept_proxy_off">Enable the proxy in Settings → Proxy.</string>
-    <string name="history_selected_count">%1$d selected</string>
+    <plurals name="history_selected_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
     <string name="history_delete_selected">Delete selected requests</string>
     <string name="history_selection_cancel">Cancel selection</string>
     <string name="history_select_request">Select request</string>
@@ -576,7 +583,8 @@
     <string name="settings_close">Close</string>
     <string name="settings_restored">Default settings restored</string>
     <string name="network_value">%1$d s</string>
-    <string name="network_range">Enter 5–%1$d seconds</string>
+    <!-- Both bounds of this interval are always greater than one. -->
+    <string name="network_range" tools:ignore="PluralsCandidate">Enter 5–%1$d seconds</string>
     <string name="settings_reset_defaults">Reset defaults</string>
     <string name="settings_reset_editor">Reset editing preferences</string>
     <string name="notes_unsaved">Unsaved</string>
@@ -643,4 +651,24 @@
     <string name="selection_none">Deselect all</string>
     <string name="selection_delete">Delete selected</string>
     <string name="selection_close">Close selected</string>
+    <string name="display_count">%1$d</string>
+    <string name="console_source_line" translatable="false">%1$s:%2$s</string>
+    <string name="console_details_source" translatable="false">%1$s\n\n%2$s</string>
+    <string name="console_input_line" translatable="false">&gt; %1$s</string>
+    <string name="console_result_line" translatable="false">← %1$s</string>
+    <string name="console_method_signature" translatable="false">%1$s(…)</string>
+    <string name="rule_choice_proxy">Proxy</string>
+    <string name="rule_choice_repeater">Repeater</string>
+    <string name="rule_choice_intruder">Intruder</string>
+    <string name="rule_choice_request">Request</string>
+    <string name="rule_choice_response">Response</string>
+    <string name="rule_choice_both">Both</string>
+    <string name="rule_choice_replace">Replace</string>
+    <string name="rule_choice_set_header">Set header</string>
+    <string name="rule_choice_remove_header">Remove header</string>
+    <string name="rule_choice_remove_header_if_value">Remove header if value</string>
+    <string name="rule_choice_headers">Headers</string>
+    <string name="rule_choice_body">Body</string>
+    <string name="rule_choice_name">Name</string>
+    <string name="rule_choice_value">Value</string>
 </resources>

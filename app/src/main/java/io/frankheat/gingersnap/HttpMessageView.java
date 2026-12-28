@@ -285,12 +285,17 @@ final class HttpMessageView extends LinearLayout {
         if (inlineHeader == value) return;
         if (inlineHeader != null && inlineHeader.getParent() instanceof ViewGroup parent)
             parent.removeView(inlineHeader);
+        boolean hadHeader = inlineHeader != null;
         inlineHeader = value;
         headerLine = firstBodyLine;
         headerLines = firstBodyLine == null ? 0 : firstBodyLine.getAsInt();
         if (value != null && value.getParent() instanceof ViewGroup parent)
             parent.removeView(value);
-        adapter.notifyDataSetChanged();
+        if (!hadHeader) adapter.notifyItemInserted(0);
+        else if (value == null) adapter.notifyItemRemoved(0);
+        else adapter.notifyItemChanged(0);
+        // Body numbering and find offsets depend on the editable header.
+        adapter.notifyItemRangeChanged(value == null ? 0 : 1, document.count());
     }
 
     void headerChanged() {
@@ -506,6 +511,8 @@ final class HttpMessageView extends LinearLayout {
         setDocument(value, null);
     }
 
+    // A replacement document can change every chunk, syntax span and line number.
+    @android.annotation.SuppressLint("NotifyDataSetChanged")
     private void setDocument(HttpMessageDocument value, HttpSyntax.Index index) {
         syntax = index;
         document = value;

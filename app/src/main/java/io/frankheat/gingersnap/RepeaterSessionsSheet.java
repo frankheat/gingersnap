@@ -129,17 +129,10 @@ final class RepeaterSessionsSheet extends BottomSheetDialog {
                             }
                         });
         drag.attachToRecyclerView(list);
-        list.setOnTouchListener(
-                (view, event) -> {
-                    if (dragging
-                            && (event.getActionMasked() == MotionEvent.ACTION_CANCEL
-                                    || event.getActionMasked() == MotionEvent.ACTION_UP
-                                            && (event.getX() < 0
-                                                    || event.getX() > list.getWidth()
-                                                    || event.getY() < 0
-                                                    || event.getY() > list.getHeight())))
-                        cancelled = true;
-                    return false;
+        OrderedSheetRow.observeDragCancellation(
+                list,
+                () -> {
+                    if (dragging) cancelled = true;
                 });
         panel.install(this);
     }

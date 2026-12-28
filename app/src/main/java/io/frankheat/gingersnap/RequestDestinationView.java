@@ -154,7 +154,7 @@ final class RequestDestinationView extends LinearLayout {
         port.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         port.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
         port.setFilters(new InputFilter[] {new InputFilter.LengthFilter(5)});
-        port.setText(Integer.toString(RequestEndpoint.port(current)));
+        ScreenWidgets.setDecimalInput(port, RequestEndpoint.port(current));
         portBox.addView(port);
         LayoutParams spacing = new LayoutParams(-1, -2);
         spacing.topMargin = dp(12);

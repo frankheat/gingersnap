@@ -12,6 +12,8 @@ import com.google.android.material.color.MaterialColors;
 import com.google.android.material.textview.MaterialTextView;
 
 /** App settings navigation, independent of browser settings. */
+// Constructed in Java with required collaborators, never inflated from XML.
+@android.annotation.SuppressLint("ViewConstructor")
 public final class SettingsView extends ScrollView {
     public interface Actions {
         void themeModeChanged(int mode);
@@ -957,7 +959,7 @@ public final class SettingsView extends ScrollView {
         field.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         field.setFilters(
                 new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(5)});
-        field.setText(Integer.toString(settings.proxyPort()));
+        ScreenWidgets.setDecimalInput(field, settings.proxyPort());
         box.addView(field);
         body.addView(box);
         ScrollView form = new ScrollView(getContext());
@@ -980,8 +982,8 @@ public final class SettingsView extends ScrollView {
                     dialog.getButton(-3)
                             .setOnClickListener(
                                     v -> {
-                                        field.setText(
-                                                Integer.toString(AppSettings.DEFAULT_PROXY_PORT));
+                                        ScreenWidgets.setDecimalInput(
+                                                field, AppSettings.DEFAULT_PROXY_PORT);
                                         field.selectAll();
                                         box.setError(null);
                                     });

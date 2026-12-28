@@ -102,6 +102,8 @@ final class ChunkedMessageEditor extends RecyclerView {
         focusChanged = callback;
     }
 
+    // Rebuilding from a new source replaces all chunks, offsets and line numbers.
+    @android.annotation.SuppressLint("NotifyDataSetChanged")
     private void rebuild() {
         restoredStart = restoredEnd = -1;
         parts.clear();

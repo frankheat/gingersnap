@@ -13,11 +13,11 @@ final class AppLock {
     private static AppLock instance;
 
     static synchronized AppLock get(Context context) {
-        if (instance == null) instance = new AppLock(context.getApplicationContext());
+        if (instance == null) instance = new AppLock((Application) context.getApplicationContext());
         return instance;
     }
 
-    private final Context context;
+    private final Application context;
     private final SharedPreferences preferences;
     private final AppLockState state = new AppLockState();
     private final AppLockUiSession authenticationUi = new AppLockUiSession();
@@ -25,7 +25,7 @@ final class AppLock {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final CopyOnWriteArraySet<Runnable> observers = new CopyOnWriteArraySet<>();
 
-    private AppLock(Context context) {
+    private AppLock(Application context) {
         this.context = context;
         preferences = context.getSharedPreferences("app_lock", Context.MODE_PRIVATE);
         var receiver =
@@ -39,58 +39,54 @@ final class AppLock {
                 receiver,
                 new IntentFilter(Intent.ACTION_SCREEN_OFF),
                 androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
-        ((Application) context)
-                .registerActivityLifecycleCallbacks(
-                        new Application.ActivityLifecycleCallbacks() {
-                            private boolean tracked(Activity activity) {
-                                return activity instanceof MainActivity
-                                        || activity instanceof UnlockActivity;
+        context.registerActivityLifecycleCallbacks(
+                new Application.ActivityLifecycleCallbacks() {
+                    private boolean tracked(Activity activity) {
+                        return activity instanceof MainActivity
+                                || activity instanceof UnlockActivity;
+                    }
+
+                    public void onActivityCreated(Activity activity, Bundle state) {}
+
+                    public void onActivityStarted(Activity activity) {
+                        if (tracked(activity))
+                            synchronized (AppLock.this) {
+                                if (visibility.start(activity)) foreground();
                             }
+                    }
 
-                            public void onActivityCreated(Activity activity, Bundle state) {}
-
-                            public void onActivityStarted(Activity activity) {
-                                if (tracked(activity))
-                                    synchronized (AppLock.this) {
-                                        if (visibility.start(activity)) foreground();
-                                    }
+                    public void onActivityResumed(Activity activity) {
+                        if (tracked(activity))
+                            synchronized (AppLock.this) {
+                                visibility.resume(activity);
                             }
+                    }
 
-                            public void onActivityResumed(Activity activity) {
-                                if (tracked(activity))
-                                    synchronized (AppLock.this) {
-                                        visibility.resume(activity);
-                                    }
+                    public void onActivityPaused(Activity activity) {
+                        if (tracked(activity))
+                            synchronized (AppLock.this) {
+                                visibility.pause(activity);
                             }
+                    }
 
-                            public void onActivityPaused(Activity activity) {
-                                if (tracked(activity))
-                                    synchronized (AppLock.this) {
-                                        visibility.pause(activity);
-                                    }
+                    public void onActivityStopped(Activity activity) {
+                        if (tracked(activity))
+                            synchronized (AppLock.this) {
+                                if (visibility.stop(activity, activity.isChangingConfigurations()))
+                                    background();
                             }
+                    }
 
-                            public void onActivityStopped(Activity activity) {
-                                if (tracked(activity))
-                                    synchronized (AppLock.this) {
-                                        if (visibility.stop(
-                                                activity, activity.isChangingConfigurations()))
-                                            background();
-                                    }
+                    public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
+
+                    public void onActivityDestroyed(Activity activity) {
+                        if (tracked(activity))
+                            synchronized (AppLock.this) {
+                                if (visibility.stop(activity, activity.isChangingConfigurations()))
+                                    background();
                             }
-
-                            public void onActivitySaveInstanceState(
-                                    Activity activity, Bundle state) {}
-
-                            public void onActivityDestroyed(Activity activity) {
-                                if (tracked(activity))
-                                    synchronized (AppLock.this) {
-                                        if (visibility.stop(
-                                                activity, activity.isChangingConfigurations()))
-                                            background();
-                                    }
-                            }
-                        });
+                    }
+                });
     }
 
     synchronized boolean reserveAuthentication() {

@@ -6,6 +6,8 @@ import android.widget.FrameLayout;
 import java.util.function.BooleanSupplier;
 
 /** Keeps address taps separate from horizontal tab switching and downward tab overview gestures. */
+// Constructed in Java with required collaborators, never inflated from XML.
+@android.annotation.SuppressLint("ViewConstructor")
 final class BrowserAddressGestures extends FrameLayout {
     interface Listener {
         void drag(float distance);

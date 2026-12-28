@@ -213,7 +213,7 @@ final class MultiSelection<K> {
         back.setEnabled(active());
         SelectionLayout.swap(normal, bar, active());
         if (extras != null) extras.hide(active());
-        bar.setTitle(bar.getContext().getString(R.string.history_selected_count, selected.size()));
+        bar.setTitle(ScreenWidgets.selectedCount(bar.getContext(), selected.size()));
         refresh.run();
     }
 
@@ -258,10 +258,7 @@ final class MultiSelection<K> {
         dismissConfirmation();
         confirmation =
                 new MaterialAlertDialogBuilder(bar.getContext())
-                        .setTitle(
-                                bar.getContext()
-                                        .getString(
-                                                R.string.history_selected_count, snapshot.size()))
+                        .setTitle(ScreenWidgets.selectedCount(bar.getContext(), snapshot.size()))
                         .setMessage(message)
                         .setNegativeButton(R.string.ui_cancel, null)
                         .setPositiveButton(

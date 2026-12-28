@@ -16,6 +16,8 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
 /** Native, searchable storage inspector for the document that opened it. */
+// Constructed in Java with required collaborators, never inflated from XML.
+@android.annotation.SuppressLint("ViewConstructor")
 final class BrowserStorageView extends LinearLayout {
     private final DelayedStatus loadingStatus = new DelayedStatus();
     private BrowserPageStorage storage;

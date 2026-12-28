@@ -14,6 +14,8 @@ import java.util.*;
 import java.util.function.Consumer;
 
 /** Local suggestions only: typing never makes a network request. */
+// Constructed in Java with required collaborators, never inflated from XML.
+@android.annotation.SuppressLint("ViewConstructor")
 final class BrowserSuggestions extends LinearLayout {
     private record Item(
             String title,

@@ -14,6 +14,8 @@ import com.google.android.material.textfield.TextInputLayout;
 import java.util.*;
 
 /** Editable extension list. Unsubmitted input is included when the filter draft is applied. */
+// Constructed in Java with required collaborators, never inflated from XML.
+@android.annotation.SuppressLint("ViewConstructor")
 final class ExtensionChips extends LinearLayout {
     private final ChipGroup chips;
     private final TextInputEditText input;
