@@ -71,12 +71,16 @@ final class BehaviorSettingsView extends LinearLayout {
         error.setVisibility(GONE);
         if (kind == Kind.CAPTURE) {
             var message = label("Opening capture settings…", 14);
+            message.setVisibility(GONE);
+            var loadingStatus = new DelayedStatus();
+            loadingStatus.start(() -> message.setVisibility(VISIBLE));
             addView(message);
             session.capturePolicy(owner)
                     .whenComplete(
                             (policy, failure) ->
                                     post(
                                             () -> {
+                                                loadingStatus.cancel();
                                                 if (!isAttachedToWindow()
                                                         || !owner.equals(session.projectId()))
                                                     return;

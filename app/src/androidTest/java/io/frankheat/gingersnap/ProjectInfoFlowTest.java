@@ -162,7 +162,9 @@ public class ProjectInfoFlowTest {
                 a -> {
                     assertEquals("1", text(a, R.id.project_info_requests));
                     var toolbar = findToolbar(a.findViewById(R.id.project_info_screen));
+                    String status = text(a, R.id.project_info_status);
                     toolbar.getMenu().performIdentifierAction(R.id.project_info_refresh, 0);
+                    assertEquals(status, text(a, R.id.project_info_status));
                 });
         awaitValue(R.id.project_info_requests, "2");
         awaitValue(R.id.project_info_hosts, "2");

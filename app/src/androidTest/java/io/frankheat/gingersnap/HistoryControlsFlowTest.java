@@ -180,6 +180,56 @@ public class HistoryControlsFlowTest {
                 });
     }
 
+    private void awaitHistoryRows(int count) throws Exception {
+        long end = android.os.SystemClock.uptimeMillis() + 5000;
+        var ready = new java.util.concurrent.atomic.AtomicBoolean();
+        do {
+            scenario.onActivity(
+                    a -> {
+                        androidx.recyclerview.widget.RecyclerView list =
+                                a.findViewById(R.id.history_list);
+                        ready.set(
+                                list.isShown()
+                                        && list.isEnabled()
+                                        && list.getAdapter().getItemCount() == count
+                                        && !list.hasPendingAdapterUpdates()
+                                        && list.getChildCount() > 0);
+                    });
+            if (ready.get()) return;
+            Thread.sleep(25);
+        } while (android.os.SystemClock.uptimeMillis() < end);
+        fail("History did not display " + count + " rows");
+    }
+
+    @Test
+    public void pendingSearchKeepsOldRowsVisibleButBlocksSelection() throws Exception {
+        awaitHistoryRows(3);
+        scenario.onActivity(
+                a -> {
+                    androidx.recyclerview.widget.RecyclerView list =
+                            a.findViewById(R.id.history_list);
+                    EditText field = a.findViewById(R.id.history_filter);
+                    field.setText("absent.test");
+                    assertTrue(session.historySnapshot().loading());
+                    assertFalse(list.isEnabled());
+                    assertEquals(3, list.getAdapter().getItemCount());
+                    assertTrue(list.isShown());
+                    list.getChildAt(0).performLongClick();
+                    assertFalse(a.findViewById(R.id.history_selection_bar).isShown());
+                    field.setText("item-1");
+                });
+        awaitHistoryRows(1);
+        Thread.sleep(600);
+        scenario.onActivity(
+                a -> {
+                    androidx.recyclerview.widget.RecyclerView list =
+                            a.findViewById(R.id.history_list);
+                    assertTrue(list.isShown());
+                    list.getChildAt(0).performLongClick();
+                    assertTrue(a.findViewById(R.id.history_selection_bar).isShown());
+                });
+    }
+
     @Test
     public void filtersAndBodySearchComposeAndPersist() throws Exception {
         scenario.onActivity(a -> a.findViewById(R.id.history_filters).performClick());
@@ -197,6 +247,7 @@ public class HistoryControlsFlowTest {
         settled();
         assertEquals(2, session.historySnapshot().total());
         assertEquals(Set.of(3), session.historySnapshot().query().parts);
+        awaitHistoryRows(2);
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         scenario.onActivity(
                 a -> {

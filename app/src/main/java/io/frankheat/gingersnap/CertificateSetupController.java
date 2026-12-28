@@ -195,6 +195,8 @@ final class CertificateSetupController {
                 });
     }
 
+    private final DelayedStatus loadingStatus = new DelayedStatus();
+
     void populate(LinearLayout content) {
         var card = widgets.card();
         card.setRadius(widgets.dp(28));
@@ -203,7 +205,12 @@ final class CertificateSetupController {
         card.addView(body, new FrameLayout.LayoutParams(-1, -2));
         content.addView(card, new LinearLayout.LayoutParams(-1, -2));
 
-        var status = widgets.text(activity.getString(R.string.ca_checking), 18, true);
+        var status = widgets.text("", 18, true);
+        loadingStatus.cancel();
+        loadingStatus.start(
+                () -> {
+                    if (status.isAttachedToWindow()) status.setText(R.string.ca_checking);
+                });
         status.setId(R.id.ca_status);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
 
@@ -261,6 +268,7 @@ final class CertificateSetupController {
     }
 
     private void updatePage(TextView status, int result, BrowserTabs.Tab tab, long revision) {
+        loadingStatus.cancel();
         status.setText(result);
         boolean installed = result == R.string.ca_installed;
         int tint =

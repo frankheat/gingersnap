@@ -17,7 +17,7 @@ import java.util.concurrent.CompletableFuture;
 
 /** Native, searchable storage inspector for the document that opened it. */
 final class BrowserStorageView extends LinearLayout {
-    private static final long LOADING_DELAY_MS = 500;
+    private final DelayedStatus loadingStatus = new DelayedStatus();
     private BrowserPageStorage storage;
     private final BrowserPageStorage rootStorage;
     private final BrowserFrameSelector contextPicker;
@@ -35,7 +35,6 @@ final class BrowserStorageView extends LinearLayout {
     private boolean disposed, busy;
     private String loadError, contextState = "";
     private long generation;
-    private final Runnable showLoading = this::showLoading;
 
     private void showLoading() {
         state.setText(R.string.storage_loading);
@@ -216,7 +215,7 @@ final class BrowserStorageView extends LinearLayout {
     }
 
     private void load(boolean clearSearch) {
-        removeCallbacks(showLoading);
+        loadingStatus.cancel();
         selection.clear();
         busy(true);
         if (clearSearch && search.length() != 0) search.setText("");
@@ -231,14 +230,14 @@ final class BrowserStorageView extends LinearLayout {
             return;
         }
         state.setVisibility(GONE);
-        postDelayed(showLoading, LOADING_DELAY_MS);
+        loadingStatus.start(this::showLoading);
         storage.read(kind)
                 .whenComplete(
                         (result, error) ->
                                 post(
                                         () -> {
                                             if (disposed || request != generation) return;
-                                            removeCallbacks(showLoading);
+                                            loadingStatus.cancel();
                                             busy(false);
                                             if (error != null) {
                                                 loadError = errorMessage(error);
@@ -662,7 +661,7 @@ final class BrowserStorageView extends LinearLayout {
 
     void dispose() {
         disposed = true;
-        removeCallbacks(showLoading);
+        loadingStatus.cancel();
         contextPicker.dispose();
         if (rootStorage != null && rootStorage.frames != null)
             rootStorage.frames.remove(frameObserver);

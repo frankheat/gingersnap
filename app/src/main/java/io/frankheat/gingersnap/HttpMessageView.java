@@ -46,6 +46,7 @@ final class HttpMessageView extends LinearLayout {
     private final Adapter adapter = new Adapter();
     private final int rawId;
     private long revision, scrollGeneration;
+    private final DelayedStatus loadingStatus = new DelayedStatus();
     private Future<?> work;
 
     HttpMessageView(Context context, int rawId) {
@@ -389,6 +390,7 @@ final class HttpMessageView extends LinearLayout {
     }
 
     void requestBody(Request value) {
+        if (request != value) setDocument(HttpMessageDocument.text(""));
         bodyOnly = true;
         request = value;
         response = null;
@@ -396,6 +398,7 @@ final class HttpMessageView extends LinearLayout {
     }
 
     void request(Request value) {
+        if (request != value) setDocument(HttpMessageDocument.text(""));
         bodyOnly = false;
         request = value;
         response = null;
@@ -403,15 +406,19 @@ final class HttpMessageView extends LinearLayout {
     }
 
     void loading() {
-        long current = ++revision;
+        revision++;
         cancelWork();
+        request = null;
+        response = null;
+        fallback = "";
+        captureNotice.setVisibility(GONE);
         options.setEnabled(false);
-        postDelayed(
-                () -> {
-                    if (current == revision)
-                        setDocument(HttpMessageDocument.text("Loading message…"));
-                },
-                150);
+        setDocument(HttpMessageDocument.text(""));
+        loadingStatus.start(this::showLoading);
+    }
+
+    private void showLoading() {
+        setDocument(HttpMessageDocument.text("Loading message…"));
     }
 
     void response(Response value, HttpMessageDocument.Mode selected, Scroll scroll) {
@@ -423,6 +430,7 @@ final class HttpMessageView extends LinearLayout {
     }
 
     void response(Response value) {
+        if (response != value) setDocument(HttpMessageDocument.text(""));
         bodyOnly = false;
         response = value;
         request = null;
@@ -430,6 +438,7 @@ final class HttpMessageView extends LinearLayout {
     }
 
     void responseBody(Response value) {
+        if (response != value) setDocument(HttpMessageDocument.text(""));
         bodyOnly = true;
         response = value;
         request = null;
@@ -465,12 +474,7 @@ final class HttpMessageView extends LinearLayout {
             setDocument(HttpMessageDocument.text(fallback));
             return;
         }
-        postDelayed(
-                () -> {
-                    if (current == revision && work != null && !work.isDone())
-                        setDocument(HttpMessageDocument.text("Loading message…"));
-                },
-                150);
+        loadingStatus.start(this::showLoading);
         work =
                 FORMAT.submit(
                         () -> {
@@ -505,6 +509,7 @@ final class HttpMessageView extends LinearLayout {
                             post(
                                     () -> {
                                         if (current == revision) {
+                                            loadingStatus.cancel();
                                             setDocument(ready, readyIndex);
                                             if (restore != null && scrollTicket == scrollGeneration)
                                                 ((LinearLayoutManager) list.getLayoutManager())
@@ -529,6 +534,7 @@ final class HttpMessageView extends LinearLayout {
     }
 
     private void cancelWork() {
+        loadingStatus.cancel();
         if (work != null) {
             work.cancel(true);
             FORMAT.remove((Runnable) work);

@@ -359,8 +359,9 @@ final class IntruderView extends LinearLayout {
                     }
                 });
         listBody.addView(results, new FrameLayout.LayoutParams(-1, -1));
-        resultsEmpty = text("Run this session to compare responses.", 15);
+        resultsEmpty = text("", 15);
         resultsEmpty.setGravity(Gravity.CENTER);
+        resultsEmpty.setVisibility(GONE);
         listBody.addView(resultsEmpty, new FrameLayout.LayoutParams(-1, -1));
         resultPage.addView(listBody, new LayoutParams(-1, 0, 1));
         var panels =
@@ -576,6 +577,8 @@ final class IntruderView extends LinearLayout {
         spec = null;
         run = "";
         currentRun = null;
+        resultsEmpty.setVisibility(GONE);
+        adapter.submitList(null);
         payloadIndex = 0;
         manager.select(owner, tab);
         long ticket = ++generation;
@@ -1205,6 +1208,8 @@ final class IntruderView extends LinearLayout {
                                                 return;
                                             }
                                             if (project.equals(owner) && id.equals(tab)) {
+                                                resultsEmpty.setVisibility(GONE);
+                                                adapter.submitList(null);
                                                 run = created.id();
                                                 currentRun = created;
                                                 steps.getTabAt(2).select();
@@ -1245,6 +1250,7 @@ final class IntruderView extends LinearLayout {
                         runPicker.setText("", false);
                         adapter.submitList(List.of());
                         progress.setText("");
+                        resultsEmpty.setText(R.string.intruder_no_runs);
                         resultsEmpty.setVisibility(VISIBLE);
                         controls();
                     }
@@ -1268,6 +1274,7 @@ final class IntruderView extends LinearLayout {
                     false);
         }
         if (changed) {
+            resultsEmpty.setVisibility(GONE);
             limit = 100;
             adapter.submitList(List.of());
             results.scrollToPosition(0);
@@ -1277,6 +1284,10 @@ final class IntruderView extends LinearLayout {
     }
 
     private void resetResultSearch() {
+        if (!run.isEmpty()) {
+            resultsEmpty.setVisibility(GONE);
+            queryGeneration++;
+        }
         limit = 100;
         results.scrollToPosition(0);
         ui.removeCallbacks(queryTask);
@@ -1322,8 +1333,8 @@ final class IntruderView extends LinearLayout {
                                                     page.rows().isEmpty() ? VISIBLE : GONE);
                                             resultsEmpty.setText(
                                                     search.length() > 0
-                                                            ? "No matching results"
-                                                            : "Run this session to compare responses.");
+                                                            ? R.string.intruder_no_matches
+                                                            : R.string.intruder_no_runs);
                                             if (currentRun != null)
                                                 progress.setText(
                                                         activity.getString(

@@ -79,6 +79,7 @@ final class BrowserSuggestions extends LinearLayout {
     }
 
     void update(String text) {
+        empty.setVisibility(GONE);
         String query = text.trim();
         long version = ++generation;
         if (pending != null) handler.removeCallbacks(pending);

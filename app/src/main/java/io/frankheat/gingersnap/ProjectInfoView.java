@@ -89,12 +89,14 @@ final class ProjectInfoView extends LinearLayout {
         reload();
     }
 
+    private final DelayedStatus loadingStatus = new DelayedStatus();
+
     private void reload() {
         if (loading) return;
         loading = true;
         long request = ++generation;
         refresh.setEnabled(false);
-        status.setText(R.string.projects_loading);
+        loadingStatus.start(() -> status.setText(R.string.projects_loading));
         status.setTextColor(color(com.google.android.material.R.attr.colorOnSurfaceVariant));
         try {
             pending = load.get();
@@ -103,6 +105,7 @@ final class ProjectInfoView extends LinearLayout {
                             post(
                                     () -> {
                                         if (request != generation) return;
+                                        loadingStatus.cancel();
                                         loading = false;
                                         refresh.setEnabled(true);
                                         if (error != null) {
@@ -141,6 +144,7 @@ final class ProjectInfoView extends LinearLayout {
                                                                                                 .measuredAt()))));
                                     }));
         } catch (Exception error) {
+            loadingStatus.cancel();
             loading = false;
             refresh.setEnabled(true);
             status.setText(R.string.project_info_failed);
@@ -150,6 +154,7 @@ final class ProjectInfoView extends LinearLayout {
 
     @Override
     protected void onDetachedFromWindow() {
+        loadingStatus.cancel();
         generation++;
         if (pending != null) pending.cancel(false);
         super.onDetachedFromWindow();

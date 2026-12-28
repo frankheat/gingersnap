@@ -45,6 +45,8 @@ final class NotesView extends LinearLayout {
     private String owner = "";
     private NotesStore.Note note;
     private boolean binding, dirty, disposed, previewing, loading;
+    private final DelayedStatus openingStatus = new DelayedStatus();
+    private final DelayedStatus savingStatus = new DelayedStatus();
     private int generation, saveVersion, previewVersion;
     private MessageMatches matches;
     private int selectedMatch = -1;
@@ -155,6 +157,7 @@ final class NotesView extends LinearLayout {
                     public void onTextChanged(CharSequence s, int a, int before, int n) {
                         if (!binding && note != null) {
                             dirty = true;
+                            savingStatus.cancel();
                             status.setText(R.string.notes_unsaved);
                             main.removeCallbacks(save);
                             main.postDelayed(save, 500);
@@ -179,6 +182,8 @@ final class NotesView extends LinearLayout {
             return;
         }
         flush();
+        openingStatus.cancel();
+        savingStatus.cancel();
         findBar.close();
         generation++;
         if (sheet != null) sheet.dismiss();
@@ -207,7 +212,9 @@ final class NotesView extends LinearLayout {
         String project = owner;
         title.setEnabled(false);
         editor.setEnabled(false);
-        status.setText(R.string.notes_opening);
+        savingStatus.cancel();
+        status.setText("");
+        openingStatus.start(() -> status.setText(R.string.notes_opening));
         previewAction.setEnabled(false);
         flush().thenCompose(v -> create ? session.addNote(project) : session.openNote(project, id))
                 .whenComplete(
@@ -217,6 +224,7 @@ final class NotesView extends LinearLayout {
                                             if (disposed
                                                     || token != generation
                                                     || !owner.equals(project)) return;
+                                            openingStatus.cancel();
                                             loading = false;
                                             if (failure != null) {
                                                 previewAction.setEnabled(note != null);
@@ -272,7 +280,8 @@ final class NotesView extends LinearLayout {
         dirty = false;
         int version = ++saveVersion, token = generation;
         String project = owner;
-        status.setText(R.string.notes_saving);
+        savingStatus.cancel();
+        if (!loading) savingStatus.start(() -> status.setText(R.string.notes_saving));
         lastSave = session.saveNote(project, snapshot);
         lastSave.whenComplete(
                 (v, failure) ->
@@ -280,11 +289,13 @@ final class NotesView extends LinearLayout {
                                 () -> {
                                     if (disposed || token != generation || version != saveVersion)
                                         return;
+                                    savingStatus.cancel();
                                     if (failure != null) {
                                         dirty = true;
                                         status.setText(R.string.notes_retry);
                                         error.accept(message(failure));
-                                    } else if (!dirty) status.setText(R.string.notes_saved);
+                                    } else if (!dirty && !loading)
+                                        status.setText(R.string.notes_saved);
                                 }));
         return lastSave;
     }
@@ -339,6 +350,7 @@ final class NotesView extends LinearLayout {
                                     if (name == null && sheet != null) sheet.dismiss();
                                     boolean current = note != null && ids.contains(note.id());
                                     loading = true;
+                                    savingStatus.cancel();
                                     previewAction.setEnabled(false);
                                     title.setEnabled(false);
                                     editor.setEnabled(false);
@@ -374,9 +386,14 @@ final class NotesView extends LinearLayout {
                                                                             note = null;
                                                                             dirty = false;
                                                                             load(next.id(), false);
-                                                                        } else if (refreshNotes
-                                                                                != null)
-                                                                            refreshNotes.run();
+                                                                        } else {
+                                                                            status.setText(
+                                                                                    R.string
+                                                                                            .notes_saved);
+                                                                            if (refreshNotes
+                                                                                    != null)
+                                                                                refreshNotes.run();
+                                                                        }
                                                                     }));
                                 })
                         .create();
@@ -890,6 +907,8 @@ final class NotesView extends LinearLayout {
 
     void dispose() {
         flush();
+        savingStatus.cancel();
+        openingStatus.cancel();
         findBar.dispose();
         disposed = true;
         generation++;

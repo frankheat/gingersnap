@@ -129,7 +129,12 @@ final class HistoryCardsAdapter
     @Override
     public void onBindViewHolder(@NonNull Holder holder, int position) {
         Exchange x = getItem(position);
-        ((HistorySwipeCard) holder.itemView).bind(() -> actions.send(x));
+        ((HistorySwipeCard) holder.itemView)
+                .bind(
+                        () -> {
+                            if (holder.getBindingAdapterPosition() != RecyclerView.NO_POSITION)
+                                actions.send(x);
+                        });
         boolean showId = fields.contains(HistoryCardLayout.Field.ID) && x.sequenceNumber() > 0;
         holder.id.setText(
                 showId
@@ -188,10 +193,13 @@ final class HistoryCardsAdapter
         holder.meta.setVisibility(details.isEmpty() ? View.GONE : View.VISIBLE);
         holder.itemView.setOnClickListener(
                 v -> {
-                    actions.click(x);
+                    if (holder.getBindingAdapterPosition() != RecyclerView.NO_POSITION)
+                        actions.click(x);
                 });
         holder.itemView.setOnLongClickListener(
                 v -> {
+                    if (holder.getBindingAdapterPosition() == RecyclerView.NO_POSITION)
+                        return false;
                     actions.select(x);
                     return true;
                 });
@@ -202,6 +210,8 @@ final class HistoryCardsAdapter
                         .AccessibilityActionCompat.ACTION_LONG_CLICK,
                 getString(R.string.history_select_request),
                 (v, args) -> {
+                    if (holder.getBindingAdapterPosition() == RecyclerView.NO_POSITION)
+                        return false;
                     actions.select(x);
                     return true;
                 });

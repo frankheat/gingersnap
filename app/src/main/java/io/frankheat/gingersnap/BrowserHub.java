@@ -609,6 +609,7 @@ final class BrowserHub {
                                         ? R.string.browser_history_empty
                                         : R.string.browser_bookmarks_empty),
                         16);
+        empty.setVisibility(View.GONE);
         empty.setGravity(Gravity.CENTER);
         empty.setPadding(dp(24), dp(24), dp(24), dp(24));
         listBody.addView(empty, new FrameLayout.LayoutParams(-1, -1));
@@ -630,6 +631,7 @@ final class BrowserHub {
                     public void onTextChanged(CharSequence t, int a, int b, int c) {
                         if (search != field) return;
                         adapter.clearSelection();
+                        empty.setVisibility(View.GONE);
                         queryGeneration++;
                         if (pendingSearch != null) handler.removeCallbacks(pendingSearch);
                         pendingSearch =
@@ -659,6 +661,7 @@ final class BrowserHub {
         if (dialog == null || (screen != Screen.HISTORY && screen != Screen.BOOKMARKS)) return;
         long request = ++queryGeneration;
         String query = search.getText().toString().trim();
+        empty.setVisibility(View.GONE);
         later(
                 library.page(kind(), query, limit),
                 page -> {

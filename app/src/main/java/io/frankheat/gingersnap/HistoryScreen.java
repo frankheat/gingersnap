@@ -68,6 +68,10 @@ final class HistoryScreen {
     private java.util.concurrent.CompletableFuture<Session.HistoryClearResult> observedHistoryClear;
     private HistoryQuery displayedHistoryQuery;
     private String displayedHistoryOwner = "";
+    private long displayedEpoch;
+    private final DelayedStatus loadingStatus = new DelayedStatus();
+    private boolean scrollToResults;
+    private long resultRevision;
 
     interface Actions {
         boolean active();
@@ -163,6 +167,7 @@ final class HistoryScreen {
 
     void dispose() {
         disposed = true;
+        loadingStatus.cancel();
         closeWindows();
     }
 
@@ -249,15 +254,18 @@ final class HistoryScreen {
                         preferences,
                         new HistoryCardsAdapter.Actions() {
                             public void click(Exchange exchange) {
+                                if (!historyList.isEnabled()) return;
                                 if (selection.isEmpty()) actions.open(exchange);
                                 else toggleSelection(exchange);
                             }
 
                             public void select(Exchange exchange) {
+                                if (!historyList.isEnabled()) return;
                                 toggleSelection(exchange);
                             }
 
                             public void send(Exchange exchange) {
+                                if (!historyList.isEnabled()) return;
                                 actions.send(exchange);
                             }
 
@@ -591,14 +599,52 @@ final class HistoryScreen {
             session.queryHistory(historyQuery.withText(query));
         else session.searchHistory(query);
         HistoryFeed.Snapshot snapshot = session.historySnapshot();
-        if (!session.projectId().equals(displayedHistoryOwner)
-                || !snapshot.query().equals(displayedHistoryQuery)) {
+        boolean reset =
+                !session.projectId().equals(displayedHistoryOwner)
+                        || displayedEpoch != session.historyEpoch();
+        boolean changed = !snapshot.query().equals(displayedHistoryQuery);
+        if (reset || changed) {
+            loadingStatus.cancel();
+            historyEmpty.setVisibility(View.GONE);
             displayedHistoryOwner = session.projectId();
+            displayedEpoch = session.historyEpoch();
             displayedHistoryQuery = snapshot.query();
-            historyList.scrollToPosition(0);
+            scrollToResults = true;
+            setResultsEnabled(false);
+            if (reset) historyAdapter.submitList(null);
         }
         historyAdapter.layout(preferences.historyFields());
-        historyAdapter.submitList(snapshot.items(), this::prefetch);
+        boolean pending = snapshot.items().isEmpty() && snapshot.loading();
+        long revision = ++resultRevision;
+        if (pending) {
+            setResultsEnabled(false);
+            loadingStatus.start(
+                    () -> {
+                        if (!session.historySnapshot().loading()) return;
+                        historyList.setVisibility(View.INVISIBLE);
+                        historyEmpty.show(
+                                R.string.ux_loading_history,
+                                R.string.ux_loading_history_body,
+                                0,
+                                null);
+                        historyEmpty.setVisibility(View.VISIBLE);
+                    });
+        } else {
+            loadingStatus.cancel();
+            historyAdapter.submitList(
+                    snapshot.items(),
+                    () -> {
+                        if (disposed || revision != resultRevision) return;
+                        setResultsEnabled(true);
+                        historyList.setVisibility(
+                                snapshot.items().isEmpty() ? View.INVISIBLE : View.VISIBLE);
+                        if (scrollToResults) {
+                            scrollToResults = false;
+                            historyList.scrollToPosition(0);
+                        }
+                        prefetch();
+                    });
+        }
         observeClear(session.projectId(), session.historyClearFuture());
         var clearing = session.historyClearProgress();
         historyClearStatus.setVisibility(clearing == null ? View.GONE : View.VISIBLE);
@@ -618,11 +664,10 @@ final class HistoryScreen {
             if (!label.contentEquals(historyClearStatus.getText()))
                 historyClearStatus.setText(label);
         }
+        if (pending) return;
+        if (snapshot.items().isEmpty()) historyList.setVisibility(View.INVISIBLE);
         historyEmpty.setVisibility(snapshot.items().isEmpty() ? View.VISIBLE : View.GONE);
-        if (snapshot.loading())
-            historyEmpty.show(
-                    R.string.ux_loading_history, R.string.ux_loading_history_body, 0, null);
-        else if (!snapshot.query().unfiltered())
+        if (!snapshot.query().unfiltered())
             historyEmpty.show(
                     R.string.ux_history_filtered_title,
                     R.string.ux_history_filtered_body,
@@ -646,9 +691,20 @@ final class HistoryScreen {
                     actions::browser);
     }
 
+    private void setResultsEnabled(boolean enabled) {
+        if (historyList.isEnabled() == enabled) return;
+        historyList.setEnabled(enabled);
+        historyList.setImportantForAccessibility(
+                enabled
+                        ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                        : View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+    }
+
     private void prefetch() {
-        if (historyList == null || !historyList.isShown() || historyAdapter.getItemCount() == 0)
-            return;
+        if (historyList == null
+                || !historyList.isEnabled()
+                || !historyList.isShown()
+                || historyAdapter.getItemCount() == 0) return;
         var layout = (LinearLayoutManager) historyList.getLayoutManager();
         if (layout.findLastVisibleItemPosition() >= historyAdapter.getItemCount() - 15)
             session.loadMoreHistory();

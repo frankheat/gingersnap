@@ -50,6 +50,7 @@ final class SitemapView extends LinearLayout {
     private final TreeAdapter treeAdapter = new TreeAdapter();
     private final RequestAdapter requestAdapter = new RequestAdapter();
     private final MaterialToolbar requestHeading;
+    private final DelayedStatus loadingStatus = new DelayedStatus();
     private final MaterialTextView treeEmpty, requestEmpty;
     private final EditText search;
     private final LinearLayout searchRow;
@@ -157,6 +158,7 @@ final class SitemapView extends LinearLayout {
         tree.setAdapter(treeAdapter);
         treeBody.addView(tree, new FrameLayout.LayoutParams(-1, -1));
         treeEmpty = empty(R.string.sitemap_empty);
+        treeEmpty.setVisibility(GONE);
         treeBody.addView(treeEmpty, new FrameLayout.LayoutParams(-1, -1));
         search.addTextChangedListener(
                 new TextWatcher() {
@@ -306,6 +308,7 @@ final class SitemapView extends LinearLayout {
             requestHeading.setTitle(R.string.sitemap_requests_title);
             requestHeading.setSubtitle(null);
             cancelTree();
+            treeEmpty.setVisibility(GONE);
             treeAdapter.submitList(List.of());
             feed.open(owner, new HistoryStore.Page(List.of(), false, 0, 0, null));
             search.setText("");
@@ -315,6 +318,8 @@ final class SitemapView extends LinearLayout {
         if (cleared) {
             epoch = session.historyEpoch();
             dirty = true;
+            loadingStatus.cancel();
+            requestEmpty.setVisibility(GONE);
             feed.reload();
         }
         if (isShown() && dirty && !treeLoading && !refreshQueued) invalidateTree(false);
@@ -331,6 +336,7 @@ final class SitemapView extends LinearLayout {
         if (disposed) return;
         dirty = true;
         if (immediate) {
+            treeEmpty.setVisibility(GONE);
             cancelTree();
             main.removeCallbacks(refreshTree);
             refreshQueued = false;
@@ -580,6 +586,8 @@ final class SitemapView extends LinearLayout {
     }
 
     private void select(SitemapNode node) {
+        loadingStatus.cancel();
+        requestEmpty.setVisibility(GONE);
         selected = node;
         hideKeyboard();
         requestHeading.setTitle(node.path().isEmpty() ? node.origin() : node.path());
@@ -616,7 +624,7 @@ final class SitemapView extends LinearLayout {
         if (disposed) return;
         var snapshot = feed.snapshot();
         requestAdapter.submitList(
-                selected == null ? List.of() : snapshot.items(),
+                selected == null || snapshot.items().isEmpty() ? null : snapshot.items(),
                 () -> {
                     if (requestScroll != null && !snapshot.items().isEmpty()) {
                         requests.getLayoutManager().onRestoreInstanceState(requestScroll);
@@ -624,13 +632,18 @@ final class SitemapView extends LinearLayout {
                     }
                     prefetch();
                 });
+        if (selected != null && snapshot.items().isEmpty() && snapshot.loading()) {
+            loadingStatus.start(
+                    () -> {
+                        requestEmpty.setText(R.string.projects_loading);
+                        requestEmpty.setVisibility(VISIBLE);
+                    });
+            return;
+        }
+        loadingStatus.cancel();
         requestEmpty.setVisibility(selected == null || snapshot.items().isEmpty() ? VISIBLE : GONE);
         requestEmpty.setText(
-                selected == null
-                        ? R.string.sitemap_select
-                        : snapshot.loading()
-                                ? R.string.projects_loading
-                                : R.string.sitemap_no_requests);
+                selected == null ? R.string.sitemap_select : R.string.sitemap_no_requests);
     }
 
     private void prefetch() {
@@ -708,6 +721,7 @@ final class SitemapView extends LinearLayout {
 
     void dispose() {
         disposed = true;
+        loadingStatus.cancel();
         if (removalDialog != null) removalDialog.dismiss();
         session.removeHistoryObserver(observer);
         cancelTree();
