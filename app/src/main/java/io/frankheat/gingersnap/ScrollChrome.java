@@ -86,7 +86,7 @@ final class ScrollChrome {
         else if (keyboardVisible()) pause();
     }
 
-    private void pause() {
+    void pause() {
         settle.cancel();
         detach();
         clearGuard();

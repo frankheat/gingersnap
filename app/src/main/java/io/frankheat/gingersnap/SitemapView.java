@@ -467,6 +467,10 @@ final class SitemapView extends LinearLayout {
         else selectionRow.updateAll(allOriginsSelected());
     }
 
+    boolean hasSelection() {
+        return !actionSelection.isEmpty();
+    }
+
     private void clearSelection() {
         selectOrigins = false;
         if (actionSelection.isEmpty()) return;

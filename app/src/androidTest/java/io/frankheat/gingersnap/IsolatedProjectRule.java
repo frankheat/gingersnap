@@ -14,6 +14,7 @@ public final class IsolatedProjectRule extends ExternalResource {
     private String original, fixture;
     private String historyOptions;
     private String toolOrder;
+    private Boolean toolSwipe;
     private java.util.Set<String> toolVisible;
 
     @Override
@@ -39,6 +40,9 @@ public final class IsolatedProjectRule extends ExternalResource {
         appPreferences.edit().putBoolean("proxy_enabled", true).commit();
         historyOptions = appPreferences.getString("history_query_options", null);
         appPreferences.edit().remove("history_query_options").commit();
+        if (appPreferences.contains("tool_swipe"))
+            toolSwipe = appPreferences.getBoolean("tool_swipe", true);
+        appPreferences.edit().remove("tool_swipe").commit();
         toolOrder = appPreferences.getString("tools_order", null);
         var savedTools = appPreferences.getStringSet("tools_visible", null);
         toolVisible = savedTools == null ? null : new java.util.HashSet<>(savedTools);
@@ -86,6 +90,8 @@ public final class IsolatedProjectRule extends ExternalResource {
             else edit.remove("proxy_enabled");
             if (historyOptions == null) edit.remove("history_query_options");
             else edit.putString("history_query_options", historyOptions);
+            if (toolSwipe == null) edit.remove("tool_swipe");
+            else edit.putBoolean("tool_swipe", toolSwipe);
             if (toolOrder == null) edit.remove("tools_order");
             else edit.putString("tools_order", toolOrder);
             if (toolVisible == null) edit.remove("tools_visible");

@@ -606,10 +606,7 @@ public final class SettingsView extends ScrollView {
         ExpressiveUi.enter(this, true);
         content.addView(
                 new ToolTabsSettingsView(
-                        getContext(),
-                        settings.toolLayout(),
-                        actions::toolLayoutChanged,
-                        this::backToCategory),
+                        getContext(), settings, actions::toolLayoutChanged, this::backToCategory),
                 new LinearLayout.LayoutParams(-1, -2));
     }
 

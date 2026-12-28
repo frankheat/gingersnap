@@ -31,8 +31,9 @@ final class ToolTabsSettingsView extends LinearLayout {
     private boolean dragging, disposed;
 
     ToolTabsSettingsView(
-            Context context, ToolLayout initial, Consumer<ToolLayout> changed, Runnable back) {
+            Context context, AppSettings settings, Consumer<ToolLayout> changed, Runnable back) {
         super(context);
+        ToolLayout initial = settings.toolLayout();
         this.layout = initial;
         this.changed = changed;
         rows.addAll(initial.order());
@@ -47,6 +48,18 @@ final class ToolTabsSettingsView extends LinearLayout {
         toolbar.setNavigationContentDescription(R.string.ui_back);
         toolbar.setNavigationOnClickListener(v -> back.run());
         addView(toolbar, new LayoutParams(-1, dp(56)));
+        var swipe = new com.google.android.material.materialswitch.MaterialSwitch(context);
+        swipe.setText(R.string.tool_swipe);
+        swipe.setId(R.id.settings_tool_swipe);
+        swipe.setMinHeight(dp(48));
+        swipe.setChecked(settings.toolSwipe());
+        swipe.setOnCheckedChangeListener((button, checked) -> settings.setToolSwipe(checked));
+        addView(swipe, new LayoutParams(-1, -2));
+        MaterialTextView summary = new MaterialTextView(context);
+        summary.setText(R.string.tool_swipe_help);
+        summary.setTextSize(14);
+        summary.setTextColor(color(com.google.android.material.R.attr.colorOnSurfaceVariant));
+        addView(summary, new LayoutParams(-1, -2));
         MaterialTextView help = new MaterialTextView(context);
         help.setText(R.string.tool_tabs_help);
         help.setTextSize(14);

@@ -268,6 +268,8 @@
     <string name="project_info_failed">Could not load project info. Tap Refresh to try again.</string>
     <string name="settings_tool_tabs">Tool navigation</string>
     <string name="tool_tabs_summary">Choose visible tools and their order</string>
+    <string name="tool_swipe">Swipe between tools</string>
+    <string name="tool_swipe_help">Swipe horizontally on supported areas or on Tools in the bottom bar.</string>
     <string name="tool_tabs_help">Drag to reorder tools. History and Intercept are always visible.</string>
     <string name="tool_tabs_show">Show %1$s</string>
     <string name="tool_tabs_reorder">Reorder %1$s</string>

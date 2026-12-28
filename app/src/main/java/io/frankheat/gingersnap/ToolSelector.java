@@ -113,6 +113,44 @@ final class ToolSelector {
         display.accept(selected, false);
     }
 
+    Tool adjacent(int step) {
+        var visible = preferences.toolLayout().visible();
+        for (int i = toolTabs.getSelectedTabPosition() + step;
+                i >= 0 && i < toolTabs.getTabCount();
+                i += step) {
+            Tool tool = (Tool) toolTabs.getTabAt(i).getTag();
+            if (visible.contains(tool)) return tool;
+        }
+        return null;
+    }
+
+    void progress(Tool target, float fraction) {
+        int start = toolTabs.getSelectedTabPosition();
+        if (start < 0) return;
+        float position = start;
+        for (int i = 0; i < toolTabs.getTabCount(); i++)
+            if (toolTabs.getTabAt(i).getTag() == target) position += (i - start) * fraction;
+        int left = (int) position;
+        toolTabs.setScrollPosition(left, position - left, false, true);
+    }
+
+    void finishSwipe(Tool target) {
+        for (int i = 0; i < toolTabs.getTabCount(); i++) {
+            var tab = toolTabs.getTabAt(i);
+            if (tab.getTag() != target) continue;
+            rebuildingTools = true;
+            try {
+                toolTabs.selectTab(tab, false);
+            } finally {
+                rebuildingTools = false;
+            }
+            progress(target, 0);
+            revealSelectedTool();
+            display.accept(target, false);
+            return;
+        }
+    }
+
     void show(Tool tool) {
         for (int i = 0; i < toolTabs.getTabCount(); i++) {
             TabLayout.Tab tab = toolTabs.getTabAt(i);

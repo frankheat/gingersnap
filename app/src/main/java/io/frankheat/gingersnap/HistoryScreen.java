@@ -126,6 +126,13 @@ final class HistoryScreen {
         return !selection.isEmpty();
     }
 
+    boolean hasRevealedCard() {
+        for (int i = 0; i < historyList.getChildCount(); i++)
+            if (historyList.getChildAt(i) instanceof HistorySwipeCard card && card.revealed())
+                return true;
+        return false;
+    }
+
     void clearSearch() {
         filter.setText("");
     }

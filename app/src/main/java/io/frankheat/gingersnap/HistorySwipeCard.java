@@ -167,6 +167,10 @@ final class HistorySwipeCard extends FrameLayout {
                 .animateToFinalPosition(value);
     }
 
+    boolean revealed() {
+        return card.getTranslationX() > 0;
+    }
+
     void close() {
         settle(0);
     }

@@ -264,6 +264,14 @@ public final class AppSettings {
                 .apply();
     }
 
+    public boolean toolSwipe() {
+        return preferences.getBoolean("tool_swipe", true);
+    }
+
+    public void setToolSwipe(boolean enabled) {
+        preferences.edit().putBoolean("tool_swipe", enabled).apply();
+    }
+
     public ToolLayout toolLayout() {
         java.util.List<ToolLayout.Tool> order = new java.util.ArrayList<>();
         java.util.Set<ToolLayout.Tool> visible = java.util.EnumSet.noneOf(ToolLayout.Tool.class);

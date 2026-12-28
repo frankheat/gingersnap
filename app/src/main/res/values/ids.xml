@@ -86,6 +86,7 @@
     <item name="project_info_workspace" type="id" />
     <item name="project_info_created" type="id" />
     <item name="project_info_last_request" type="id" />
+    <item name="settings_tool_swipe" type="id" />
     <item name="settings_tool_tabs" type="id" />
     <item name="tool_tabs_settings" type="id" />
     <item name="tool_tabs_settings_list" type="id" />

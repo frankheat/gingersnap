@@ -50,6 +50,7 @@ public final class MainActivity extends AppCompatActivity {
     private FrameLayout screens;
     private boolean syncingNavigation;
     private ToolSelector toolSelector;
+    private ToolSwipeController toolSwipe;
     private QuickToolsController quickTools;
     private IntruderView intruderView;
     private ActivityResultLauncher<String[]> intruderImport;
@@ -684,6 +685,7 @@ public final class MainActivity extends AppCompatActivity {
                         settingsView.showHome();
                     }
                     boolean destinationChanged = currentDestination != item.getItemId();
+                    if (destinationChanged && toolSwipe != null) toolSwipe.cancel();
                     if (destinationChanged && scrollChrome != null) scrollChrome.reset();
                     currentDestination = item.getItemId();
                     browserVisible = currentDestination == R.id.nav_browser;
@@ -922,6 +924,14 @@ public final class MainActivity extends AppCompatActivity {
         interceptPage.setVisibility(View.GONE);
         repeaterPage.setVisibility(View.GONE);
         intruderView.setVisibility(View.GONE);
+        toolSwipe =
+                new ToolSwipeController(
+                        toolBody,
+                        toolSelector,
+                        this::toolPage,
+                        this::prepareTool,
+                        this::canSwipeTools,
+                        this::cancelToolTouch);
         toolSelector.rebuild(Tool.HISTORY, false);
         return screen;
     }
@@ -943,7 +953,58 @@ public final class MainActivity extends AppCompatActivity {
         }
     }
 
+    private View toolPage(Tool tool) {
+        return switch (tool) {
+            case HISTORY -> historyPage;
+            case INTERCEPT -> interceptPage;
+            case REPEATER -> repeaterPage;
+            case INTRUDER -> intruderView;
+            case SITEMAP -> sitemapView;
+            case RULES -> rulesView;
+            case NOTES -> notesView;
+        };
+    }
+
+    private boolean canSwipeTools() {
+        if (currentDestination != R.id.nav_tools
+                || !activityResumed
+                || !toolBody.isShown()
+                || !preferences.toolSwipe()
+                || session.changingProject
+                || session.projectId().isEmpty()
+                || appLock.locked()
+                || !hasWindowFocus()) return false;
+        return switch (selectedTool()) {
+            case HISTORY -> !historyScreen.hasSelection() && !historyScreen.hasRevealedCard();
+            case SITEMAP -> !sitemapView.hasSelection();
+            default -> true;
+        };
+    }
+
+    private void prepareTool(Tool tool) {
+        switch (tool) {
+            case NOTES -> notesView.refresh();
+            case SITEMAP -> sitemapView.refresh();
+            case INTRUDER -> intruderView.refresh();
+            case HISTORY -> renderHistory();
+            default -> {}
+        }
+    }
+
+    private void cancelToolTouch(MotionEvent event) {
+        if (scrollChrome != null) scrollChrome.pause();
+        MotionEvent cancel = MotionEvent.obtain(event);
+        try {
+            cancel.setAction(MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(cancel);
+            if (quickTools != null) quickTools.afterTouch(cancel);
+        } finally {
+            cancel.recycle();
+        }
+    }
+
     private void displayTool(Tool tool, boolean animate) {
+        if (toolSwipe != null) toolSwipe.cancel();
         if (notesView != null && tool != Tool.NOTES) notesView.flush();
         if (tool != Tool.HISTORY) historyScreen.clearSelection();
         if (scrollChrome != null) scrollChrome.reset();
@@ -957,22 +1018,7 @@ public final class MainActivity extends AppCompatActivity {
         rulesView.setVisibility(tool == Tool.RULES ? View.VISIBLE : View.GONE);
         sitemapView.setVisibility(tool == Tool.SITEMAP ? View.VISIBLE : View.GONE);
         sitemapView.refresh();
-        if (animate)
-            ExpressiveUi.enter(
-                    tool == Tool.HISTORY
-                            ? historyPage
-                            : tool == Tool.INTERCEPT
-                                    ? interceptPage
-                                    : tool == Tool.REPEATER
-                                            ? repeaterPage
-                                            : tool == Tool.SITEMAP
-                                                    ? sitemapView
-                                                    : tool == Tool.RULES
-                                                            ? rulesView
-                                                            : tool == Tool.NOTES
-                                                                    ? notesView
-                                                                    : intruderView,
-                    true);
+        if (animate) ExpressiveUi.enter(toolPage(tool), true);
         if (currentDestination == R.id.nav_tools) hideKeyboard();
         applySearchMode();
         renderHistory();
@@ -991,7 +1037,8 @@ public final class MainActivity extends AppCompatActivity {
                         new HistoryScreen.Actions() {
                             public boolean active() {
                                 return currentDestination == R.id.nav_tools
-                                        && selectedTool() == Tool.HISTORY;
+                                        && historyPage != null
+                                        && historyPage.getVisibility() == View.VISIBLE;
                             }
 
                             public void dismissInput() {
@@ -1151,6 +1198,7 @@ public final class MainActivity extends AppCompatActivity {
         if (isDestroyed()) return;
         if (quickTools != null) quickTools.projectChanged();
         if (session.changingProject) {
+            if (toolSwipe != null) toolSwipe.cancel();
             projectsView.render(session.projects(), workspaceUi.owner(), true);
             return;
         }
@@ -1296,7 +1344,11 @@ public final class MainActivity extends AppCompatActivity {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
-        if (quickTools != null && quickTools.beforeTouch(event)) return true;
+        if (quickTools != null && quickTools.beforeTouch(event)) {
+            if (toolSwipe != null) toolSwipe.cancel();
+            return true;
+        }
+        if (toolSwipe != null && toolSwipe.touch(event, navigation)) return true;
         if (scrollChrome != null) scrollChrome.beforeTouch(event);
         try {
             return super.dispatchTouchEvent(event);
@@ -1502,6 +1554,7 @@ public final class MainActivity extends AppCompatActivity {
     @Override
     public void onConfigurationChanged(@NonNull android.content.res.Configuration configuration) {
         super.onConfigurationChanged(configuration);
+        if (toolSwipe != null) toolSwipe.cancel();
         if (quickTools != null) quickTools.dismiss();
         if (root == null) return;
         if (browserScreen != null) browserScreen.cancelGestures();
@@ -1520,6 +1573,7 @@ public final class MainActivity extends AppCompatActivity {
             super.onPause();
             return;
         }
+        if (toolSwipe != null) toolSwipe.cancel();
         if (appLock.enabled()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         if (quickTools != null) quickTools.dismiss();
         if (notesView != null) notesView.flush();
