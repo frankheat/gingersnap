@@ -155,6 +155,9 @@ public class ToolSwipeFlowTest {
         long down = SystemClock.uptimeMillis();
         input(down, MotionEvent.ACTION_DOWN, r.centerX(), r.centerY());
         input(down, MotionEvent.ACTION_MOVE, r.centerX() - width * .36f, r.centerY());
+        // Hold still for a frame so Android does not extrapolate the first move.
+        Thread.sleep(32);
+        input(down, MotionEvent.ACTION_MOVE, r.centerX() - width * .36f, r.centerY());
         Thread.sleep(100);
         scenario.onActivity(
                 a -> {

@@ -456,4 +456,54 @@ public class InterceptionFiltersFlowTest {
         assertEquals(200, released.get(5, TimeUnit.SECONDS).status());
         assertTrue(session.engine.pending().isEmpty());
     }
+
+    @Test
+    public void swipeKeepsDraftsAndDoesNotToggleSwitchOrApply() throws Exception {
+        open();
+        await(() -> root().hasWindowFocus());
+        TabLayout tabs = root().findViewById(R.id.intercept_filter_tabs);
+        MaterialSwitch toggle = pane(false).findViewWithTag("intercept:enabled");
+        scenario.onActivity(
+                a -> {
+                    toggle.setChecked(true);
+                    input(false, "hosts").setText("*.orbit.test");
+                });
+        Thread.sleep(350);
+        DialogSwipe.drag(toggle, .69f, .15f, true);
+        scenario.onActivity(
+                a -> {
+                    assertEquals(0, tabs.getSelectedTabPosition());
+                    assertTrue(toggle.isChecked());
+                });
+        DialogSwipe.drag(toggle, .69f, .15f, false);
+        scenario.onActivity(
+                a -> {
+                    assertEquals(1, tabs.getSelectedTabPosition());
+                    assertTrue(toggle.isChecked());
+                    assertTrue(pane(true).isShown());
+                    input(true, "statuses").setText("4xx");
+                });
+        DialogSwipe.drag(input(true, "hosts"), .18f, .76f, false);
+        scenario.onActivity(a -> assertEquals(1, tabs.getSelectedTabPosition()));
+        DialogSwipe.drag(tabs, .19f, .8f, false);
+        scenario.onActivity(
+                a -> {
+                    assertEquals(0, tabs.getSelectedTabPosition());
+                    assertEquals("*.orbit.test", input(false, "hosts").getText().toString());
+                    assertEquals("4xx", input(true, "statuses").getText().toString());
+                    assertTrue(root().findViewById(R.id.intercept_filter_apply).isEnabled());
+                });
+        Chip method = pane(false).findViewWithTag("method:PATCH");
+        scenario.onActivity(
+                a -> {
+                    method.setChecked(false);
+                });
+        Thread.sleep(400);
+        DialogSwipe.drag(method, .5f, -1.7f, false);
+        scenario.onActivity(
+                a -> {
+                    assertFalse(method.isChecked());
+                    assertEquals(1, tabs.getSelectedTabPosition());
+                });
+    }
 }

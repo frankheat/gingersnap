@@ -4,22 +4,43 @@ import android.animation.*;
 import android.view.*;
 import android.view.animation.PathInterpolator;
 import java.util.function.*;
-import static io.frankheat.gingersnap.ToolLayout.Tool;
-import static io.frankheat.gingersnap.ToolSwipePolicy.Origin;
 
 /** Moves the existing pages together. Only a completed gesture changes the selected tab. */
-final class ToolSwipeController {
+final class PageSwipe<T> {
+    enum Origin {
+        LOCAL,
+        PAGE,
+        CARD,
+        BOTTOM
+    }
+
+    interface Tabs<T> {
+        T selected();
+
+        T adjacent(int step);
+
+        void progress(T target, float fraction);
+
+        void finishSwipe(T target);
+
+        default void swipeCancelled() {}
+    }
+
+    interface Policy<T> {
+        Origin start(View page, T selected, MotionEvent event);
+    }
+
     private final View body;
-    private final ToolSelector tabs;
-    private final Function<Tool, View> page;
-    private final Consumer<Tool> prepare;
+    private final Tabs<T> tabs;
+    private final Function<T, View> page;
+    private final Consumer<T> prepare;
     private final BooleanSupplier enabled;
     private final Consumer<MotionEvent> cancelTouch;
-    private final ToolSwipePolicy policy = new ToolSwipePolicy();
+    private final Policy<T> policy;
     private final float density;
     private final int slop;
     private Origin origin = Origin.LOCAL;
-    private Tool start, target;
+    private T start, target;
     private View current, next;
     private int width, sign, accessibility;
     private float downX, downY, distance, progress;
@@ -27,13 +48,15 @@ final class ToolSwipeController {
     private VelocityTracker tracker;
     private ValueAnimator settle;
 
-    ToolSwipeController(
+    PageSwipe(
             View body,
-            ToolSelector tabs,
-            Function<Tool, View> page,
-            Consumer<Tool> prepare,
+            Tabs<T> tabs,
+            Function<T, View> page,
+            Consumer<T> prepare,
             BooleanSupplier enabled,
+            Policy<T> policy,
             Consumer<MotionEvent> cancelTouch) {
+        this.policy = policy;
         this.body = body;
         this.tabs = tabs;
         this.page = page;
@@ -48,15 +71,37 @@ final class ToolSwipeController {
                 });
     }
 
-    boolean touch(MotionEvent e, View navigation) {
+    private static boolean allowed(View body, MotionEvent e) {
+        if (!e.isFromSource(InputDevice.SOURCE_TOUCHSCREEN)
+                || body.getContext()
+                        .getSystemService(android.view.accessibility.AccessibilityManager.class)
+                        .isTouchExplorationEnabled()) return false;
+        var insets = androidx.core.view.ViewCompat.getRootWindowInsets(body);
+        if (insets == null) return true;
+        var edges = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemGestures());
+        View root = body.getRootView();
+        int[] location = new int[2];
+        root.getLocationOnScreen(location);
+        float x = e.getRawX() - location[0], y = e.getRawY() - location[1];
+        return x >= edges.left
+                && x < root.getWidth() - edges.right
+                && y >= edges.top
+                && y < root.getHeight() - edges.bottom;
+    }
+
+    boolean tracking() {
+        return origin != Origin.LOCAL;
+    }
+
+    boolean touch(MotionEvent e) {
         int action = e.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             if (settle != null) settle.end();
             cancel();
             swallow = false;
-            if (body.getWidth() == 0 || !enabled.getAsBoolean()) return false;
+            if (body.getWidth() == 0 || !enabled.getAsBoolean() || !allowed(body, e)) return false;
             start = tabs.selected();
-            origin = policy.start(page.apply(start), start, navigation, e);
+            origin = policy.start(page.apply(start), start, e);
             if (origin == Origin.LOCAL) return false;
             downX = e.getX();
             downY = e.getY();
@@ -68,7 +113,7 @@ final class ToolSwipeController {
         if (origin == Origin.LOCAL) return swallow;
         if (e.getPointerCount() != 1
                 || action == MotionEvent.ACTION_CANCEL
-                || tabs.selected() != start
+                || !start.equals(tabs.selected())
                 || !enabled.getAsBoolean()) {
             cancel();
             return swallow;
@@ -171,18 +216,21 @@ final class ToolSwipeController {
 
     private void finish(boolean commit) {
         if (current == null) return;
-        boolean change = commit && tabs.selected() == start && enabled.getAsBoolean();
+        boolean change = commit && start.equals(tabs.selected()) && enabled.getAsBoolean();
         current.setTranslationX(0);
         if (next != null) {
             next.setTranslationX(0);
             next.setImportantForAccessibility(accessibility);
-            if (!change && target != tabs.selected()) next.setVisibility(View.GONE);
+            if (!change && !target.equals(tabs.selected())) next.setVisibility(View.GONE);
         }
         current = next = null;
         if (change) {
             tabs.finishSwipe(target);
             body.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-        } else tabs.progress(tabs.selected(), 0);
+        } else {
+            tabs.progress(tabs.selected(), 0);
+            tabs.swipeCancelled();
+        }
     }
 
     void cancel() {

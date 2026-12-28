@@ -10,7 +10,7 @@ import java.util.function.BiConsumer;
 import static io.frankheat.gingersnap.ToolLayout.Tool;
 
 /** Owns the configured tool order, selected tab and adaptive selector geometry. */
-final class ToolSelector {
+final class ToolSelector implements PageSwipe.Tabs<Tool> {
     final ScrollChromeBar bar;
     private final Context context;
     private final ScreenWidgets widgets;
@@ -84,7 +84,8 @@ final class ToolSelector {
                 });
     }
 
-    Tool selected() {
+    @Override
+    public Tool selected() {
         TabLayout.Tab tab =
                 toolTabs == null ? null : toolTabs.getTabAt(toolTabs.getSelectedTabPosition());
         return tab != null && tab.getTag() instanceof Tool tool ? tool : Tool.HISTORY;
@@ -113,7 +114,8 @@ final class ToolSelector {
         display.accept(selected, false);
     }
 
-    Tool adjacent(int step) {
+    @Override
+    public Tool adjacent(int step) {
         var visible = preferences.toolLayout().visible();
         for (int i = toolTabs.getSelectedTabPosition() + step;
                 i >= 0 && i < toolTabs.getTabCount();
@@ -124,7 +126,8 @@ final class ToolSelector {
         return null;
     }
 
-    void progress(Tool target, float fraction) {
+    @Override
+    public void progress(Tool target, float fraction) {
         int start = toolTabs.getSelectedTabPosition();
         if (start < 0) return;
         float position = start;
@@ -134,7 +137,8 @@ final class ToolSelector {
         toolTabs.setScrollPosition(left, position - left, false, true);
     }
 
-    void finishSwipe(Tool target) {
+    @Override
+    public void finishSwipe(Tool target) {
         for (int i = 0; i < toolTabs.getTabCount(); i++) {
             var tab = toolTabs.getTabAt(i);
             if (tab.getTag() != target) continue;

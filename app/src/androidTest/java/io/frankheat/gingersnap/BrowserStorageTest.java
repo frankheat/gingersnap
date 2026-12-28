@@ -1228,4 +1228,50 @@ public class BrowserStorageTest {
         } catch (IllegalArgumentException expected) {
         }
     }
+
+    @Test
+    public void swipeKeepsSearchAndScrollPerTabAndHonorsSelection() throws Exception {
+        js(
+                "for(let i=100;i<160;i++)localStorage.setItem('key'+i,'sample');sessionStorage.setItem('temporary','one');document.cookie='lang=it; path=/'");
+        scenario.onActivity(a -> hub(a).show(BrowserHub.Screen.STORAGE));
+        await(() -> read(a -> hubDialog(a).findViewById(R.id.browser_storage_add).isEnabled()));
+        TabLayout tabs = read(a -> hubDialog(a).findViewById(R.id.browser_storage_tabs));
+        RecyclerView list = read(a -> hubDialog(a).findViewById(R.id.browser_storage_list));
+        EditText query = read(a -> hubDialog(a).findViewById(R.id.browser_storage_search));
+        scenario.onActivity(
+                a -> {
+                    query.setText("sample");
+                    ((androidx.recyclerview.widget.LinearLayoutManager) list.getLayoutManager())
+                            .scrollToPositionWithOffset(12, -5);
+                });
+        await(
+                () ->
+                        read(
+                                a ->
+                                        !list.isLayoutRequested()
+                                                && list.getChildAdapterPosition(list.getChildAt(0))
+                                                        == 12));
+        DialogSwipe.drag(list, .78f, .21f, true);
+        assertEquals(0, (int) read(a -> tabs.getSelectedTabPosition()));
+        DialogSwipe.drag(list, .78f, .21f, false);
+        assertEquals(1, (int) read(a -> tabs.getSelectedTabPosition()));
+        await(() -> read(a -> list.getAdapter().getItemCount() == 1));
+        assertEquals("", read(a -> query.getText().toString()));
+        scenario.onActivity(a -> query.setText("temporary"));
+        DialogSwipe.drag(tabs, .78f, .21f, false);
+        assertEquals(2, (int) read(a -> tabs.getSelectedTabPosition()));
+        await(() -> read(a -> hubDialog(a).findViewById(R.id.browser_storage_options).isEnabled()));
+        DialogSwipe.drag(list, .21f, .78f, false);
+        assertEquals("temporary", read(a -> query.getText().toString()));
+        await(() -> read(a -> hubDialog(a).findViewById(R.id.browser_storage_options).isEnabled()));
+        DialogSwipe.drag(list, .21f, .78f, false);
+        assertEquals(0, (int) read(a -> tabs.getSelectedTabPosition()));
+        assertEquals("sample", read(a -> query.getText().toString()));
+        await(() -> read(a -> list.getAdapter().getItemCount() == 60 && !list.isLayoutRequested()));
+        assertEquals(12, (int) read(a -> list.getChildAdapterPosition(list.getChildAt(0))));
+        scenario.onActivity(a -> assertTrue(list.getChildAt(0).performLongClick()));
+        DialogSwipe.drag(list, .78f, .21f, false);
+        assertEquals(0, (int) read(a -> tabs.getSelectedTabPosition()));
+        assertTrue(read(a -> hubDialog(a).findViewById(R.id.selection_all).isShown()));
+    }
 }

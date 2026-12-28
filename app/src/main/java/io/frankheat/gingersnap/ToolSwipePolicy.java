@@ -2,45 +2,26 @@ package io.frankheat.gingersnap;
 
 import android.graphics.Rect;
 import android.view.*;
-import android.view.accessibility.AccessibilityManager;
 import android.webkit.WebView;
 import android.widget.*;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.textfield.TextInputLayout;
+import static io.frankheat.gingersnap.PageSwipe.Origin;
 import static io.frankheat.gingersnap.ToolLayout.Tool;
 
 /** Decide who owns the gesture at touch-down, before an editor takes focus or a list moves. */
 final class ToolSwipePolicy {
-    enum Origin {
-        LOCAL,
-        PAGE,
-        CARD,
-        BOTTOM
-    }
-
     private final Rect bounds = new Rect();
     private int x, y;
     private boolean keyboard;
 
     Origin start(View page, Tool tool, View navigation, MotionEvent e) {
-        if (!e.isFromSource(InputDevice.SOURCE_TOUCHSCREEN)
-                || page.getContext()
-                        .getSystemService(AccessibilityManager.class)
-                        .isTouchExplorationEnabled()) return Origin.LOCAL;
         x = (int) e.getX();
         y = (int) e.getY();
         var insets = ViewCompat.getRootWindowInsets(page);
         keyboard = insets != null && insets.isVisible(WindowInsetsCompat.Type.ime());
-        if (insets != null) {
-            var edges = insets.getInsets(WindowInsetsCompat.Type.systemGestures());
-            View root = page.getRootView();
-            if (x < edges.left
-                    || x >= root.getWidth() - edges.right
-                    || y < edges.top
-                    || y >= root.getHeight() - edges.bottom) return Origin.LOCAL;
-        }
         if (navigation != null && hit(navigation.findViewById(R.id.nav_tools)))
             return Origin.BOTTOM;
         if (!hit(page)) return Origin.LOCAL;

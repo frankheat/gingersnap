@@ -97,7 +97,7 @@ final class InterceptionControls {
     }
 
     void show() {
-        LinearLayout root = column();
+        TabSwipeLayout root = new TabSwipeLayout(context);
         root.setId(R.id.intercept_filters_screen);
         root.setBackgroundColor(color(com.google.android.material.R.attr.colorSurface));
         MaterialToolbar toolbar = new MaterialToolbar(context);
@@ -188,6 +188,12 @@ final class InterceptionControls {
             response.restore(restored.getBundle("intercept_response_draft"));
             tabs.getTabAt(restored.getInt("intercept_filter_stage", 0) == 1 ? 1 : 0).select();
         }
+        root.installSwipe(
+                tabs,
+                pages,
+                stage -> stage == 0 ? request.scroll : response.scroll,
+                stage -> {},
+                () -> !saving);
         request.observe();
         response.observe();
         select(tabs.getSelectedTabPosition());

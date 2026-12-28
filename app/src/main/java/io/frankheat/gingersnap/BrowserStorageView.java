@@ -18,7 +18,7 @@ import java.util.concurrent.CompletableFuture;
 /** Native, searchable storage inspector for the document that opened it. */
 // Constructed in Java with required collaborators, never inflated from XML.
 @android.annotation.SuppressLint("ViewConstructor")
-final class BrowserStorageView extends LinearLayout {
+final class BrowserStorageView extends TabSwipeLayout {
     private final DelayedStatus loadingStatus = new DelayedStatus();
     private BrowserPageStorage storage;
     private final BrowserPageStorage rootStorage;
@@ -32,6 +32,87 @@ final class BrowserStorageView extends LinearLayout {
     private final RecyclerView list;
     private final MultiSelection<BrowserPageStorage.Entry> selection;
     private final Entries adapter = new Entries();
+    private final Map<BrowserPageStorage.Kind, Snapshot> snapshots =
+            new EnumMap<>(BrowserPageStorage.Kind.class);
+    private final Panel live, adjacent;
+    private CompletableFuture<List<BrowserPageStorage.Entry>> incoming;
+    private BrowserPageStorage.Kind destination;
+
+    // Retain only the visible rows, with bounded text. A cached preview cannot be edited.
+    private record Snapshot(
+            String query,
+            int position,
+            int offset,
+            List<BrowserPageStorage.Entry> rows,
+            String message) {}
+
+    private void remember() {
+        if (busy || storage == null || !storage.available() || loadError != null) return;
+        LinearLayoutManager manager = (LinearLayoutManager) list.getLayoutManager();
+        int first = Math.max(0, manager.findFirstVisibleItemPosition());
+        View row = manager.findViewByPosition(first);
+        List<BrowserPageStorage.Entry> visible = new ArrayList<>();
+        int last = manager.findLastVisibleItemPosition();
+        for (int i = first; i < adapter.values.size() && i <= last; i++) {
+            var entry = adapter.values.get(i);
+            visible.add(
+                    new BrowserPageStorage.Entry(
+                            preview(entry.name()),
+                            preview(entry.value()),
+                            preview(entry.attributes())));
+        }
+        snapshots.put(
+                kind,
+                new Snapshot(
+                        search.getText().toString(),
+                        first,
+                        row == null ? 0 : row.getTop(),
+                        visible,
+                        state.getVisibility() == VISIBLE ? state.getText().toString() : null));
+    }
+
+    private void previewTab(int index) {
+        destination = BrowserPageStorage.Kind.values()[index];
+        var target = destination;
+        Snapshot snapshot = snapshots.get(target);
+        adjacent.restore(target, snapshot);
+        var read = storage.read(target);
+        incoming = read;
+        read.whenComplete(
+                (values, error) ->
+                        post(
+                                () -> {
+                                    if (incoming != read
+                                            || disposed
+                                            || !adjacent.body.isShown()
+                                            || error != null
+                                            || !storage.available()) return;
+                                    var found =
+                                            matching(values, adjacent.search.getText().toString());
+                                    adjacent.rows.submit(found);
+                                    adjacent.scroll(snapshot);
+                                    showState(
+                                            adjacent.state,
+                                            target,
+                                            values.isEmpty(),
+                                            found.isEmpty());
+                                }));
+    }
+
+    private void clearPreview() {
+        incoming = null;
+        destination = null;
+        adjacent.body.setVisibility(GONE);
+        adjacent.rows.submit(List.of());
+    }
+
+    private void resetContext() {
+        cancelSwipe();
+        clearPreview();
+        snapshots.clear();
+        load(true, null);
+    }
+
     private List<BrowserPageStorage.Entry> entries = List.of();
     private AlertDialog editor, confirmation;
     private boolean disposed, busy;
@@ -47,7 +128,6 @@ final class BrowserStorageView extends LinearLayout {
         super(context);
         this.storage = storage;
         rootStorage = storage;
-        setOrientation(VERTICAL);
         setId(R.id.browser_storage);
         LinearLayout body = column(16);
         addView(body, new LayoutParams(-1, -1));
@@ -79,39 +159,40 @@ final class BrowserStorageView extends LinearLayout {
             tabs.addTab(tab);
         }
         body.addView(tabs, new LayoutParams(-1, dp(52)));
-        gap(body, 12);
-        LinearLayout controls = new LinearLayout(context);
-        controls.setGravity(Gravity.CENTER_VERTICAL);
-        body.addView(controls, new LayoutParams(-1, -2));
-        ToolSearchBar box =
-                new ToolSearchBar(context, R.id.browser_storage_search, R.string.storage_search);
-        search = box.input;
-        controls.addView(box, new LayoutParams(0, -2, 1));
-        add = icon(R.drawable.ic_add, R.string.storage_add, () -> edit(null));
-        add.setId(R.id.browser_storage_add);
-        controls.addView(add, new LayoutParams(dp(48), dp(48)));
-        options = icon(R.drawable.ic_more, R.string.storage_options, this::options);
-        options.setId(R.id.browser_storage_options);
-        controls.addView(options, new LayoutParams(dp(48), dp(48)));
-        gap(body, 8);
-        state = text("", 14);
-        state.setId(R.id.browser_storage_state);
-        state.setPadding(0, dp(12), 0, dp(12));
-        body.addView(state, new LayoutParams(-1, -2));
-        list = new RecyclerView(context);
-        list.setId(R.id.browser_storage_list);
-        list.setLayoutManager(new LinearLayoutManager(context));
-        list.setItemAnimator(null);
-        list.setAdapter(adapter);
+        FrameLayout pages = new FrameLayout(context);
+        body.addView(pages, new LayoutParams(-1, 0, 1));
+        live = new Panel(true);
+        adjacent = new Panel(false);
+        adjacent.body.setVisibility(GONE);
+        pages.addView(live.body);
+        pages.addView(adjacent.body);
+        search = live.search;
+        state = live.state;
+        list = live.list;
+        add = live.add;
+        options = live.options;
         selection =
                 new MultiSelection<>(
-                        body,
-                        controls,
+                        live.body,
+                        live.controls,
                         () -> adapter.values,
                         this::deleteSelected,
                         this::refreshSelection,
                         false);
-        body.addView(list, new LayoutParams(-1, 0, 1));
+        installSwipe(
+                tabs,
+                pages,
+                index -> index == kind.ordinal() ? live.body : adjacent.body,
+                this::previewTab,
+                () ->
+                        !busy
+                                && !disposed
+                                && !selection.active()
+                                && storage != null
+                                && storage.available()
+                                && editor == null
+                                && confirmation == null);
+
         search.addTextChangedListener(
                 new TextWatcher() {
                     public void beforeTextChanged(CharSequence s, int a, int c, int f) {}
@@ -125,12 +206,11 @@ final class BrowserStorageView extends LinearLayout {
         tabs.addOnTabSelectedListener(
                 new TabLayout.OnTabSelectedListener() {
                     public void onTabSelected(TabLayout.Tab tab) {
+                        remember();
                         kind = BrowserPageStorage.Kind.values()[tab.getPosition()];
-                        search.setHint(
-                                kind == BrowserPageStorage.Kind.COOKIES
-                                        ? R.string.storage_search_cookies
-                                        : R.string.storage_search);
-                        load(true);
+                        var read = destination == kind ? incoming : null;
+                        clearPreview();
+                        load(true, read);
                     }
 
                     public void onTabUnselected(TabLayout.Tab t) {}
@@ -142,6 +222,88 @@ final class BrowserStorageView extends LinearLayout {
         if (storage != null && storage.frames != null) storage.frames.observe(frameObserver);
         contextState = contextState();
         load();
+    }
+
+    @Override
+    public void swipeCancelled() {
+        clearPreview();
+    }
+
+    private final class Panel {
+        final LinearLayout body = column(0);
+        final LinearLayout controls = new LinearLayout(getContext());
+        final MaterialButton add, options;
+        final TextInputEditText search;
+        final RecyclerView list;
+        final MaterialTextView state;
+        final Entries rows;
+
+        Panel(boolean active) {
+            Context context = getContext();
+            rows = active ? adapter : new Entries();
+            gap(body, 12);
+
+            controls.setGravity(Gravity.CENTER_VERTICAL);
+            body.addView(controls, new LayoutParams(-1, -2));
+            ToolSearchBar box =
+                    new ToolSearchBar(
+                            context,
+                            active ? R.id.browser_storage_search : View.NO_ID,
+                            R.string.storage_search);
+            search = box.input;
+            controls.addView(box, new LayoutParams(0, -2, 1));
+            add = icon(R.drawable.ic_add, R.string.storage_add, () -> edit(null));
+            if (active) add.setId(R.id.browser_storage_add);
+            controls.addView(add, new LayoutParams(dp(48), dp(48)));
+            options =
+                    icon(
+                            R.drawable.ic_more,
+                            R.string.storage_options,
+                            BrowserStorageView.this::options);
+            if (active) options.setId(R.id.browser_storage_options);
+            controls.addView(options, new LayoutParams(dp(48), dp(48)));
+            gap(body, 8);
+            state = text("", 14);
+            if (active) state.setId(R.id.browser_storage_state);
+            state.setPadding(0, dp(12), 0, dp(12));
+            body.addView(state, new LayoutParams(-1, -2));
+            list = new RecyclerView(context);
+            if (active) list.setId(R.id.browser_storage_list);
+            list.setLayoutManager(new LinearLayoutManager(context));
+            list.setItemAnimator(null);
+            list.setAdapter(rows);
+
+            body.addView(list, new LayoutParams(-1, 0, 1));
+            if (!active) {
+                body.setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
+                body.setSaveFromParentEnabled(false);
+            }
+        }
+
+        void restore(BrowserPageStorage.Kind target, Snapshot previous) {
+            search.setHint(
+                    target == BrowserPageStorage.Kind.COOKIES
+                            ? R.string.storage_search_cookies
+                            : R.string.storage_search);
+            String query = previous == null ? "" : previous.query();
+            if (!query.contentEquals(search.getText())) search.setText(query);
+            rows.submit(previous == null ? List.of() : previous.rows());
+            if (previous != null && previous.message() != null) {
+                state.setText(previous.message());
+                state.setVisibility(VISIBLE);
+            } else state.setVisibility(GONE);
+            ((LinearLayoutManager) list.getLayoutManager())
+                    .scrollToPositionWithOffset(0, previous == null ? 0 : previous.offset());
+        }
+
+        void scroll(Snapshot previous) {
+            int pos =
+                    previous == null
+                            ? 0
+                            : Math.min(previous.position(), Math.max(0, rows.values.size() - 1));
+            ((LinearLayoutManager) list.getLayoutManager())
+                    .scrollToPositionWithOffset(pos, previous == null ? 0 : previous.offset());
+        }
     }
 
     boolean selecting() {
@@ -178,7 +340,7 @@ final class BrowserStorageView extends LinearLayout {
         if (confirmation != null) confirmation.dismiss();
         storage = rootStorage.forFrame(frame);
         contextState = contextState();
-        load(true);
+        resetContext();
     }
 
     private String contextState() {
@@ -196,7 +358,7 @@ final class BrowserStorageView extends LinearLayout {
         if (confirmation != null) confirmation.dismiss();
         if (storage.frame != null && storage.frame.alive && !storage.url.equals(storage.frame.url))
             storage = rootStorage.forFrame(storage.frame);
-        load();
+        resetContext();
     }
 
     private boolean writable() {
@@ -213,47 +375,56 @@ final class BrowserStorageView extends LinearLayout {
     }
 
     private void load() {
-        load(false);
+        load(false, null);
     }
 
-    private void load(boolean clearSearch) {
+    private void load(boolean switching, CompletableFuture<List<BrowserPageStorage.Entry>> read) {
         loadingStatus.cancel();
         selection.clear();
         busy(true);
-        if (clearSearch && search.length() != 0) search.setText("");
+        Snapshot previous =
+                switching && storage != null && storage.available() ? snapshots.get(kind) : null;
+        if (switching) live.restore(kind, previous);
         long request = ++generation;
         loadError = null;
         entries = List.of();
-        adapter.submit(entries);
+        if (!switching) adapter.submit(entries);
         if (storage == null) {
             state.setText(R.string.storage_no_page);
             state.setVisibility(VISIBLE);
             busy(false);
             return;
         }
-        state.setVisibility(GONE);
-        loadingStatus.start(this::showLoading);
-        storage.read(kind)
-                .whenComplete(
-                        (result, error) ->
-                                post(
-                                        () -> {
-                                            if (disposed || request != generation) return;
-                                            loadingStatus.cancel();
-                                            busy(false);
-                                            if (error != null) {
-                                                loadError = errorMessage(error);
-                                                state.setText(loadError);
-                                                state.setVisibility(VISIBLE);
-                                            } else {
-                                                entries = result;
-                                                filter();
-                                            }
-                                        }));
+        if (previous == null) {
+            state.setVisibility(GONE);
+            loadingStatus.start(this::showLoading);
+        }
+        // An already prepared page must be bound in this frame, before the preview disappears.
+        (read == null ? storage.read(kind) : read)
+                .whenCompleteAsync(
+                        (result, error) -> {
+                            if (disposed || request != generation) return;
+                            loadingStatus.cancel();
+                            busy(false);
+                            if (error != null) {
+                                snapshots.remove(kind);
+                                adapter.submit(List.of());
+                                loadError = errorMessage(error);
+                                state.setText(loadError);
+                                state.setVisibility(VISIBLE);
+                            } else {
+                                entries = result;
+                                filter();
+                                if (switching) live.scroll(previous);
+                                if (previous != null) MultiSelection.rebind(list);
+                            }
+                        },
+                        read != null && read.isDone() ? Runnable::run : this::post);
     }
 
-    private void filter() {
-        String query = search.getText().toString().toLowerCase(Locale.ROOT);
+    private static List<BrowserPageStorage.Entry> matching(
+            List<BrowserPageStorage.Entry> entries, String text) {
+        String query = text.toLowerCase(Locale.ROOT);
         List<BrowserPageStorage.Entry> found = entries;
         if (!query.isEmpty()) {
             found = new ArrayList<>();
@@ -263,6 +434,11 @@ final class BrowserStorageView extends LinearLayout {
                         || entry.attributes().toLowerCase(Locale.ROOT).contains(query))
                     found.add(entry);
         }
+        return found;
+    }
+
+    private void filter() {
+        var found = matching(entries, search.getText().toString());
         selection.retain(found);
         adapter.submit(found);
         if (storage == null) {
@@ -275,6 +451,11 @@ final class BrowserStorageView extends LinearLayout {
             state.setVisibility(VISIBLE);
             return;
         }
+        showState(state, kind, entries.isEmpty(), found.isEmpty());
+    }
+
+    private void showState(
+            MaterialTextView state, BrowserPageStorage.Kind kind, boolean empty, boolean none) {
         if (kind == BrowserPageStorage.Kind.COOKIES && !storage.cookieDetails()) {
             state.setText(R.string.storage_cookie_read_only);
             state.setVisibility(VISIBLE);
@@ -282,8 +463,8 @@ final class BrowserStorageView extends LinearLayout {
             state.setText(R.string.storage_frame_cookies);
             state.setVisibility(VISIBLE);
         } else {
-            state.setText(entries.isEmpty() ? R.string.storage_empty : R.string.browser_no_matches);
-            state.setVisibility(found.isEmpty() ? VISIBLE : GONE);
+            state.setText(empty ? R.string.storage_empty : R.string.browser_no_matches);
+            state.setVisibility(none ? VISIBLE : GONE);
         }
     }
 
@@ -663,6 +844,9 @@ final class BrowserStorageView extends LinearLayout {
 
     void dispose() {
         disposed = true;
+        cancelSwipe();
+        clearPreview();
+        snapshots.clear();
         loadingStatus.cancel();
         contextPicker.dispose();
         if (rootStorage != null && rootStorage.frames != null)
@@ -719,8 +903,14 @@ final class BrowserStorageView extends LinearLayout {
                             : preview(entry.value()));
             holder.attributes.setText(entry.attributes());
             holder.attributes.setVisibility(entry.attributes().isEmpty() ? GONE : VISIBLE);
+            if (this != adapter || busy) {
+                holder.itemView.setOnClickListener(null);
+                holder.itemView.setOnLongClickListener(null);
+                holder.more.setOnClickListener(null);
+                return;
+            }
             selection.bind(holder.itemView, entry, v -> edit(entry), holder.more);
-            if (!writable() || busy) holder.itemView.setOnLongClickListener(null);
+            if (!writable()) holder.itemView.setOnLongClickListener(null);
             holder.more.setEnabled(writable());
             holder.more.setContentDescription(
                     getContext().getString(R.string.storage_item_options, entry.name()));

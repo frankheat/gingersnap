@@ -50,7 +50,7 @@ public final class MainActivity extends AppCompatActivity {
     private FrameLayout screens;
     private boolean syncingNavigation;
     private ToolSelector toolSelector;
-    private ToolSwipeController toolSwipe;
+    private PageSwipe<Tool> toolSwipe;
     private QuickToolsController quickTools;
     private IntruderView intruderView;
     private ActivityResultLauncher<String[]> intruderImport;
@@ -924,13 +924,15 @@ public final class MainActivity extends AppCompatActivity {
         interceptPage.setVisibility(View.GONE);
         repeaterPage.setVisibility(View.GONE);
         intruderView.setVisibility(View.GONE);
+        var policy = new ToolSwipePolicy();
         toolSwipe =
-                new ToolSwipeController(
+                new PageSwipe<>(
                         toolBody,
                         toolSelector,
                         this::toolPage,
                         this::prepareTool,
                         this::canSwipeTools,
+                        (page, tool, event) -> policy.start(page, tool, navigation, event),
                         this::cancelToolTouch);
         toolSelector.rebuild(Tool.HISTORY, false);
         return screen;
@@ -1348,7 +1350,7 @@ public final class MainActivity extends AppCompatActivity {
             if (toolSwipe != null) toolSwipe.cancel();
             return true;
         }
-        if (toolSwipe != null && toolSwipe.touch(event, navigation)) return true;
+        if (toolSwipe != null && toolSwipe.touch(event)) return true;
         if (scrollChrome != null) scrollChrome.beforeTouch(event);
         try {
             return super.dispatchTouchEvent(event);
