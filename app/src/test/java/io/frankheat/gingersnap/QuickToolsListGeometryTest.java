@@ -53,8 +53,8 @@ public class QuickToolsListGeometryTest {
     @Test
     public void boundaryHysteresisRetainsOnlyTheAdjacentEdge() {
         var g = phone(5);
-        assertTrue(g.retains(0, g.centerX(), g.centerY(0) + g.row / 2 + 2, 3));
-        assertFalse(g.retains(0, g.centerX(), g.centerY(1), 3));
+        assertTrue(g.retains(0, g.centerY(0) + g.row / 2 + 2, 3));
+        assertFalse(g.retains(0, g.centerY(1), 3));
     }
 
     @Test

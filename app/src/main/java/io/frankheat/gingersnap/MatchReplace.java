@@ -171,11 +171,7 @@ final class MatchReplace {
         return List.copyOf(result);
     }
 
-    record Result<T>(T value, String note, boolean highlighted) {
-        Result(T value, String note) {
-            this(value, note, true);
-        }
-    }
+    record Result<T>(T value, String note, boolean highlighted) {}
 
     final List<Rule> rules;
     final ScopeRules scope;

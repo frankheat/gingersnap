@@ -234,7 +234,7 @@ public class AppLockLifecycleAuditTest {
         scenario.onActivity(a -> a.findViewById(R.id.settings_app_lock_enabled).performClick());
         await(() -> gate() != null);
         var gate = gate();
-        var model = model(gate);
+        model(gate);
         await(() -> model(gate).attempt.active());
         AppLockTestUi.waitForNativePrompt();
         long old = lock.epoch();
@@ -387,7 +387,7 @@ public class AppLockLifecycleAuditTest {
     public void wrongFingerprintThenCorrectFingerprintUsesTheSameAttempt() throws Exception {
         Assume.assumeTrue(nativeChecks());
         var gate = lockedGate();
-        var state = model(gate);
+        model(gate);
         await(() -> model(gate).attempt.active());
         phase("wrong_finger");
         await(

@@ -38,31 +38,6 @@ final class NettyMessages {
         for (Header h : source) to.add(h.name(), h.value());
     }
 
-    static Request request(FullHttpRequest message, String authority, Protocol protocol)
-            throws IOException {
-        if (!message.decoderResult().isSuccess())
-            throw new IOException("Invalid HTTP request", message.decoderResult().cause());
-        List<Header> headers = headers(message.headers(), protocol);
-        Request parsed =
-                HttpCodec.request(
-                        new Head(
-                                message.method().name()
-                                        + " "
-                                        + WebSocketHandshake.httpTarget(message.uri(), headers)
-                                        + " HTTP/1.1",
-                                headers),
-                        bytes(message.content()),
-                        authority);
-        validateTrailers(headers(message.trailingHeaders()));
-        return new Request(
-                parsed.method(),
-                parsed.uri(),
-                parsed.headers(),
-                parsed.body(),
-                protocol,
-                headers(message.trailingHeaders()));
-    }
-
     static Request request(
             HttpRequest message,
             MessageBody body,
@@ -102,19 +77,6 @@ final class NettyMessages {
                             wire.uri().getScheme());
         else message.headers().set(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE);
         return message;
-    }
-
-    static Response response(FullHttpResponse message, Protocol protocol) throws IOException {
-        if (!message.decoderResult().isSuccess())
-            throw new IOException("Invalid upstream response", message.decoderResult().cause());
-        validateTrailers(headers(message.trailingHeaders()));
-        return new Response(
-                message.status().code(),
-                protocol == Protocol.HTTP_2 ? "" : message.status().reasonPhrase(),
-                headers(message.headers(), protocol),
-                bytes(message.content()),
-                protocol,
-                headers(message.trailingHeaders()));
     }
 
     static Response responseHead(HttpResponse message, Protocol protocol) throws IOException {
@@ -157,12 +119,6 @@ final class NettyMessages {
             message.headers().set(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE);
         }
         return message;
-    }
-
-    private static byte[] bytes(io.netty.buffer.ByteBuf buffer) {
-        byte[] bytes = new byte[buffer.readableBytes()];
-        buffer.getBytes(buffer.readerIndex(), bytes);
-        return bytes;
     }
 
     static Request normalized(Request request, Protocol protocol) throws IOException {

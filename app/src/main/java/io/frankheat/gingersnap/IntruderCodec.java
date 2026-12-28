@@ -7,9 +7,6 @@ import java.io.File;
 import static io.frankheat.gingersnap.IntruderSpec.*;
 
 final class IntruderCodec {
-    static byte[] encode(IntruderSpec spec) throws JSONException {
-        return encode(spec, null);
-    }
 
     static byte[] encode(IntruderSpec spec, File root) throws JSONException {
         JSONObject json =
@@ -57,10 +54,6 @@ final class IntruderCodec {
                 .put("extractors", extractors)
                 .toString()
                 .getBytes(StandardCharsets.UTF_8);
-    }
-
-    static IntruderSpec decode(byte[] data) throws Exception {
-        return decode(data, null);
     }
 
     static IntruderSpec decode(byte[] data, File root) throws Exception {

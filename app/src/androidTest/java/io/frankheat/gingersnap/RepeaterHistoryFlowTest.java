@@ -39,7 +39,7 @@ public class RepeaterHistoryFlowTest {
                         try {
                             while (!Thread.currentThread().isInterrupted())
                                 try (var socket = server.accept()) {
-                                    var head = readHead(socket.getInputStream());
+                                    readHead(socket.getInputStream());
                                     int number = calls.incrementAndGet();
                                     writeResponse(
                                             socket.getOutputStream(),

@@ -463,21 +463,6 @@ public class ProjectFlowTest {
         throw new AssertionError("Missing control: " + resource);
     }
 
-    private void acceptProjectSwitchWhenShown() throws Exception {
-        var automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        for (int i = 0; i < 40; i++) {
-            var root = automation.getRootInActiveWindow();
-            if (root != null
-                    && !root.findAccessibilityNodeInfosByText(
-                                    context.getString(R.string.projects_switch_message))
-                            .isEmpty()) {
-                accessibilityClick("android:id/button1");
-                return;
-            }
-            Thread.sleep(50);
-        }
-    }
-
     private void accessibilityClick(String resource) throws Exception {
         assertTrue(accessibilityNode(resource).performAction(AccessibilityNodeInfo.ACTION_CLICK));
     }

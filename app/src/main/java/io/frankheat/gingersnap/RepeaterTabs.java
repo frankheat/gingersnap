@@ -103,29 +103,6 @@ final class RepeaterTabs {
                     draftMode,
                     "");
         }
-
-        Draft(
-                String id,
-                long number,
-                String name,
-                String url,
-                String raw,
-                Request original,
-                String response,
-                String responseId,
-                boolean responseSelected) {
-            this(
-                    id,
-                    number,
-                    name,
-                    url,
-                    raw,
-                    original,
-                    response,
-                    responseId,
-                    responseSelected,
-                    HttpMessageDocument.Mode.RAW);
-        }
     }
 
     record State(List<Draft> tabs, String selected, long nextNumber) {

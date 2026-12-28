@@ -40,7 +40,6 @@ final class RepeaterScreen {
 
     private final Context context;
     private final Session session;
-    private final AppSettings preferences;
     private final Actions actions;
     private final ScreenWidgets widgets;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -60,10 +59,9 @@ final class RepeaterScreen {
     private MaterialButton replaySend, repeaterBack, repeaterForward, repeaterFollow;
     private Request repeaterOriginal, redirectRequest;
 
-    RepeaterScreen(Context context, Session session, AppSettings preferences, Actions actions) {
+    RepeaterScreen(Context context, Session session, Actions actions) {
         this.context = context;
         this.session = session;
-        this.preferences = preferences;
         this.actions = actions;
         widgets = new ScreenWidgets(context);
         owner = session.projectId();
@@ -138,7 +136,7 @@ final class RepeaterScreen {
         owner = session.projectId();
         repeaterTabs = session.repeaterTabs();
         loadRepeaterTab(repeaterTabs.selected());
-        renderRepeaterTabs(true);
+        renderRepeaterTabs();
     }
 
     void capture() {
@@ -210,7 +208,7 @@ final class RepeaterScreen {
         repeaterUrl = new RequestDestinationView(context);
         repeaterUrl.setId(R.id.repeater_url);
         repeaterUrl.setText(RepeaterTabs.DEFAULT_URL);
-        repeaterRaw = widgets.messageEditor(R.id.repeater_raw, preferences);
+        repeaterRaw = widgets.messageEditor(R.id.repeater_raw);
         repeaterRaw.setText(RepeaterTabs.DEFAULT_RAW);
         repeaterInfo = widgets.text("", 12, false);
         repeaterInfo.setVisibility(View.GONE);
@@ -309,7 +307,7 @@ final class RepeaterScreen {
                             bound.closeSelected(ids);
                             if (!shownRepeaterId.equals(bound.selected().id))
                                 loadRepeaterTab(bound.selected());
-                            renderRepeaterTabs(true);
+                            renderRepeaterTabs();
                             actions.persistWorkspace();
                         });
         var opened = repeaterSessions;
@@ -336,7 +334,7 @@ final class RepeaterScreen {
         captureRepeaterTab();
         var entry = repeaterTabs.add(request);
         loadRepeaterTab(entry);
-        renderRepeaterTabs(true);
+        renderRepeaterTabs();
         actions.persistWorkspace();
         return entry;
     }
@@ -345,7 +343,7 @@ final class RepeaterScreen {
         captureRepeaterTab();
         var copy = repeaterTabs.duplicate(id);
         loadRepeaterTab(copy);
-        renderRepeaterTabs(true);
+        renderRepeaterTabs();
         actions.persistWorkspace();
     }
 
@@ -355,7 +353,7 @@ final class RepeaterScreen {
         captureRepeaterTab();
         repeaterTabs.select(id);
         loadRepeaterTab(repeaterTabs.selected());
-        renderRepeaterTabs(false);
+        renderRepeaterTabs();
         actions.persistWorkspace();
     }
 
@@ -385,7 +383,7 @@ final class RepeaterScreen {
                                             || repeaterTabs != bound
                                             || bound.find(id) != entry) return;
                                     repeaterTabs.rename(id, name.getText().toString());
-                                    renderRepeaterTabs(true);
+                                    renderRepeaterTabs();
                                     actions.persistWorkspace();
                                 })
                         .create();
@@ -397,7 +395,7 @@ final class RepeaterScreen {
         InputDialogs.show(dialog, name);
     }
 
-    private void renderRepeaterTabs(boolean reveal) {
+    private void renderRepeaterTabs() {
         updateEditorContext();
         if (repeaterSessions != null && repeaterSessions.isShowing()) repeaterSessions.render();
     }
@@ -484,7 +482,7 @@ final class RepeaterScreen {
                     repeaterTabs.close(id, action);
                     if (!shownRepeaterId.equals(repeaterTabs.selected().id))
                         loadRepeaterTab(repeaterTabs.selected());
-                    renderRepeaterTabs(true);
+                    renderRepeaterTabs();
                     actions.persistWorkspace();
                     return true;
                 });
@@ -797,7 +795,7 @@ final class RepeaterScreen {
                                                         if (!shownRepeaterId.equals(
                                                                 model.selected().id))
                                                             loadRepeaterTab(model.selected());
-                                                        renderRepeaterTabs(false);
+                                                        renderRepeaterTabs();
                                                         actions.persistWorkspace();
                                                     });
                                         }));

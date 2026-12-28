@@ -163,15 +163,6 @@ public final class HttpTransport implements AutoCloseable {
     Response executeWebSocket(
             Request original,
             ProxyServer.Delivery delivery,
-            java.util.function.Consumer<Throwable> relayError)
-            throws IOException {
-        return executeWebSocket(
-                original, delivery, relayError, java.util.function.UnaryOperator.identity());
-    }
-
-    Response executeWebSocket(
-            Request original,
-            ProxyServer.Delivery delivery,
             java.util.function.Consumer<Throwable> relayError,
             java.util.function.UnaryOperator<Response> transform)
             throws IOException {
@@ -585,7 +576,6 @@ public final class HttpTransport implements AutoCloseable {
                                                 null,
                                                 stream,
                                                 request.method().equals("HEAD"),
-                                                request.content().length() > MAX_BODY,
                                                 uploadFinished,
                                                 writeFailure,
                                                 timeouts,
@@ -630,7 +620,6 @@ public final class HttpTransport implements AutoCloseable {
                                             keepAlive,
                                             stream,
                                             request.method().equals("HEAD"),
-                                            request.content().length() > MAX_BODY,
                                             uploadFinished,
                                             writeFailure,
                                             timeouts,
@@ -824,7 +813,6 @@ public final class HttpTransport implements AutoCloseable {
             AtomicBoolean keepAlive,
             ResponseStream stream,
             boolean headRequest,
-            boolean largeUpload,
             AtomicBoolean uploadFinished,
             AtomicReference<Throwable> writeFailure,
             NetworkTimeouts timeouts,

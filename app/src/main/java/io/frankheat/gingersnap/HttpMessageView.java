@@ -26,7 +26,6 @@ final class HttpMessageView extends LinearLayout {
 
     private Scroll nextScroll;
     private Runnable modeChanged = () -> {};
-    private boolean inlineFind = true;
     private boolean bodyOnly;
     private Request request;
     private Response response;
@@ -35,7 +34,6 @@ final class HttpMessageView extends LinearLayout {
     private java.util.function.IntSupplier headerLine;
     private int headerLines;
     private final MessageFindBar find;
-    private final MaterialButton findButton;
     private MessageMatches found;
     private int foundAt = -1, findBase;
     private HttpMessageDocument document = HttpMessageDocument.text("");
@@ -95,16 +93,8 @@ final class HttpMessageView extends LinearLayout {
                                 .add(0, value.ordinal(), value.ordinal(), value.label)
                                 .setCheckable(true)
                                 .setChecked(mode == value);
-                    if (!inlineFind) {
-                        androidx.core.view.MenuCompat.setGroupDividerEnabled(menu.getMenu(), true);
-                        menu.getMenu().add(1, R.id.message_find_button, 10, R.string.message_find);
-                    }
                     menu.setOnMenuItemClickListener(
                             item -> {
-                                if (item.getItemId() == R.id.message_find_button) {
-                                    findBar().toggle();
-                                    return true;
-                                }
                                 mode = HttpMessageDocument.Mode.values()[item.getItemId()];
                                 options.setText(mode.label);
                                 updateModeDescription();
@@ -175,7 +165,7 @@ final class HttpMessageView extends LinearLayout {
                             }
                         });
         addView(find, new LayoutParams(-1, -2));
-        findButton =
+        MaterialButton findButton =
                 new MaterialButton(
                         new androidx.appcompat.view.ContextThemeWrapper(
                                 context, R.style.ThemeOverlay_Gingersnap_TextButton));
@@ -194,11 +184,6 @@ final class HttpMessageView extends LinearLayout {
         findButton.setInsetBottom(0);
         findButton.setOnClickListener(view -> find.toggle());
         bar.addView(findButton, new LayoutParams(dp(48), dp(48)));
-    }
-
-    void inlineFind(boolean value) {
-        inlineFind = value;
-        findButton.setVisibility(value ? VISIBLE : GONE);
     }
 
     void chooseMode(HttpMessageDocument.Mode value) {
@@ -367,10 +352,6 @@ final class HttpMessageView extends LinearLayout {
         nextScroll = null;
         list.stopScroll();
         ((LinearLayoutManager) list.getLayoutManager()).scrollToPositionWithOffset(0, 0);
-    }
-
-    void restoreScroll(Scroll state) {
-        nextScroll = state;
     }
 
     HttpMessageDocument.Mode mode() {

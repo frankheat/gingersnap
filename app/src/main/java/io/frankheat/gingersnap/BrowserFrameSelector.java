@@ -258,10 +258,6 @@ final class BrowserFrameSelector extends LinearLayout {
                         : frame.reason;
     }
 
-    void update() {
-        refresh();
-    }
-
     void dispose() {
         if (frames != null) frames.remove(observer);
         if (dialog != null) dialog.dismiss();

@@ -54,10 +54,6 @@ final class RequestDraft {
         }
     }
 
-    static boolean bodyEditable(byte[] body, List<Header> headers) {
-        return bodyAccess(body, headers).editable();
-    }
-
     static String display(Request request, HttpMessageDocument.Mode mode) {
         if (!bodyEditable(request))
             return request.method()

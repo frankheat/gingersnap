@@ -21,54 +21,6 @@ public class ToolMessageWorkspaceTest {
         return (ToolMessageWorkspace) current;
     }
 
-    private void click(String label) throws Exception {
-        long end = System.currentTimeMillis() + 5000;
-        while (System.currentTimeMillis() < end) {
-            var root =
-                    InstrumentationRegistry.getInstrumentation()
-                            .getUiAutomation()
-                            .getRootInActiveWindow();
-            if (root != null)
-                for (var n : root.findAccessibilityNodeInfosByText(label)) {
-                    if (!label.contentEquals(n.getText())) continue;
-                    android.graphics.Rect bounds = new android.graphics.Rect();
-                    n.getBoundsInScreen(bounds);
-                    if (bounds.isEmpty()) continue;
-                    long now = android.os.SystemClock.uptimeMillis();
-                    var down =
-                            android.view.MotionEvent.obtain(
-                                    now,
-                                    now,
-                                    android.view.MotionEvent.ACTION_DOWN,
-                                    bounds.centerX(),
-                                    bounds.centerY(),
-                                    0);
-                    var up =
-                            android.view.MotionEvent.obtain(
-                                    now,
-                                    now + 60,
-                                    android.view.MotionEvent.ACTION_UP,
-                                    bounds.centerX(),
-                                    bounds.centerY(),
-                                    0);
-                    down.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
-                    up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
-                    var ui = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-                    try {
-                        ui.injectInputEvent(down, true);
-                        ui.injectInputEvent(up, true);
-                    } finally {
-                        down.recycle();
-                        up.recycle();
-                    }
-                    InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-                    return;
-                }
-            Thread.sleep(40);
-        }
-        throw new AssertionError("Missing " + label);
-    }
-
     private void mode(ActivityScenario<MainActivity> scenario, String label) throws Exception {
         RepeaterUi.mode(scenario, label);
     }

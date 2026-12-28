@@ -1,6 +1,5 @@
 package io.frankheat.gingersnap;
 
-import android.view.View;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;

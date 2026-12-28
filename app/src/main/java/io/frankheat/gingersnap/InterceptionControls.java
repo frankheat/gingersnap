@@ -309,7 +309,6 @@ final class InterceptionControls {
     }
 
     private final class Pane {
-        final boolean responseStage;
         final ScrollView scroll;
         final LinearLayout content;
         final MaterialSwitch enabled, scope;
@@ -334,7 +333,6 @@ final class InterceptionControls {
 
         Pane(boolean responseStage, boolean active, InterceptFilters filters) {
             original = filters;
-            this.responseStage = responseStage;
             scroll = new ScrollView(context);
             scroll.setId(
                     responseStage

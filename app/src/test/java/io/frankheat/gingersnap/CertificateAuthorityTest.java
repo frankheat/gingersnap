@@ -199,7 +199,7 @@ public class CertificateAuthorityTest {
     @Test
     public void conflictingRecoveryDataNeverOverwritesExistingKeyMaterial() throws Exception {
         File first = temporary.newFolder(), other = temporary.newFolder();
-        var ca = new CertificateAuthority(first);
+        new CertificateAuthority(first);
         var different = new CertificateAuthority(other);
         byte[] key = Files.readAllBytes(new File(first, "ca.key").toPath());
         CertificateAuthority.stageAuthority(

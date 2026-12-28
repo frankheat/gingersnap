@@ -182,7 +182,6 @@ final class ToolMessageWorkspace extends LinearLayout {
                         responseView,
                         requestOptions,
                         responseOptions,
-                        controls,
                         R.id.repeater_tabs,
                         responseView == null ? View.NO_ID : R.id.tool_request_pane,
                         R.id.tool_response_pane);
@@ -289,11 +288,6 @@ final class ToolMessageWorkspace extends LinearLayout {
         idle.setVisibility(GONE);
         if (responseView == null) panels.empty(idle);
         show();
-    }
-
-    void floatingRepeater(
-            com.google.android.material.button.MaterialButton send, View menu, Runnable choose) {
-        floatingRepeater(send, menu, null, choose);
     }
 
     void floatingRepeater(

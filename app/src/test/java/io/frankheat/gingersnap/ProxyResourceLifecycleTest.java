@@ -23,7 +23,6 @@ public class ProxyResourceLifecycleTest {
         final ExecutorService workers = Executors.newCachedThreadPool();
         final Set<Socket> active = ConcurrentHashMap.newKeySet();
         final CountDownLatch accepted = new CountDownLatch(1), released = new CountDownLatch(1);
-        final boolean events;
         final CountDownLatch headReady;
         final CountDownLatch finish = new CountDownLatch(1);
 
@@ -32,7 +31,6 @@ public class ProxyResourceLifecycleTest {
         }
 
         Origin(boolean events, boolean delayHead) throws IOException {
-            this.events = events;
             headReady = new CountDownLatch(delayHead ? 1 : 0);
             workers.submit(
                     () -> {

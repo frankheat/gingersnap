@@ -359,10 +359,6 @@ public final class Session implements ProxyEngine.Listener {
                 });
     }
 
-    public String proxyListenAddress() {
-        return settings.proxyListenAddress();
-    }
-
     public CompletableFuture<Void> changeProxyListenAddress(String raw) {
         return submit(
                 () -> {
@@ -728,10 +724,6 @@ public final class Session implements ProxyEngine.Listener {
                 });
     }
 
-    CompletableFuture<NotesStore.Note> deleteNote(String owner, String id) {
-        return deleteNotes(owner, java.util.Set.of(id));
-    }
-
     CompletableFuture<NotesStore.Note> deleteNotes(String owner, java.util.Set<String> ids) {
         return submit(
                 () -> {
@@ -1031,22 +1023,6 @@ public final class Session implements ProxyEngine.Listener {
 
     CompletableFuture<Void> saveScope(String owner, ScopeRules rules, Boolean intercept) {
         return changeScope(owner, rules, intercept, null);
-    }
-
-    CompletableFuture<Void> saveInterceptionPolicy(
-            String owner, boolean requests, boolean responses, boolean scoped) {
-        return changeScope(
-                owner,
-                null,
-                scoped,
-                new InterceptPolicy(
-                        requests,
-                        responses,
-                        "",
-                        scoped,
-                        projectScope.rules(),
-                        projectScope.requestFilters(),
-                        projectScope.responseFilters()));
     }
 
     CompletableFuture<Void> saveInterceptionPolicy(String owner, InterceptPolicy policy) {

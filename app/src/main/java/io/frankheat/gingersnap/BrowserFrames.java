@@ -14,14 +14,12 @@ final class BrowserFrames {
     private static final class Route {
         final String id, origin, token;
         final JavaScriptReplyProxy proxy;
-        final boolean main;
 
-        Route(String id, String origin, String token, JavaScriptReplyProxy proxy, boolean main) {
+        Route(String id, String origin, String token, JavaScriptReplyProxy proxy) {
             this.id = id;
             this.origin = origin;
             this.token = token;
             this.proxy = proxy;
-            this.main = main;
         }
     }
 
@@ -152,7 +150,7 @@ final class BrowserFrames {
                 for (Route old : List.copyOf(routes.values()))
                     if (old.proxy == proxy || old.proxy.equals(proxy)) removeRoute(old);
                 if (routes.size() >= 64) return;
-                Route route = new Route(UUID.randomUUID().toString(), origin, token, proxy, isMain);
+                Route route = new Route(UUID.randomUUID().toString(), origin, token, proxy);
                 routes.put(route.id, route);
                 if (!isMain) {
                     Frame frame = frames.computeIfAbsent(token, Frame::new);

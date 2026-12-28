@@ -3,7 +3,6 @@ package io.frankheat.gingersnap;
 import android.Manifest;
 import android.content.*;
 import android.content.res.ColorStateList;
-import android.content.res.Configuration;
 import android.os.*;
 import android.text.*;
 import android.view.*;
@@ -1095,7 +1094,6 @@ public final class MainActivity extends AppCompatActivity {
                 new RepeaterScreen(
                         this,
                         session,
-                        preferences,
                         new RepeaterScreen.Actions() {
                             public void error(String value) {
                                 message(value);

@@ -60,6 +60,7 @@ public final class MessageBody {
     // Positional reads use a synchronized RandomAccessFile so canceling one reader cannot
     // invalidate others.
     private final String omission;
+    // A prefix shares its source reader. Keep its owner alive until the prefix is released.
     private MessageBody retained;
 
     String omission() {

@@ -336,10 +336,6 @@ public final class BrowserLibrary extends SQLiteOpenHelper {
                 });
     }
 
-    CompletableFuture<Void> deleteVisits(Set<Long> selected) {
-        return delete(Kind.HISTORY, selected);
-    }
-
     CompletableFuture<Void> delete(Kind kind, Set<Long> selected) {
         var ids = Set.copyOf(selected);
         return submit(

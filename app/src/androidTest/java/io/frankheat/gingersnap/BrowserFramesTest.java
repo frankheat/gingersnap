@@ -45,7 +45,7 @@ public class BrowserFramesTest {
                         while (!server.isClosed())
                             try {
                                 Socket socket = server.accept();
-                                io.submit(() -> serve(socket, server));
+                                io.submit(() -> serve(socket));
                             } catch (IOException ignored) {
                                 break;
                             }
@@ -89,7 +89,7 @@ public class BrowserFramesTest {
                         });
     }
 
-    private void serve(Socket socket, ServerSocket server) {
+    private void serve(Socket socket) {
         try (socket) {
             socket.setSoTimeout(10000);
             Head head = readHead(socket.getInputStream());

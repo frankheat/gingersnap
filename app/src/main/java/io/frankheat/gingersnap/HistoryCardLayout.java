@@ -1,12 +1,7 @@
 package io.frankheat.gingersnap;
 
-import android.content.Context;
-import android.text.SpannableStringBuilder;
-import android.text.Spanned;
-import android.text.style.ForegroundColorSpan;
 import java.net.URI;
 import java.util.*;
-import static io.frankheat.gingersnap.ProxyEngine.Exchange;
 
 /** Display preferences only; never alters stored exchanges. */
 final class HistoryCardLayout {
@@ -60,49 +55,5 @@ final class HistoryCardLayout {
         return dot > 0 && dot < file.length() - 1
                 ? file.substring(dot + 1).toLowerCase(Locale.ROOT)
                 : "";
-    }
-
-    static CharSequence header(Context context, Exchange exchange, Set<Field> fields) {
-        boolean method = fields.contains(Field.METHOD),
-                host = fields.contains(Field.HOST),
-                status = fields.contains(Field.STATUS);
-        Integer code = exchange.response() == null ? null : exchange.response().status();
-        if (method && host && status)
-            return TrafficHighlighter.summary(
-                    context,
-                    exchange.request().method(),
-                    exchange.request().uri().getHost(),
-                    code,
-                    exchange.state());
-        SpannableStringBuilder text = new SpannableStringBuilder();
-        var theme = new AppSettings(context).messageTheme();
-        boolean highlight = theme != AppSettings.MessageTheme.PLAIN;
-        if (method) {
-            text.append(exchange.request().method());
-            if (highlight)
-                text.setSpan(
-                        new ForegroundColorSpan(TrafficHighlighter.methodColor(context, theme)),
-                        0,
-                        text.length(),
-                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        }
-        if (host) {
-            if (text.length() > 0) text.append("   ");
-            text.append(exchange.request().uri().getHost());
-        }
-        if (status) {
-            if (text.length() > 0) text.append("   ·   ");
-            int start = text.length();
-            text.append(code == null ? exchange.state() : code.toString());
-            if (highlight && (code != null && code >= 400 || exchange.state().equals("Error")))
-                text.setSpan(
-                        new ForegroundColorSpan(
-                                com.google.android.material.color.MaterialColors.getColor(
-                                        context, androidx.appcompat.R.attr.colorError, 0)),
-                        start,
-                        text.length(),
-                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        }
-        return text;
     }
 }

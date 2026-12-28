@@ -125,19 +125,6 @@ public final class ProxyEngine {
                 String state,
                 long durationMs,
                 String error,
-                long storedBytes) {
-            this(id, time, source, request, response, state, durationMs, error, storedBytes, -1, 0);
-        }
-
-        public Exchange(
-                String id,
-                long time,
-                String source,
-                Request request,
-                Response response,
-                String state,
-                long durationMs,
-                String error,
                 long storedBytes,
                 long storedResponseBytes) {
             this(

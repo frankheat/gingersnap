@@ -158,7 +158,7 @@ final class QuickToolsListView extends View {
                 && next >= 0
                 && selected >= 0
                 && next != selected
-                && geometry.retains(selected, x, y, dp(3))) next = selected;
+                && geometry.retains(selected, y, dp(3))) next = selected;
         if (next != selected) {
             selected = next;
             if (next >= 0) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);

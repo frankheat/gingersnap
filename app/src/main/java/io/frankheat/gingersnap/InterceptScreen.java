@@ -210,7 +210,7 @@ final class InterceptScreen {
         LinearLayout editor = widgets.column(0);
         destination = new RequestDestinationView(context);
         destination.setId(R.id.intercept_url);
-        raw = widgets.messageEditor(R.id.intercept_raw, preferences);
+        raw = widgets.messageEditor(R.id.intercept_raw);
 
         drop =
                 EditorActions.secondary(

@@ -299,7 +299,6 @@ public class LowStorageFlowTest {
 
     @Test
     public void historyCanStillBeClearedToFreeSpaceWhileCapturingIsPaused() throws Exception {
-        String owner = session.projectId();
         var request =
                 new Request("GET", URI.create("https://existing.test/"), List.of(), new byte[0]);
         session.exchange(

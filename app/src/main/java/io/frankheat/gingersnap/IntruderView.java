@@ -371,7 +371,6 @@ final class IntruderView extends LinearLayout {
                         null,
                         new View(activity),
                         null,
-                        new LinearLayout(activity),
                         View.NO_ID,
                         View.NO_ID,
                         View.NO_ID);

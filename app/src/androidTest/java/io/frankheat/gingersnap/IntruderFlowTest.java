@@ -429,7 +429,7 @@ public class IntruderFlowTest {
                     spec.draft(spec.url(), spec.template().replace("seed", "§seed§"))
                             .payload(0, list("").withFile(asset.id()));
             var tab = session.intruder.create(owner, spec).get();
-            var run = session.intruder.start(owner, tab.id(), spec).get();
+            session.intruder.start(owner, tab.id(), spec).get();
             await(
                     () -> {
                         try {

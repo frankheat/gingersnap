@@ -76,7 +76,6 @@ final class ExchangeDetailsDialog extends AppCompatDialog {
                         reply,
                         displayOptions,
                         responseOptions,
-                        new LinearLayout(context),
                         R.id.exchange_tabs,
                         R.id.exchange_request_pane,
                         R.id.exchange_response_pane);

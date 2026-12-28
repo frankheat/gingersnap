@@ -21,7 +21,6 @@ final class MessagePaneLayout extends LinearLayout {
     private final View divider;
     private final MessageTabSwipe swipe;
     private View contextLabel;
-    private final java.util.List<View> trailing = new java.util.ArrayList<>();
     private Runnable requestTop = () -> {}, responseTop = () -> {};
     private java.util.function.Consumer<Boolean> activePane = value -> {};
     private boolean optionsVisible = true;
@@ -35,7 +34,6 @@ final class MessagePaneLayout extends LinearLayout {
             View reply,
             View requestOptions,
             View responseOptions,
-            ViewGroup previousControls,
             int tabsId,
             int requestId,
             int responseId) {
@@ -265,12 +263,6 @@ final class MessagePaneLayout extends LinearLayout {
         readBar.addView(label, 0, new LayoutParams(0, -1, 1));
     }
 
-    void trailing(View view) {
-        trailing.add(view);
-        move(view, wide ? requestHeading : readBar);
-        render();
-    }
-
     private LinearLayout pane(View content, View heading, int id) {
         var pane = new LinearLayout(getContext());
         pane.setOrientation(VERTICAL);
@@ -402,7 +394,6 @@ final class MessagePaneLayout extends LinearLayout {
         wide = next;
         move(requestOptions, wide ? requestHeading : readBar);
         move(responseOptions, wide ? responseHeading : readBar);
-        for (View view : trailing) move(view, wide ? requestHeading : readBar);
         if (inlineActions != null) move(inlineActions, wide ? requestHeading : readBar);
         moveLeading();
         requestPane.setLayoutParams(new LayoutParams(wide ? 0 : -1, -1, wide ? 1 : 0));

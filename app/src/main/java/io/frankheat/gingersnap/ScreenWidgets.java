@@ -217,7 +217,7 @@ final class ScreenWidgets {
         view.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
     }
 
-    TextInputEditText messageEditor(int id, AppSettings preferences) {
+    TextInputEditText messageEditor(int id) {
         TextInputEditText field = new NumberedMessageEditText(context);
         field.setId(id);
         field.setSaveEnabled(false);

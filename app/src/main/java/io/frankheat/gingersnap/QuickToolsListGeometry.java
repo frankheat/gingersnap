@@ -73,7 +73,7 @@ final class QuickToolsListGeometry {
         return true;
     }
 
-    boolean retains(int index, float x, float y, float margin) {
+    boolean retains(int index, float y, float margin) {
         return index >= 0 && Math.abs(y - centerY(index)) < row / 2 + margin;
     }
 }

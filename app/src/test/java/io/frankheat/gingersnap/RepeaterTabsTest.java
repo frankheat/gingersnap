@@ -72,8 +72,7 @@ public class RepeaterTabsTest {
     @Test
     public void relativeClosuresKeepOrderAndCurrentEntry() {
         var t = tabs();
-        var one = t.selected();
-        var two = t.add(null);
+        t.add(null);
         var three = t.add(null);
         var four = t.add(null);
         t.select(three.id);

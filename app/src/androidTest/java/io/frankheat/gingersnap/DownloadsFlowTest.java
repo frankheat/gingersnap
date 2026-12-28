@@ -9,7 +9,6 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
-import com.google.android.material.bottomnavigation.BottomNavigationView;
 import org.junit.*;
 import org.junit.runner.RunWith;
 import java.io.*;

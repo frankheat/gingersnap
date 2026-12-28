@@ -49,31 +49,6 @@ public final class TrafficHighlighter {
         return new HttpTheme(isDark(context), theme).color(HttpSyntax.Kind.METHOD);
     }
 
-    public static CharSequence summary(
-            Context context, String method, String host, Integer code, String state) {
-        SpannableString value =
-                new SpannableString(
-                        method + "   " + host + "   ·   " + (code == null ? state : code));
-        AppSettings.MessageTheme theme = new AppSettings(context).messageTheme();
-        if (theme == AppSettings.MessageTheme.PLAIN) return value;
-        int error =
-                MaterialColors.getColor(
-                        context, androidx.appcompat.R.attr.colorError, "Material theme required");
-        value.setSpan(
-                new ForegroundColorSpan(methodColor(context, theme)),
-                0,
-                method.length(),
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        int start = value.toString().lastIndexOf("   ·   ") + 7;
-        if ((code != null && code >= 400 || "Error".equals(state)) && start < value.length())
-            value.setSpan(
-                    new ForegroundColorSpan(error),
-                    start,
-                    value.length(),
-                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        return value;
-    }
-
     private static final class Binding implements TextWatcher, View.OnAttachStateChangeListener {
         final TextView view;
         final Palette palette;
