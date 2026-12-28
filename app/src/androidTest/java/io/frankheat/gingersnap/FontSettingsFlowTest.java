@@ -277,7 +277,9 @@ public class FontSettingsFlowTest {
     }
 
     @Test
-    public void draggingPreviewsSizeUntilRelease() {
+    public void draggingPreviewsSizeUntilRelease() throws Exception {
+        int[] selected = new int[1];
+        float[] ui = new float[1];
         open(false);
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         scenario.onActivity(
@@ -286,6 +288,10 @@ public class FontSettingsFlowTest {
                     Slider slider = d.findViewById(R.id.settings_font_slider);
                     TextView preview = d.findViewById(R.id.settings_font_preview);
                     float original = preview.getTextSize();
+                    ui[0] = uiPixels(a);
+                    // Dispatch through the dialog so detach can cancel the active touch target.
+                    int[] origin = new int[2];
+                    slider.getLocationInWindow(origin);
                     long start = android.os.SystemClock.uptimeMillis();
                     for (int action :
                             new int[] {
@@ -301,11 +307,11 @@ public class FontSettingsFlowTest {
                                         start,
                                         android.os.SystemClock.uptimeMillis(),
                                         action,
-                                        x,
-                                        slider.getHeight() / 2f,
+                                        origin[0] + x,
+                                        origin[1] + slider.getHeight() / 2f,
                                         0);
                         try {
-                            slider.dispatchTouchEvent(event);
+                            d.dispatchTouchEvent(event);
                         } finally {
                             event.recycle();
                         }
@@ -315,10 +321,12 @@ public class FontSettingsFlowTest {
                             assertEquals(13, settings.editorFontSize());
                         }
                     }
-                    assertFalse(d.isShowing());
-                    assertEquals(Math.round(slider.getValue()), settings.editorFontSize());
-                    assertEquals(100, settings.uiFontPercent());
+                    selected[0] = Math.round(slider.getValue());
                 });
+        assertTrue(selected[0] > 13);
+        waitSizes(ui[0], FontSizing.editorPixels(context(), selected[0]));
+        assertEquals(selected[0], settings.editorFontSize());
+        assertEquals(100, settings.uiFontPercent());
     }
 
     @Test

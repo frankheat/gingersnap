@@ -926,7 +926,9 @@ public final class SettingsView extends ScrollView {
                     @Override
                     public void onStopTrackingTouch(com.google.android.material.slider.Slider s) {
                         dragging[0] = false;
-                        apply.run();
+                        // Dismissing during touch dispatch can re-enter the slider via
+                        // ACTION_CANCEL and stop the same dialog twice.
+                        s.post(apply);
                     }
                 });
         slider.addOnChangeListener(
