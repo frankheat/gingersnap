@@ -821,7 +821,7 @@ public class BrowserStorageTest {
     }
 
     @Test
-    public void storageSwitchShowsTextualLoadingWithoutAProgressLine() throws Exception {
+    public void storageSwitchDelaysLoadingUntilTheReadIsSlow() throws Exception {
         scenario.onActivity(
                 a -> {
                     hub(a).show(BrowserHub.Screen.STORAGE);
@@ -841,15 +841,27 @@ public class BrowserStorageTest {
                                 .select();
                         assertNoProgressBar(dialog.findViewById(R.id.browser_storage));
                         assertFalse(dialog.findViewById(R.id.browser_storage_add).isEnabled());
-                        assertEquals(
-                                a.getString(R.string.storage_loading),
-                                ((TextView) dialog.findViewById(R.id.browser_storage_state))
-                                        .getText()
-                                        .toString());
+                        assertFalse(dialog.findViewById(R.id.browser_storage_state).isShown());
                     });
+            await(
+                    () ->
+                            read(
+                                    a -> {
+                                        TextView state =
+                                                hubDialog(a)
+                                                        .findViewById(R.id.browser_storage_state);
+                                        return state.isShown()
+                                                && a.getString(R.string.storage_loading)
+                                                        .contentEquals(state.getText());
+                                    }));
             await(() -> read(a -> hubDialog(a).findViewById(R.id.browser_storage_add).isEnabled()));
             scenario.onActivity(
-                    a -> assertNoProgressBar(hubDialog(a).findViewById(R.id.browser_storage)));
+                    a -> {
+                        assertNoProgressBar(hubDialog(a).findViewById(R.id.browser_storage));
+                        TextView state = hubDialog(a).findViewById(R.id.browser_storage_state);
+                        assertEquals(
+                                a.getString(R.string.storage_empty), state.getText().toString());
+                    });
         } finally {
             js("window.__gingersnapRestoreStorage&&window.__gingersnapRestoreStorage()");
         }
