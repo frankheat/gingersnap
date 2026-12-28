@@ -106,6 +106,43 @@ public class RepeaterTabsFlowTest {
     }
 
     @Test
+    public void closeSelectionPreservesOnlyUnselectedRequest() throws Exception {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(a -> tool(a));
+            String first = session().repeaterTabs().selected().id;
+            newTab(scenario);
+            String keep = session().repeaterTabs().selected().id;
+            newTab(scenario);
+            String last = session().repeaterTabs().selected().id;
+            RepeaterUi.openSessions(scenario);
+            RepeaterUi.row(scenario, first);
+            scenario.onActivity(
+                    a -> {
+                        var list = RepeaterUi.list();
+                        assertTrue(list.findViewWithTag(first).performLongClick());
+                        list.findViewWithTag(last).performClick();
+                    });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(
+                    a -> {
+                        var list = RepeaterUi.list();
+                        var current = (OrderedSheetRow) list.findViewWithTag(last);
+                        assertTrue(current.isSelected());
+                        assertFalse(current.radio.isChecked());
+                        assertFalse(list.findViewWithTag(keep).isSelected());
+                        list.getRootView().findViewById(R.id.selection_delete).performClick();
+                    });
+            RepeaterUi.click("Delete selected");
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(
+                    a -> {
+                        assertEquals(1, session().repeaterTabs().entries().size());
+                        assertEquals(keep, session().repeaterTabs().selected().id);
+                    });
+        }
+    }
+
+    @Test
     public void longPressDragReordersAndPersistsWithoutChangingSelectionOrDraft() throws Exception {
         String[] ids = new String[3];
         try (var scenario = ActivityScenario.launch(MainActivity.class)) {
@@ -152,7 +189,7 @@ public class RepeaterTabsFlowTest {
             assertFalse(
                     "A handle tap opened a menu instead of keeping the picker active",
                     active.findAccessibilityNodeInfosByViewId(
-                                    "io.frankheat.gingersnap:id/repeater_sessions_sheet")
+                                    BuildConfig.APPLICATION_ID + ":id/repeater_sessions_sheet")
                             .isEmpty());
             scenario.onActivity(
                     a -> {

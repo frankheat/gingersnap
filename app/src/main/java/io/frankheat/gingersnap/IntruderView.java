@@ -971,6 +971,15 @@ final class IntruderView extends LinearLayout {
                             addSessionActions(menu.getMenu(), target);
                             menu.show();
                         },
+                        ids -> {
+                            if (disposed
+                                    || session.changingProject
+                                    || activation != session.projectVersion()
+                                    || !owner.equals(session.projectId())) return;
+                            var affected = tabs.stream().filter(t -> ids.contains(t.id())).toList();
+                            if (affected.size() == ids.size() && !affected.isEmpty())
+                                deleteSessions(affected.get(0), affected);
+                        },
                         selected -> {
                             if (disposed
                                     || session.changingProject
@@ -1138,9 +1147,11 @@ final class IntruderView extends LinearLayout {
         String message =
                 affected.size() == 1
                         ? "Delete its configuration and Intruder runs?"
-                        : "Their configurations and runs will be deleted. Session “"
-                                + target.label()
-                                + "” will be kept.";
+                        : ids.contains(target.id())
+                                ? "Active runs will stop. Their configurations and results will be deleted."
+                                : "Their configurations and runs will be deleted. Session “"
+                                        + target.label()
+                                        + "” will be kept.";
         new MaterialAlertDialogBuilder(activity)
                 .setTitle(title)
                 .setMessage(message + " Requests already captured in History are kept.")

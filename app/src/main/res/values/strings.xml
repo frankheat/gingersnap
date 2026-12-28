@@ -361,13 +361,17 @@
     <string name="sitemap_collapse_node">Collapse</string>
     <string name="sitemap_load_more">Load more</string>
     <string name="sitemap_requests_title">Requests</string>
-    <string name="sitemap_remove">Remove entry</string>
+    <plurals name="sitemap_remove">
+        <item quantity="one">Remove entry</item>
+        <item quantity="other">Remove entries</item>
+    </plurals>
     <string name="sitemap_remove_title">Remove from sitemap?</string>
-    <string name="sitemap_remove_message">Remove %1$s and any child entries from the sitemap?
-
-Requests remain in History. New captured requests can make this entry appear again.</string>
-    <string name="sitemap_remove_failed">Could not remove this sitemap entry. Try again.</string>
-    <string name="sitemap_remove_selected">Remove selected entry</string>
+    <plurals name="sitemap_remove_message">
+        <item quantity="one">Remove %1$s and any child entries from the sitemap?\n\nRequests remain in History. New traffic can make this entry reappear.</item>
+        <item quantity="other">Remove these %2$d entries and their children from the sitemap? Requests remain in History. New traffic can make entries reappear.\n\n%1$s</item>
+    </plurals>
+    <string name="sitemap_remove_failed">Could not remove the selection. Try again.</string>
+    <string name="sitemap_remove_selected">Remove selected entries</string>
     <string name="browser_console">Console</string>
     <string name="console_search">Search console</string>
     <string name="console_filters">Message filters</string>
@@ -633,4 +637,8 @@ Requests remain in History. New captured requests can make this entry appear aga
     <string name="intruder_number">%1$d</string>
     <string name="intruder_milliseconds">%1$d ms</string>
     <string name="intruder_close_connection">Close connection after each request</string>
+    <string name="selection_all">Select all</string>
+    <string name="selection_none">Deselect all</string>
+    <string name="selection_delete">Delete selected</string>
+    <string name="selection_close">Close selected</string>
 </resources>

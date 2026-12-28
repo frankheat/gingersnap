@@ -33,6 +33,51 @@ public class BrowserTabsOverviewLifecycleTest {
     }
 
     @Test
+    public void closingAllSelectedCardsCreatesOneBlankTab() throws Exception {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(
+                    a -> {
+                        a.browserTabs.newTab("", true);
+                        a.findViewById(R.id.browser_tabs).performClick();
+                    });
+            await(
+                    () ->
+                            read(
+                                    scenario,
+                                    a ->
+                                            ((RecyclerView)
+                                                                    a.tabOverviewDialog()
+                                                                            .findViewById(
+                                                                                    R.id
+                                                                                            .browser_tabs_list))
+                                                            .getChildCount()
+                                                    > 0));
+            scenario.onActivity(
+                    a ->
+                            assertTrue(
+                                    ((RecyclerView)
+                                                    a.tabOverviewDialog()
+                                                            .findViewById(R.id.browser_tabs_list))
+                                            .getChildAt(0)
+                                            .performLongClick()));
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(
+                    a -> {
+                        a.tabOverviewDialog().findViewById(R.id.selection_all).performClick();
+                        a.tabOverviewDialog().findViewById(R.id.selection_delete).performClick();
+                    });
+            RepeaterUi.click("Close");
+            await(
+                    () ->
+                            read(
+                                    scenario,
+                                    a ->
+                                            a.browserTabs.tabs().size() == 1
+                                                    && !a.browserTabs.active().hasPage));
+        }
+    }
+
+    @Test
     public void duplicateOpenAndOldDismissalCannotClearTheNewWindow() throws Exception {
         try (var scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(

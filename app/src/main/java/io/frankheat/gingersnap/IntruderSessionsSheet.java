@@ -23,6 +23,7 @@ final class IntruderSessionsSheet extends BottomSheetDialog {
     private final ItemTouchHelper drag;
     private int dragStart = RecyclerView.NO_POSITION, dragPosition;
     private boolean dropped;
+    private final MultiSelection<String> selection;
     private final BiConsumer<IntruderStore.Tab, View> options;
 
     IntruderSessionsSheet(
@@ -33,6 +34,7 @@ final class IntruderSessionsSheet extends BottomSheetDialog {
             IntruderSpec active,
             Consumer<List<IntruderStore.Tab>> reorder,
             BiConsumer<IntruderStore.Tab, View> options,
+            Consumer<java.util.Set<String>> delete,
             Consumer<String> select) {
         super(context);
         panel =
@@ -50,6 +52,14 @@ final class IntruderSessionsSheet extends BottomSheetDialog {
         this.reorder = reorder;
         String current = IntruderSpec.preview(active.url(), active.template());
         panel.list.setAdapter(new Rows(manager, current, select));
+        selection =
+                new MultiSelection<>(
+                        panel,
+                        panel.toolbar,
+                        () -> this.tabs.stream().map(t -> t.id()).toList(),
+                        delete,
+                        () -> MultiSelection.rebind(panel.list),
+                        false);
         drag = new ItemTouchHelper(new Ordering());
         drag.attachToRecyclerView(panel.list);
         panel.install(this);
@@ -101,6 +111,10 @@ final class IntruderSessionsSheet extends BottomSheetDialog {
     }
 
     private final class Ordering extends ItemTouchHelper.SimpleCallback {
+        public boolean isLongPressDragEnabled() {
+            return false;
+        }
+
         Ordering() {
             super(ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0);
         }
@@ -162,8 +176,8 @@ final class IntruderSessionsSheet extends BottomSheetDialog {
             row.setTag(tab.id());
             bindMoves(holder);
             boolean checked = tab.id().equals(selected);
-            row.bind(tab.label(), checked ? current : "", checked);
-            row.setSelected(checked);
+            row.bind(tab.label(), checked ? current : "", checked && !selection.active());
+
             row.more.setContentDescription(
                     getContext().getString(R.string.intruder_session_actions, tab.label()));
             row.more.setTooltipText(row.more.getContentDescription());
@@ -171,12 +185,18 @@ final class IntruderSessionsSheet extends BottomSheetDialog {
                     v -> {
                         if (isShowing()) options.accept(tab, v);
                     });
-            row.setOnClickListener(
+            selection.bind(
+                    row,
+                    tab.id(),
                     v -> {
                         if (!isShowing()) return;
                         dismiss();
                         select.accept(tab.id());
-                    });
+                    },
+                    row.more,
+                    row.handle,
+                    row.radio);
+            if (checked && !selection.active()) row.setSelected(true);
             holder.cancel();
             if (checked) return;
             var preview = manager.preview(tab);
@@ -208,7 +228,7 @@ final class IntruderSessionsSheet extends BottomSheetDialog {
 
         private void moveAction(Holder holder, int id, int label, int delta, boolean enabled) {
             ViewCompat.removeAccessibilityAction(holder.itemView, id);
-            if (enabled)
+            if (enabled && !selection.active())
                 ViewCompat.replaceAccessibilityAction(
                         holder.itemView,
                         new AccessibilityActionCompat(id, getContext().getString(label)),

@@ -150,6 +150,9 @@
     <item name="sitemap_search" type="id"/>
     <item name="sitemap_tree" type="id"/>
     <item name="sitemap_requests" type="id"/>
+    <item name="sitemap_selection_bar" type="id"/>
+    <item name="sitemap_selection_count" type="id"/>
+    <item name="sitemap_selection_cancel" type="id"/>
     <item name="sitemap_remove" type="id"/>
     <item name="browser_console_menu" type="id"/>
     <item name="console_screen" type="id"/>
@@ -237,4 +240,11 @@
     <item type="id" name="ca_copy_fingerprint"/>
     <item type="id" name="ca_reload"/>
     <item type="id" name="proxy_address_warning"/>
+    <item type="id" name="selection_all" />
+    <item type="id" name="selection_delete" />
+    <item type="id" name="selection_toolbar" />
+    <item type="id" name="sitemap_select_all" />
+    <item type="id" name="history_select_all" />
+    <item type="id" name="selection_foreground" />
+    <item type="id" name="browser_hub_heading" />
 </resources>

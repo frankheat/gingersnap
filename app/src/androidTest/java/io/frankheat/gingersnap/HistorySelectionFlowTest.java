@@ -117,6 +117,27 @@ public class HistorySelectionFlowTest {
     }
 
     @Test
+    public void selectAllThenExcludeOne() throws Exception {
+        select(0);
+        scenario.onActivity(a -> a.findViewById(R.id.history_select_all).performClick());
+        await(() -> read(this::count).equals("3 selected"));
+        scenario.onActivity(
+                a -> {
+                    var all = a.findViewById(R.id.history_select_all);
+                    assertEquals(a.getString(R.string.selection_none), all.getContentDescription());
+                    all.performClick();
+                    assertFalse(all.isShown());
+                });
+        select(0);
+        scenario.onActivity(a -> a.findViewById(R.id.history_select_all).performClick());
+        await(() -> read(this::count).equals("3 selected"));
+        scenario.onActivity(a -> card(a, 1).performClick());
+        scenario.onActivity(a -> assertEquals("2 selected", count(a)));
+        delete();
+        await(() -> session.historyCount == 1);
+    }
+
+    @Test
     public void visibleCardHasOnlyOneNativeClickAndLongPressDispatch() {
         scenario.onActivity(
                 a -> {

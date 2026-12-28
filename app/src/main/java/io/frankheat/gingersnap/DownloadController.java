@@ -571,11 +571,18 @@ final class DownloadController {
     }
 
     void delete(String id) {
-        cancel(id);
-        context.getSystemService(android.app.NotificationManager.class).cancel("download:" + id, 3);
-        store.delete(id);
-        file(id).delete();
-        part(id).delete();
+        deleteMany(java.util.Set.of(id));
+    }
+
+    void deleteMany(java.util.Set<String> ids) {
+        for (String id : ids) {
+            cancel(id);
+            context.getSystemService(android.app.NotificationManager.class)
+                    .cancel("download:" + id, 3);
+            store.delete(id);
+            file(id).delete();
+            part(id).delete();
+        }
         reload();
     }
 

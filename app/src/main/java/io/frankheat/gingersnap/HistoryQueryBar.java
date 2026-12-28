@@ -14,6 +14,16 @@ final class HistoryQueryBar extends HorizontalScrollView {
     private final Consumer<HistoryQuery> apply;
     private final Runnable edit, sort;
     private HistoryQuery shown;
+    private boolean locked;
+
+    void lock(boolean value) {
+        locked = value;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            var chip = (Chip) row.getChildAt(i);
+            chip.setEnabled(!locked);
+            chip.setCloseIconVisible(!locked);
+        }
+    }
 
     HistoryQueryBar(Context context, Consumer<HistoryQuery> apply, Runnable edit, Runnable sort) {
         super(context);
@@ -160,11 +170,18 @@ final class HistoryQueryBar extends HorizontalScrollView {
         chip.setMaxWidth(Math.round(240 * getResources().getDisplayMetrics().density));
         chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
         chip.setCloseIconResource(R.drawable.ic_close);
-        chip.setCloseIconVisible(true);
+        chip.setCloseIconVisible(!locked);
+        chip.setEnabled(!locked);
         chip.setCloseIconContentDescription(
                 getContext().getString(R.string.ux_remove_criterion, label));
-        chip.setOnClickListener(v -> click.run());
-        chip.setOnCloseIconClickListener(v -> remove.run());
+        chip.setOnClickListener(
+                v -> {
+                    if (!locked) click.run();
+                });
+        chip.setOnCloseIconClickListener(
+                v -> {
+                    if (!locked) remove.run();
+                });
         var params = new LinearLayout.LayoutParams(-2, -2);
         params.setMarginEnd(Math.round(8 * getResources().getDisplayMetrics().density));
         row.addView(chip, params);

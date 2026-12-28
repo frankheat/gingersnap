@@ -27,6 +27,7 @@ final class BrowserStorageView extends LinearLayout {
     private final MaterialTextView state;
     private final MaterialButton add, options;
     private final RecyclerView list;
+    private final MultiSelection<BrowserPageStorage.Entry> selection;
     private final Entries adapter = new Entries();
     private List<BrowserPageStorage.Entry> entries = List.of();
     private AlertDialog editor, confirmation;
@@ -94,6 +95,14 @@ final class BrowserStorageView extends LinearLayout {
         list.setLayoutManager(new LinearLayoutManager(context));
         list.setItemAnimator(null);
         list.setAdapter(adapter);
+        selection =
+                new MultiSelection<>(
+                        body,
+                        controls,
+                        () -> adapter.values,
+                        this::deleteSelected,
+                        this::refreshSelection,
+                        false);
         body.addView(list, new LayoutParams(-1, 0, 1));
         search.addTextChangedListener(
                 new TextWatcher() {
@@ -125,6 +134,35 @@ final class BrowserStorageView extends LinearLayout {
         if (storage != null && storage.frames != null) storage.frames.observe(frameObserver);
         contextState = contextState();
         load();
+    }
+
+    boolean selecting() {
+        return selection.active();
+    }
+
+    void useHeader(com.google.android.material.appbar.MaterialToolbar heading) {
+        selection.useHeader(heading);
+    }
+
+    private void refreshSelection() {
+        if (selection.active()) {
+            search.clearFocus();
+            getContext()
+                    .getSystemService(android.view.inputmethod.InputMethodManager.class)
+                    .hideSoftInputFromWindow(search.getWindowToken(), 0);
+            compactKeyboard(false);
+        }
+        search.setEnabled(!selection.active());
+        add.setVisibility(selection.active() ? GONE : VISIBLE);
+        options.setVisibility(selection.active() ? GONE : VISIBLE);
+        contextPicker.lock(selection.active());
+        updateTabs();
+        MultiSelection.rebind(list);
+    }
+
+    private void updateTabs() {
+        for (int i = 0; i < tabs.getTabCount(); i++)
+            tabs.getTabAt(i).view.setEnabled(!busy && !selection.active());
     }
 
     private void selectFrame(BrowserFrames.Frame frame) {
@@ -163,7 +201,7 @@ final class BrowserStorageView extends LinearLayout {
         busy = value;
         add.setEnabled(!value && writable());
         options.setEnabled(!value && storage != null);
-        for (int i = 0; i < tabs.getTabCount(); i++) tabs.getTabAt(i).view.setEnabled(!value);
+        updateTabs();
     }
 
     private void load() {
@@ -171,6 +209,7 @@ final class BrowserStorageView extends LinearLayout {
     }
 
     private void load(boolean clearSearch) {
+        selection.clear();
         busy(true);
         if (clearSearch && search.length() != 0) search.setText("");
         long request = ++generation;
@@ -213,6 +252,7 @@ final class BrowserStorageView extends LinearLayout {
                         || entry.attributes().toLowerCase(Locale.ROOT).contains(query))
                     found.add(entry);
         }
+        selection.retain(found);
         adapter.submit(found);
         if (storage == null) {
             state.setText(R.string.storage_no_page);
@@ -254,6 +294,19 @@ final class BrowserStorageView extends LinearLayout {
                             return true;
                         });
         menu.show();
+    }
+
+    private void deleteSelected(java.util.Set<BrowserPageStorage.Entry> ids) {
+        if (!writable() || busy || disposed) return;
+        selection.confirm(
+                ids,
+                "Delete the selected items from "
+                        + tabs.getTabAt(kind.ordinal()).getText()
+                        + " for "
+                        + storage.origin
+                        + "?",
+                R.string.projects_delete,
+                () -> change(storage.deleteMany(kind, ids)));
     }
 
     private void confirm(BrowserPageStorage.Entry entry) {
@@ -592,6 +645,7 @@ final class BrowserStorageView extends LinearLayout {
     }
 
     void compactKeyboard(boolean compact) {
+        compact = compact && !selection.active();
         contextPicker.setVisibility(compact ? GONE : VISIBLE);
         tabs.setVisibility(compact ? GONE : VISIBLE);
     }
@@ -653,7 +707,8 @@ final class BrowserStorageView extends LinearLayout {
                             : preview(entry.value()));
             holder.attributes.setText(entry.attributes());
             holder.attributes.setVisibility(entry.attributes().isEmpty() ? GONE : VISIBLE);
-            holder.itemView.setOnClickListener(v -> edit(entry));
+            selection.bind(holder.itemView, entry, v -> edit(entry), holder.more);
+            if (!writable() || busy) holder.itemView.setOnLongClickListener(null);
             holder.more.setEnabled(writable());
             holder.more.setContentDescription(
                     getContext().getString(R.string.storage_item_options, entry.name()));
@@ -688,11 +743,13 @@ final class BrowserStorageView extends LinearLayout {
             super(new LinearLayout(getContext()));
             LinearLayout row = (LinearLayout) itemView;
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(4), dp(14), 0, dp(14));
+            row.setPadding(dp(16), dp(12), dp(4), dp(12));
             row.setBackground(ExpressiveUi.rowRipple(row));
             row.setClickable(true);
             row.setFocusable(true);
-            row.setLayoutParams(new RecyclerView.LayoutParams(-1, -2));
+            var params = new RecyclerView.LayoutParams(-1, -2);
+            params.bottomMargin = dp(8);
+            row.setLayoutParams(params);
             LinearLayout text = column(0);
             row.addView(text, new LayoutParams(0, -2, 1));
             name = text("", 16);

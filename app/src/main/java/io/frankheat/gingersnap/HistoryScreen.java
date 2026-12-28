@@ -58,11 +58,12 @@ final class HistoryScreen {
     private HistoryCardsAdapter historyAdapter;
     private HistoryQuery historyQuery;
     private TextInputEditText filter;
-    private MaterialTextView historyClearStatus, historySelectionCount;
+    private MaterialTextView historyClearStatus;
     private EmptyStateView historyEmpty;
-    private MaterialButton historySearchClear, historyFilterAction, historyDeleteSelected;
+    private MaterialButton historySearchClear, historyFilterAction;
     private HistoryQueryBar historyQueryBar;
-    private LinearLayout historySearchRow, historySelectionBar;
+    private LinearLayout historySearchRow;
+    private ToolSelectionBar historySelectionBar;
     private final HistorySelectionState selection = new HistorySelectionState();
     private java.util.concurrent.CompletableFuture<Session.HistoryClearResult> observedHistoryClear;
     private HistoryQuery displayedHistoryQuery;
@@ -154,6 +155,8 @@ final class HistoryScreen {
     }
 
     void saveState(android.os.Bundle state) {
+        // Keep large selections out of Android's saved-state transaction.
+        if (selection.size() > 1000) return;
         state.putString("history_selection_owner", selection.owner());
         state.putStringArrayList("history_selection_ids", new ArrayList<>(selection.ids()));
     }
@@ -212,33 +215,13 @@ final class HistoryScreen {
         searchRow.addView(options, optionsParams);
         options.setOnClickListener(v -> showOptions(options));
         page.addView(searchRow);
-        historySelectionBar = widgets.row();
-        historySelectionBar.setId(R.id.history_selection_bar);
-        historySelectionBar.setVisibility(View.GONE);
-        MaterialButton cancelSelection =
-                widgets.iconButton(
-                        getString(R.string.history_selection_cancel),
-                        R.drawable.ic_close,
-                        this::clearSelection);
-        cancelSelection.setId(R.id.history_selection_cancel);
-        historySelectionBar.addView(
-                cancelSelection, new LinearLayout.LayoutParams(widgets.dp(48), widgets.dp(48)));
-        historySelectionCount = widgets.text("", 16, true);
-        historySelectionCount.setId(R.id.history_selection_count);
-        historySelectionCount.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        historySelectionCount.setPadding(widgets.dp(8), 0, widgets.dp(8), 0);
-        historySelectionBar.addView(
-                historySelectionCount, new LinearLayout.LayoutParams(0, widgets.dp(48), 1));
-        historySelectionCount.setGravity(Gravity.CENTER_VERTICAL);
-        historyDeleteSelected =
-                widgets.iconButton(
-                        getString(R.string.history_delete_selected),
-                        R.drawable.ic_delete,
+        historySelectionBar =
+                new ToolSelectionBar(
+                        context,
+                        ToolSelectionBar.Source.HISTORY,
+                        this::clearSelection,
+                        this::selectAll,
                         this::confirmDeleteSelection);
-        historyDeleteSelected.setId(R.id.history_delete_selected);
-        historySelectionBar.addView(
-                historyDeleteSelected,
-                new LinearLayout.LayoutParams(widgets.dp(48), widgets.dp(48)));
         page.addView(historySelectionBar);
         historyQueryBar =
                 new HistoryQueryBar(
@@ -332,13 +315,60 @@ final class HistoryScreen {
         renderSelection();
     }
 
+    private int selectionRevision;
+    private boolean allSelected;
+
+    private boolean coversResults() {
+        if (selection.isEmpty()) return false;
+        var page = session.historySnapshot();
+        if (page.hasMore()) return selection.size() == page.total();
+        if (page.items().isEmpty()) return false;
+        for (var item : page.items()) {
+            if (!selection.contains(item.id())
+                    && !item.state().equals("Pending")
+                    && !item.state().equals("In progress")) return false;
+        }
+        return true;
+    }
+
+    private void selectAll() {
+        if (allSelected) {
+            clearSelection();
+            return;
+        }
+        String owner = selection.owner();
+        var query = session.historySnapshot().query();
+        int request = ++selectionRevision;
+        session.selectableHistory(owner)
+                .whenCompleteAsync(
+                        (ids, failure) -> {
+                            if (disposed
+                                    || !query.equals(session.historySnapshot().query())
+                                    || request != selectionRevision
+                                    || !owner.equals(session.projectId())) return;
+                            if (failure != null) {
+                                message("Could not select requests");
+                                return;
+                            }
+                            selection.restore(owner, owner, ids);
+                            renderSelection(true);
+                        },
+                        main::post);
+    }
+
     private void renderSelection() {
+        renderSelection(false);
+    }
+
+    private void renderSelection(boolean selectedSnapshot) {
+        selectionRevision++;
         if (historySelectionBar == null) return;
         boolean active = !selection.isEmpty();
-        historySearchRow.setVisibility(active ? View.GONE : View.VISIBLE);
-        historySelectionBar.setVisibility(active ? View.VISIBLE : View.GONE);
-        historySelectionCount.setText(getString(R.string.history_selected_count, selection.size()));
-        historyDeleteSelected.setEnabled(session.historyClearProgress() == null);
+        // A new capture must not change the meaning of the next tap after selecting a snapshot.
+        allSelected = active && (selectedSnapshot || coversResults());
+        historySelectionBar.render(historySearchRow, selection.size(), allSelected);
+        historyQueryBar.lock(active);
+        historySelectionBar.setRemovalEnabled(session.historyClearProgress() == null);
         if (historyAdapter != null)
             historyAdapter.notifyItemRangeChanged(0, historyAdapter.getItemCount(), "selection");
     }
@@ -351,7 +381,10 @@ final class HistoryScreen {
                 || session.historyClearProgress() != null) return;
         own(new MaterialAlertDialogBuilder(context)
                         .setTitle(R.string.history_delete_title)
-                        .setMessage(getString(R.string.history_delete_confirmation))
+                        .setMessage(
+                                getString(R.string.history_selected_count, ids.size())
+                                        + ". "
+                                        + getString(R.string.history_delete_confirmation))
                         .setNegativeButton(R.string.ui_cancel, null)
                         .setPositiveButton(
                                 R.string.projects_delete,
@@ -372,6 +405,7 @@ final class HistoryScreen {
     }
 
     private void applyQuery(HistoryQuery query) {
+        if (hasSelection()) clearSelection();
         historyQuery = query;
         preferences.setHistoryQuery(query);
         session.queryHistory(query.withText(filter.getText().toString()));
@@ -527,8 +561,8 @@ final class HistoryScreen {
     void render() {
         if (disposed) return;
         if (selection.sync(session.projectId())) renderSelection();
-        if (historyDeleteSelected != null)
-            historyDeleteSelected.setEnabled(session.historyClearProgress() == null);
+        if (historySelectionBar != null)
+            historySelectionBar.setRemovalEnabled(session.historyClearProgress() == null);
         if (historyAdapter == null || !actions.active() || session.projectId().isEmpty()) return;
         String query = filter.getText().toString();
         historySearchClear.setVisibility(query.isEmpty() ? View.GONE : View.VISIBLE);

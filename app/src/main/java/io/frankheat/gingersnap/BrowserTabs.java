@@ -457,6 +457,18 @@ final class BrowserTabs {
         return removed.thenRunAsync(manager::flush);
     }
 
+    void closeSelected(java.util.Set<String> ids) {
+        for (Tab t : java.util.List.copyOf(tabs)) {
+            if (ids.contains(t.id) && !t.id.equals(selected)) {
+                previews.remove(t);
+                destroy(t);
+                tabs.remove(t);
+            }
+        }
+        if (ids.contains(selected)) close(selected);
+        else listener.changed(true);
+    }
+
     void close(String id) {
         Tab tab = find(id);
         if (tab == null) return;

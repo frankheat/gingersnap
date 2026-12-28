@@ -16,6 +16,13 @@ record SitemapNode(String origin, String path, boolean branch, long requests) {
         return trimmed.substring(trimmed.lastIndexOf('/') + 1) + (branch ? "/" : "");
     }
 
+    boolean covers(SitemapNode other) {
+        return origin.equals(other.origin())
+                && (path.isEmpty()
+                        || path.equals(other.path())
+                        || branch && other.path().startsWith(path));
+    }
+
     HistoryQuery query() {
         return HistoryQuery.builder().node(origin, path, branch).sitemapOnly().build();
     }

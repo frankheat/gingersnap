@@ -288,6 +288,70 @@ public class MatchReplaceFlowTest {
     }
 
     @Test
+    public void disableSelectedRulesAndDeleteTogether() throws Exception {
+        Rule first = replace();
+        session.saveMatchReplace(
+                        session.projectId(),
+                        List.of(
+                                first,
+                                new Rule(
+                                        "other",
+                                        "Other",
+                                        true,
+                                        first.tools(),
+                                        first.direction(),
+                                        first.location(),
+                                        first.field(),
+                                        first.operation(),
+                                        first.headerName(),
+                                        first.match(),
+                                        first.replacement(),
+                                        first.caseSensitive(),
+                                        first.inScope())))
+                .get();
+        scenario = ActivityScenario.launch(MainActivity.class);
+        open();
+        awaitReady();
+        for (boolean deleting : new boolean[] {false, true}) {
+            scenario.onActivity(
+                    a -> {
+                        View toggle =
+                                window("mr_enabled:test-rule")
+                                        .findViewWithTag("mr_enabled:test-rule");
+                        assertTrue(
+                                ((android.view.ViewGroup) toggle.getParent())
+                                        .getChildAt(1)
+                                        .performLongClick());
+                    });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(
+                    a -> {
+                        com.google.android.material.appbar.MaterialToolbar bar =
+                                window("mr_enabled:test-rule").findViewById(R.id.selection_toolbar);
+                        assertFalse(window("mr_add").findViewWithTag("mr_add").isShown());
+                        var row =
+                                (android.view.ViewGroup)
+                                        window("mr_enabled:test-rule")
+                                                .findViewWithTag("mr_enabled:test-rule")
+                                                .getParent();
+                        assertTrue(row.getChildAt(1).isSelected());
+                        assertEquals(row.getWidth(), row.getChildAt(1).getWidth());
+                        bar.findViewById(R.id.selection_all).performClick();
+                        if (deleting) bar.findViewById(R.id.selection_delete).performClick();
+                        else bar.showOverflowMenu();
+                    });
+            if (deleting) {
+                RepeaterUi.click("Delete");
+                await(() -> session.matchReplace().rules.isEmpty());
+            } else {
+                RepeaterUi.click("Disable selected");
+                await(() -> session.matchReplace().rules.stream().noneMatch(r -> r.enabled()));
+                awaitReady();
+            }
+        }
+    }
+
+    @Test
     public void togglesOrderingAndDeletionApplyWithoutAnExtraSave() throws Exception {
         Rule first = replace();
         Rule second =
@@ -558,7 +622,7 @@ public class MatchReplaceFlowTest {
             origin.setSoTimeout(10000);
             for (int attempt = 0; attempt < 3; attempt++) {
                 boolean enabled = attempt != 2;
-                String value = attempt == 1 ? "XMLHttpRequest" : "io.frankheat.gingersnap";
+                String value = attempt == 1 ? "XMLHttpRequest" : BuildConfig.APPLICATION_ID;
                 session.saveMatchReplace(
                                 session.projectId(), List.of(privacyHeaderRule().enabled(enabled)))
                         .get();
@@ -604,7 +668,7 @@ public class MatchReplaceFlowTest {
                         });
                 Head head = received.get(12, TimeUnit.SECONDS);
                 assertEquals(
-                        enabled && value.equals("io.frankheat.gingersnap") ? "" : value,
+                        enabled && value.equals(BuildConfig.APPLICATION_ID) ? "" : value,
                         head.get("X-Requested-With"));
                 await(
                         () ->
@@ -626,7 +690,7 @@ public class MatchReplaceFlowTest {
                     exchange = session.exchange(session.projectId(), exchange.id()).get();
                     assertNotNull(exchange.originalRequest());
                     assertEquals(
-                            "io.frankheat.gingersnap",
+                            BuildConfig.APPLICATION_ID,
                             header(exchange.originalRequest().headers(), "X-Requested-With"));
                     assertEquals("", header(exchange.request().headers(), "X-Requested-With"));
                 }

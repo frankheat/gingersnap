@@ -38,10 +38,10 @@ public final class Session implements ProxyEngine.Listener {
         return historyEpoch;
     }
 
-    CompletableFuture<Integer> removeSitemap(String owner, SitemapNode node) {
+    CompletableFuture<Integer> removeSitemap(String owner, List<SitemapNode> nodes) {
         return submit(
                 () -> {
-                    int removed = sitemapStore().remove(owner, node);
+                    int removed = sitemapStore().remove(owner, nodes);
                     historyEpoch++;
                     reloadProjects();
                     changed();
@@ -729,11 +729,15 @@ public final class Session implements ProxyEngine.Listener {
     }
 
     CompletableFuture<NotesStore.Note> deleteNote(String owner, String id) {
+        return deleteNotes(owner, java.util.Set.of(id));
+    }
+
+    CompletableFuture<NotesStore.Note> deleteNotes(String owner, java.util.Set<String> ids) {
         return submit(
                 () -> {
                     StorageGuard.requireWritable();
-                    var next = new NotesStore(store).delete(owner, id);
-                    unsavedNotes.remove(noteKey(owner, id));
+                    var next = new NotesStore(store).delete(owner, ids);
+                    for (String id : ids) unsavedNotes.remove(noteKey(owner, id));
                     return next;
                 });
     }
@@ -962,6 +966,11 @@ public final class Session implements ProxyEngine.Listener {
 
     public void searchHistory(String text) {
         historyFeed.search(text);
+    }
+
+    CompletableFuture<Set<String>> selectableHistory(String owner) {
+        var query = historyFeed.query();
+        return submit(() -> store.selectableIds(owner, query));
     }
 
     void queryHistory(HistoryQuery query) {

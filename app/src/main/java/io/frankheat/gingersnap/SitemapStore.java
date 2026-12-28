@@ -118,18 +118,26 @@ final class SitemapStore {
     }
 
     int remove(String owner, SitemapNode node) {
-        HistoryQuery.Sql scope = node.query().sql(owner, null);
+        return remove(owner, List.of(node));
+    }
+
+    int remove(String owner, List<SitemapNode> nodes) {
         SQLiteDatabase db = store.getWritableDatabase();
         db.beginTransaction();
         try {
             ContentValues value = new ContentValues();
             value.put("sitemap_visible", 0);
-            int removed =
-                    db.update(
-                            "history",
-                            value,
-                            scope.where(),
-                            scope.arguments().toArray(new String[0]));
+            // Each query only matches visible rows, so overlapping branches count once.
+            int removed = 0;
+            for (SitemapNode node : nodes) {
+                HistoryQuery.Sql scope = node.query().sql(owner, null);
+                removed +=
+                        db.update(
+                                "history",
+                                value,
+                                scope.where(),
+                                scope.arguments().toArray(new String[0]));
+            }
             if (removed > 0)
                 db.execSQL(
                         "UPDATE projects SET revision=revision+1,updated=? WHERE id=?",

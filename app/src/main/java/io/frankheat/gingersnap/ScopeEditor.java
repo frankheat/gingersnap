@@ -30,6 +30,42 @@ final class ScopeEditor {
     private TextView error;
     private boolean saving;
 
+    private record Target(boolean out, String name) {}
+
+    private MultiSelection<Target> selection;
+    private final List<View> adds = new ArrayList<>();
+
+    private List<Target> targets() {
+        List<Target> all = new ArrayList<>();
+        for (String name : included) all.add(new Target(false, name));
+        for (String name : excluded) all.add(new Target(true, name));
+        return all;
+    }
+
+    private void refreshSelection() {
+        undo.dismiss();
+        for (View add : adds) add.setVisibility(selection.active() ? View.INVISIBLE : View.VISIBLE);
+        inList.setTag(null);
+        outList.setTag(null);
+        render();
+    }
+
+    private void removeSelected(java.util.Set<Target> ids) {
+        if (saving) return;
+        var next =
+                new ScopeRules(
+                        included.stream().filter(s -> !ids.contains(new Target(false, s))).toList(),
+                        excluded.stream().filter(s -> !ids.contains(new Target(true, s))).toList());
+        String message = "Remove the selected targets?";
+        if (!included.isEmpty() && next.included.isEmpty())
+            message +=
+                    " All non-excluded hosts will be in scope for interception and active rules.";
+        else if (next.excluded.size() < excluded.size())
+            message +=
+                    " This may bring additional traffic into scope for interception and active rules.";
+        selection.confirm(ids, message, R.string.browser_remove, () -> persist(next, true));
+    }
+
     ScopeEditor(Context context, Session session, android.os.Bundle restored) {
         this.context = context;
         this.session = session;
@@ -99,6 +135,15 @@ final class ScopeEditor {
                 });
         root.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(56)));
         AdaptiveLayout.readable(root, toolbar);
+        selection =
+                new MultiSelection<>(
+                        root,
+                        toolbar,
+                        this::targets,
+                        this::removeSelected,
+                        this::refreshSelection,
+                        false);
+        AdaptiveLayout.readable(root, selection.bar);
         ScrollView scroll = new ScrollView(context);
         LinearLayout content = column();
         content.setPadding(dp(20), dp(12), dp(20), dp(24));
@@ -159,6 +204,7 @@ final class ScopeEditor {
                                 context, R.style.ThemeOverlay_Gingersnap_TextButton));
         add.setText(R.string.scope_add);
         add.setIconResource(R.drawable.ic_add);
+        adds.add(add);
         add.setTag(values == included ? "scope:add:in" : "scope:add:out");
         add.setOnClickListener(
                 v -> {
@@ -192,11 +238,10 @@ final class ScopeEditor {
             value.setText(values.get(i));
             value.setMaxLines(2);
             value.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            value.setPadding(0, dp(12), dp(8), dp(12));
-            value.setOnClickListener(
-                    v -> {
-                        if (!saving) edit(values, index);
-                    });
+            value.setPadding(dp(16), dp(12), dp(16), dp(12));
+            value.setMinHeight(dp(48));
+            value.setGravity(Gravity.CENTER_VERTICAL);
+
             row.addView(value, new LinearLayout.LayoutParams(0, -2, 1));
             var remove =
                     new MaterialButton(
@@ -216,8 +261,17 @@ final class ScopeEditor {
                             change(values, next, true);
                         }
                     });
+            selection.bindExpanded(
+                    value,
+                    new Target(values == excluded, values.get(i)),
+                    v -> {
+                        if (!saving) edit(values, index);
+                    },
+                    remove);
             row.addView(remove, new LinearLayout.LayoutParams(dp(48), dp(48)));
-            list.addView(row);
+            var params = new LinearLayout.LayoutParams(-1, -2);
+            params.bottomMargin = dp(8);
+            list.addView(row, params);
         }
     }
 
@@ -326,12 +380,16 @@ final class ScopeEditor {
     }
 
     private void persist(List<String> values, List<String> next, boolean removal) {
-        undo.dismiss();
-        var previous = List.copyOf(values);
-        var rules =
+        persist(
                 values == included
                         ? new ScopeRules(next, excluded)
-                        : new ScopeRules(included, next);
+                        : new ScopeRules(included, next),
+                removal);
+    }
+
+    private void persist(ScopeRules rules, boolean removal) {
+        undo.dismiss();
+        var previous = new ScopeRules(included, excluded);
         var editor = prompt;
         if (editor != null) {
             editor.setCancelable(false);
@@ -367,14 +425,48 @@ final class ScopeEditor {
                                                 return;
                                             }
                                             if (editor != null) editor.dismiss();
-                                            values.clear();
-                                            values.addAll(next);
+                                            included.clear();
+                                            included.addAll(rules.included);
+                                            excluded.clear();
+                                            excluded.addAll(rules.excluded);
                                             render();
                                             if (removal)
                                                 undo.show(
                                                         inList,
-                                                        "Target removed",
-                                                        () -> change(values, previous, false));
+                                                        previous.included.size()
+                                                                                + previous.excluded
+                                                                                        .size()
+                                                                                - included.size()
+                                                                                - excluded.size()
+                                                                        == 1
+                                                                ? "Target removed"
+                                                                : "Targets removed",
+                                                        () -> {
+                                                            if (saving || !showing()) return;
+                                                            if (!included.isEmpty()
+                                                                    && !included.containsAll(
+                                                                            previous.included))
+                                                                warning =
+                                                                        new MaterialAlertDialogBuilder(
+                                                                                        context)
+                                                                                .setTitle(
+                                                                                        "Expand scope?")
+                                                                                .setMessage(
+                                                                                        "Restoring targets may bring additional traffic into scope for interception and active rules.")
+                                                                                .setNegativeButton(
+                                                                                        R.string
+                                                                                                .ui_cancel,
+                                                                                        null)
+                                                                                .setPositiveButton(
+                                                                                        R.string
+                                                                                                .settings_apply,
+                                                                                        (d, w) ->
+                                                                                                persist(
+                                                                                                        previous,
+                                                                                                        false))
+                                                                                .show();
+                                                            else persist(previous, false);
+                                                        });
                                         }));
     }
 }

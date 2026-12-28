@@ -24,6 +24,7 @@ final class DownloadsView extends LinearLayout {
     private final Actions actions;
     private final RecyclerView list;
     private final MaterialTextView empty;
+    private final MultiSelection<String> selection;
     private final Adapter adapter = new Adapter();
     private List<DownloadStore.Item> items = List.of();
     private final Runnable observer = this::refresh;
@@ -46,6 +47,15 @@ final class DownloadsView extends LinearLayout {
         list.setId(R.id.downloads_list);
         list.setLayoutManager(new LinearLayoutManager(context));
         list.setAdapter(adapter);
+        selection =
+                new MultiSelection<>(
+                        this,
+                        help,
+                        this::ids,
+                        this::deleteSelected,
+                        () -> MultiSelection.rebind(list),
+                        false);
+        selection.hideDuringSelection(list, help);
         list.setItemAnimator(null);
         frame.addView(list);
         empty = text("No downloads yet", 18);
@@ -53,6 +63,10 @@ final class DownloadsView extends LinearLayout {
         frame.addView(empty, new FrameLayout.LayoutParams(-1, -1));
         empty.setVisibility(VISIBLE);
         refresh();
+    }
+
+    void useHeader(com.google.android.material.appbar.MaterialToolbar heading) {
+        selection.useHeader(heading);
     }
 
     protected void onAttachedToWindow() {
@@ -64,6 +78,18 @@ final class DownloadsView extends LinearLayout {
     protected void onDetachedFromWindow() {
         controller.remove(observer);
         super.onDetachedFromWindow();
+    }
+
+    private List<String> ids() {
+        return items.stream().map(i -> i.id()).toList();
+    }
+
+    private void deleteSelected(java.util.Set<String> ids) {
+        selection.confirm(
+                ids,
+                "Cancel active downloads in the selection and delete the selected files from Gingersnap? Copies saved elsewhere will remain.",
+                R.string.projects_delete,
+                () -> Session.get(getContext()).io.execute(() -> controller.deleteMany(ids)));
     }
 
     private void refresh() {
@@ -90,6 +116,7 @@ final class DownloadsView extends LinearLayout {
                         });
         items = next;
         changes.dispatchUpdatesTo(adapter);
+        if (selection.active()) selection.retain(ids());
         empty.setVisibility(items.isEmpty() ? VISIBLE : GONE);
     }
 
@@ -223,11 +250,14 @@ final class DownloadsView extends LinearLayout {
             h.more.setContentDescription("Download options: " + item.name());
             h.more.setTag("download:" + item.id());
             h.more.setOnClickListener(v -> options(h.more, item));
-            h.itemView.setOnClickListener(
+            selection.bind(
+                    h.itemView,
+                    item.id(),
                     v -> {
                         if (item.state().equals("Completed")) open(item, false);
                         else options(h.more, item);
-                    });
+                    },
+                    h.more);
             h.error.setText(item.error());
             h.error.setVisibility(item.error().isBlank() ? GONE : VISIBLE);
             h.progress.setVisibility(item.active() ? VISIBLE : GONE);

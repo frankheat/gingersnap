@@ -125,7 +125,8 @@ public class ListUpdateFlowTest {
                                         () -> {},
                                         id -> {},
                                         (id, v) -> {},
-                                        model::move);
+                                        model::move,
+                                        ids -> {});
                         try {
                             sheet.show();
                             RecyclerView list = sheet.findViewById(R.id.repeater_sessions_list);

@@ -196,6 +196,28 @@ public class SitemapStoreTest {
     }
 
     @Test
+    public void batchRemovalCountsOverlappingEntriesOnceAndPreservesHistory() throws Exception {
+        String origin = "https://batch.example";
+        String other = "https://other.example";
+        history.save("default", fixture("child", origin + "/dir/a"));
+        history.save("default", fixture("sibling", origin + "/dir/b"));
+        history.save("default", fixture("keep", origin + "/directory"));
+        history.save("default", fixture("other", other + "/dir/a"));
+        var selection =
+                List.of(
+                        node(origin, "/dir/", true),
+                        node(origin, "/dir/a", false),
+                        node(other, "", true));
+        assertEquals(3, sitemap.remove("default", selection));
+        assertEquals(0, sitemap.remove("default", selection));
+        assertEquals(4, history.count("default", ""));
+        assertEquals(
+                List.of(node(origin, "/directory", false).key()),
+                nodes(node(origin, "", true)).stream().map(SitemapNode::key).toList());
+        assertEquals(1, nodes(null).size());
+    }
+
+    @Test
     public void removalPersistsButHistoryAndLateUpdatesRemainIntact() throws Exception {
         var parent = node("https://remove.example", "/ddm/", true);
         var root = node("https://remove.example", "", true);
@@ -291,6 +313,9 @@ public class SitemapStoreTest {
             db.execSQL("DROP INDEX history_project_origin_time");
             db.execSQL("ALTER TABLE history RENAME COLUMN origin TO previous_origin");
             db.execSQL("ALTER TABLE history RENAME COLUMN sitemap_visible TO previous_visibility");
+            // The version 9 fixture predates the notes tables introduced in version 17.
+            db.execSQL("DROP TABLE notes_current");
+            db.execSQL("DROP TABLE notes");
             db.setVersion(9);
         }
         history = new HistoryStore(context, name);

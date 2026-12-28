@@ -203,6 +203,107 @@ public class BrowserHistoryGroupsTest {
     }
 
     @Test
+    public void bookmarksSelectAllIncludesFilteredRowsBeyondFirstPage() throws Exception {
+        var db = library.getWritableDatabase();
+        for (int i = 0; i < 102; i++)
+            db.execSQL(
+                    "INSERT INTO bookmarks(url,title,time) VALUES(?,?,?)",
+                    new Object[] {
+                        "https://fixture.example/" + i, i == 0 ? "Keep" : "Match " + i, i
+                    });
+        showHistory();
+        scenario.onActivity(a -> hub.show(BrowserHub.Screen.BOOKMARKS));
+        scenario.onActivity(a -> ((TextView) field("search")).setText("Match"));
+        await(
+                () ->
+                        read(
+                                () ->
+                                        list().getAdapter().getItemCount() == 100
+                                                && list().findViewHolderForAdapterPosition(0)
+                                                        != null));
+        scenario.onActivity(
+                a -> assertTrue(((ViewGroup) visit(0)).getChildAt(1).performLongClick()));
+        await(() -> read(() -> dialog().findViewById(R.id.selection_all) != null));
+        scenario.onActivity(a -> dialog().findViewById(R.id.selection_all).performClick());
+        await(
+                () ->
+                        read(
+                                () ->
+                                        dialog().getWindow()
+                                                                .getDecorView()
+                                                                .findViewById(
+                                                                        R.id.browser_history_clear)
+                                                        != null
+                                                && ((com.google.android.material.appbar
+                                                                        .MaterialToolbar)
+                                                                dialog().findViewById(
+                                                                                R.id
+                                                                                        .browser_history_clear)
+                                                                        .getParent()
+                                                                        .getParent())
+                                                        .getTitle()
+                                                        .toString()
+                                                        .equals("101 selected")));
+        scenario.onActivity(
+                a -> {
+                    View all = dialog().findViewById(R.id.selection_all);
+                    assertEquals(a.getString(R.string.selection_none), all.getContentDescription());
+                    all.performClick();
+                });
+        await(() -> read(() -> !visit(0).isSelected()));
+        scenario.onActivity(
+                a -> assertTrue(((ViewGroup) visit(0)).getChildAt(1).performLongClick()));
+        await(() -> read(() -> dialog().findViewById(R.id.selection_all) != null));
+        scenario.onActivity(a -> dialog().findViewById(R.id.selection_all).performClick());
+        await(
+                () ->
+                        read(
+                                () ->
+                                        context.getString(R.string.selection_none)
+                                                .equals(
+                                                        dialog().findViewById(R.id.selection_all)
+                                                                .getContentDescription())));
+        scenario.onActivity(a -> dialog().findViewById(R.id.browser_history_clear).performClick());
+        RepeaterUi.click(context.getString(R.string.browser_remove));
+        await(() -> read(() -> list().getAdapter().getItemCount() == 0));
+        var page = library.page(BrowserLibrary.Kind.BOOKMARKS, "", 10).get(5, TimeUnit.SECONDS);
+        assertEquals(1, page.total());
+        assertEquals("Keep", page.entries().get(0).title());
+    }
+
+    @Test
+    public void selectionRestoresFilteredLastPageAndScroll() throws Exception {
+        var db = library.getWritableDatabase();
+        for (int i = 0; i < 60; i++)
+            db.execSQL(
+                    "INSERT INTO bookmarks(url,title,time) VALUES(?,?,?)",
+                    new Object[] {"https://fixture.example/" + i, "Find " + i, i});
+        showHistory();
+        scenario.onActivity(
+                a -> {
+                    hub.show(BrowserHub.Screen.BOOKMARKS);
+                    ((TextView) field("search")).setText("Find");
+                });
+        await(() -> read(() -> list().getAdapter().getItemCount() == 60));
+        scenario.onActivity(a -> list().scrollToPosition(59));
+        await(() -> read(() -> list().findViewHolderForAdapterPosition(59) != null));
+        int top = read(() -> visit(59).getTop());
+        scenario.onActivity(
+                a -> assertTrue(((ViewGroup) visit(59)).getChildAt(1).performLongClick()));
+        await(() -> read(() -> !((View) field("search")).isShown() && visit(59).isSelected()));
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+        await(
+                () ->
+                        read(
+                                () ->
+                                        ((View) field("search")).isShown()
+                                                && list().findViewHolderForAdapterPosition(59)
+                                                        != null
+                                                && visit(59).getTop() == top));
+        assertEquals("Find", read(() -> ((TextView) field("search")).getText().toString()));
+    }
+
+    @Test
     public void bookmarkCountOnlyAppearsWhileMoreResultsAreAvailable() throws Exception {
         var db = library.getWritableDatabase();
         for (int i = 0; i < 101; i++)

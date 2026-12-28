@@ -239,14 +239,24 @@ final class BrowserPageStorage {
     CompletableFuture<Void> clear(Kind kind) {
         if (kind != Kind.COOKIES)
             return script(store(kind) + ".clear();return true;").thenApply(v -> null);
-        return read(kind)
-                .thenCompose(
-                        entries -> {
-                            CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
-                            for (Entry entry : entries)
-                                chain = chain.thenCompose(v -> delete(kind, entry));
-                            return chain;
-                        });
+        return read(kind).thenCompose(entries -> deleteMany(kind, entries));
+    }
+
+    CompletableFuture<Void> deleteMany(Kind kind, java.util.Collection<Entry> entries) {
+        if (kind != Kind.COOKIES) {
+            var names = new org.json.JSONArray();
+            for (var entry : entries) names.put(entry.name());
+            return script(
+                            "const s="
+                                    + store(kind)
+                                    + ";for(const k of "
+                                    + names
+                                    + ")s.removeItem(k);return true;")
+                    .thenApply(v -> null);
+        }
+        CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
+        for (Entry entry : entries) chain = chain.thenCompose(v -> delete(kind, entry));
+        return chain;
     }
 
     private CompletableFuture<Void> setCookie(Entry entry, boolean delete, boolean fromCookieInfo) {

@@ -261,16 +261,41 @@ public final class BrowserLibrary extends SQLiteOpenHelper {
                 });
     }
 
+    private static String filter(String query) {
+        return query.isEmpty() ? null : "title LIKE ? ESCAPE '\\' OR url LIKE ? ESCAPE '\\'";
+    }
+
+    private static String[] filterArgs(String query) {
+        if (query.isEmpty()) return null;
+        var pattern = containsPattern(query);
+        return new String[] {pattern, pattern};
+    }
+
+    CompletableFuture<Set<Long>> matchingIds(Kind kind, String query) {
+        return submit(
+                () -> {
+                    Set<Long> ids = new HashSet<>();
+                    try (Cursor c =
+                            getReadableDatabase()
+                                    .query(
+                                            table(kind),
+                                            new String[] {"id"},
+                                            filter(query),
+                                            filterArgs(query),
+                                            null,
+                                            null,
+                                            null)) {
+                        while (c.moveToNext()) ids.add(c.getLong(0));
+                    }
+                    return ids;
+                });
+    }
+
     public CompletableFuture<Page> page(Kind kind, String query, int limit) {
         return submit(
                 () -> {
-                    String where = null;
-                    String[] args = null;
-                    if (!query.isEmpty()) {
-                        where = "title LIKE ? ESCAPE '\\' OR url LIKE ? ESCAPE '\\'";
-                        String match = containsPattern(query);
-                        args = new String[] {match, match};
-                    }
+                    String where = filter(query);
+                    String[] args = filterArgs(query);
                     SQLiteDatabase db = getReadableDatabase();
                     int total =
                             (int)
@@ -312,12 +337,17 @@ public final class BrowserLibrary extends SQLiteOpenHelper {
     }
 
     CompletableFuture<Void> deleteVisits(Set<Long> selected) {
+        return delete(Kind.HISTORY, selected);
+    }
+
+    CompletableFuture<Void> delete(Kind kind, Set<Long> selected) {
         var ids = Set.copyOf(selected);
         return submit(
                 () -> {
                     SQLiteDatabase db = getWritableDatabase();
                     db.beginTransaction();
-                    try (var delete = db.compileStatement("DELETE FROM visits WHERE id=?")) {
+                    try (var delete =
+                            db.compileStatement("DELETE FROM " + table(kind) + " WHERE id=?")) {
                         for (long id : ids) {
                             delete.bindLong(1, id);
                             delete.executeUpdateDelete();

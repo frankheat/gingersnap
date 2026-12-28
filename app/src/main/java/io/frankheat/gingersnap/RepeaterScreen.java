@@ -302,6 +302,15 @@ final class RepeaterScreen {
                                 captureRepeaterTab();
                                 if (repeaterTabs.move(id, position)) actions.persistWorkspace();
                             }
+                        },
+                        ids -> {
+                            if (!active() || repeaterTabs != bound) return;
+                            captureRepeaterTab();
+                            bound.closeSelected(ids);
+                            if (!shownRepeaterId.equals(bound.selected().id))
+                                loadRepeaterTab(bound.selected());
+                            renderRepeaterTabs(true);
+                            actions.persistWorkspace();
                         });
         var opened = repeaterSessions;
         opened.setOnDismissListener(

@@ -335,6 +335,79 @@ public class SitemapFlowTest {
     }
 
     @Test
+    public void selectAllCoversChildrenWithoutCountingThemTwice() throws Exception {
+        expand("");
+        await(() -> read(a -> node(a, "/api/") != null));
+        scenario.onActivity(
+                a -> {
+                    node(a, "/api/").performLongClick();
+                    ((View) a.findViewById(R.id.sitemap_selection_count).getParent())
+                            .findViewById(R.id.sitemap_select_all)
+                            .performClick();
+                });
+        await(() -> read(a -> node(a, "").isSelected() && !node(a, "/api/").isSelected()));
+        scenario.onActivity(
+                a -> {
+                    var all = a.findViewById(R.id.sitemap_select_all);
+                    assertEquals(a.getString(R.string.selection_none), all.getContentDescription());
+                    all.performClick();
+                    assertTrue(a.findViewById(R.id.sitemap_search).isShown());
+                });
+        await(() -> read(a -> !node(a, "").isSelected()));
+    }
+
+    @Test
+    public void multipleEntriesToggleSurviveRotationAndRemoveTogether() throws Exception {
+        capture("fixture-keep", "/keep", "Browser");
+        session.flush().get(10, TimeUnit.SECONDS);
+        expand("");
+        await(() -> read(a -> node(a, "/keep") != null));
+        scenario.onActivity(
+                a -> {
+                    node(a, "/api/").performLongClick();
+                    node(a, "/").performClick();
+                    node(a, "/keep").performClick();
+                    node(a, "/keep").performClick();
+                    TextView counter = a.findViewById(R.id.sitemap_selection_count);
+                    assertEquals(
+                            a.getString(R.string.history_selected_count, 2),
+                            counter.getText().toString());
+                    a.findViewById(R.id.sitemap_selection_cancel).performClick();
+                    assertTrue(a.findViewById(R.id.sitemap_search).isShown());
+                    node(a, "/api/").performLongClick();
+                    node(a, "/").performClick();
+                });
+        scenario.recreate();
+        await(
+                () ->
+                        read(
+                                a ->
+                                        node(a, "/") != null
+                                                && node(a, "/").isSelected()
+                                                && node(a, "/api/") != null
+                                                && node(a, "/api/").isSelected()));
+        screenshot("sitemap-multi-selection.png");
+        scenario.onActivity(
+                a -> {
+                    assertFalse(node(a, "/keep").isSelected());
+                    a.findViewById(R.id.sitemap_remove).performClick();
+                    removal(a).getButton(-2).performClick();
+                    assertTrue(node(a, "/api/").isSelected());
+                    a.findViewById(R.id.sitemap_remove).performClick();
+                    removal(a).getButton(-1).performClick();
+                });
+        await(
+                () ->
+                        read(
+                                a ->
+                                        node(a, "/keep") != null
+                                                && node(a, "/api/") == null
+                                                && node(a, "/") == null
+                                                && a.findViewById(R.id.sitemap_search).isShown()));
+        assertEquals(4, session.historySnapshot().total());
+    }
+
+    @Test
     public void contextualSelectionCanChangeCancelAndSurviveRecreation() throws Exception {
         expand("");
         expand("/api/");

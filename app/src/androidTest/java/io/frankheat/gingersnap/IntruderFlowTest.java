@@ -682,6 +682,49 @@ public class IntruderFlowTest {
             assertEquals(3, workspace.tabs().size());
             assertNotEquals(first.id(), workspace.selected());
             assertNotEquals(second.id(), workspace.selected());
+            RepeaterUi.options(scenario, R.id.intruder_session_options);
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(
+                    a -> {
+                        var root =
+                                android.view.inspector.WindowInspector.getGlobalWindowViews()
+                                        .stream()
+                                        .filter(
+                                                v ->
+                                                        v.findViewById(R.id.intruder_sessions_list)
+                                                                != null)
+                                        .findFirst()
+                                        .orElseThrow();
+                        assertTrue(root.findViewWithTag(first.id()).performLongClick());
+                        root.findViewWithTag(second.id()).performClick();
+                    });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(
+                    a -> {
+                        var row =
+                                android.view.inspector.WindowInspector.getGlobalWindowViews()
+                                        .stream()
+                                        .filter(
+                                                v ->
+                                                        v.findViewById(R.id.intruder_sessions_list)
+                                                                != null)
+                                        .findFirst()
+                                        .orElseThrow()
+                                        .<OrderedSheetRow>findViewWithTag(workspace.selected());
+                        assertFalse(row.isSelected());
+                        assertFalse(row.radio.isChecked());
+                    });
+            RepeaterUi.options(scenario, R.id.selection_delete);
+            RepeaterUi.click("Delete");
+            await(
+                    () -> {
+                        try {
+                            return session.intruder.workspace(owner).get().tabs().size() == 1;
+                        } catch (Exception e) {
+                            return false;
+                        }
+                    });
+            assertEquals(workspace.selected(), session.intruder.workspace(owner).get().selected());
         }
     }
 

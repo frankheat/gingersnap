@@ -361,6 +361,267 @@ public class BrowserStorageTest {
     }
 
     @Test
+    public void selectionKeepsSearchAndListInPlaceAcrossStorageTabs() throws Exception {
+        js(
+                "localStorage.setItem('test','a');sessionStorage.setItem('test','b');document.cookie='test=c; path=/'");
+        scenario.onActivity(a -> hub(a).show(BrowserHub.Screen.MENU));
+        scenario.onActivity(
+                a -> hubDialog(a).findViewById(R.id.browser_storage_menu).performClick());
+        for (int tab : new int[] {0, 1, 2}) {
+            scenario.onActivity(
+                    a ->
+                            ((TabLayout) hubDialog(a).findViewById(R.id.browser_storage_tabs))
+                                    .getTabAt(tab)
+                                    .select());
+            await(
+                    () ->
+                            read(
+                                    a -> {
+                                        var d = hubDialog(a);
+                                        RecyclerView list =
+                                                d.findViewById(R.id.browser_storage_list);
+                                        return d.findViewById(R.id.browser_storage_options)
+                                                        .isEnabled()
+                                                && list.getChildCount() > 0
+                                                && !list.isLayoutRequested();
+                                    }));
+            if (tab == 2 && !read(a -> storage.cookieDetails())) {
+                // Older WebViews only expose read-only cookies.
+                scenario.onActivity(
+                        a -> {
+                            RecyclerView list =
+                                    hubDialog(a).findViewById(R.id.browser_storage_list);
+                            assertFalse(list.getChildAt(0).performLongClick());
+                        });
+                continue;
+            }
+            int[] before = new int[2];
+            int width =
+                    read(
+                            a -> {
+                                var d = hubDialog(a);
+                                RecyclerView list = d.findViewById(R.id.browser_storage_list);
+                                list.getChildAt(0).getLocationInWindow(before);
+                                int initial =
+                                        d.findViewById(R.id.browser_storage_search).getWidth();
+                                assertTrue(list.getChildAt(0).performLongClick());
+                                return initial;
+                            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(
+                    a -> {
+                        var d = hubDialog(a);
+                        View search = d.findViewById(R.id.browser_storage_search);
+                        assertTrue(search.isShown());
+                        assertFalse(search.isEnabled());
+                        assertTrue(search.getWidth() > width);
+                        assertFalse(d.findViewById(R.id.browser_storage_add).isShown());
+                        assertFalse(d.findViewById(R.id.browser_storage_options).isShown());
+                        int[] after = new int[2];
+                        RecyclerView list = d.findViewById(R.id.browser_storage_list);
+                        list.getChildAt(0).getLocationInWindow(after);
+                        assertEquals(before[1], after[1]);
+                        assertTrue(list.getChildAt(0).performClick());
+                    });
+            await(
+                    () ->
+                            read(
+                                    a -> {
+                                        var d = hubDialog(a);
+                                        View search = d.findViewById(R.id.browser_storage_search);
+                                        return search.isEnabled()
+                                                && search.getWidth() == width
+                                                && d.findViewById(R.id.browser_storage_add)
+                                                        .isShown()
+                                                && d.findViewById(R.id.browser_storage_options)
+                                                        .isShown();
+                                    }));
+        }
+    }
+
+    @Test
+    public void filteredSelectionCancelsAndDeletesOnlyMatchingKeys() throws Exception {
+        js(
+                "localStorage.setItem('pick-a','a');localStorage.setItem('pick-b','b');localStorage.setItem('keep','c')");
+        scenario.onActivity(a -> hub(a).show(BrowserHub.Screen.MENU));
+        scenario.onActivity(
+                a -> hubDialog(a).findViewById(R.id.browser_storage_menu).performClick());
+        await(() -> read(a -> hubDialog(a).findViewById(R.id.browser_storage_add).isEnabled()));
+        scenario.onActivity(
+                a ->
+                        ((EditText) hubDialog(a).findViewById(R.id.browser_storage_search))
+                                .setText("pick-"));
+        await(
+                () ->
+                        read(
+                                a ->
+                                        ((RecyclerView)
+                                                                hubDialog(a)
+                                                                        .findViewById(
+                                                                                R.id
+                                                                                        .browser_storage_list))
+                                                        .getChildCount()
+                                                == 2));
+        scenario.onActivity(
+                a ->
+                        assertTrue(
+                                ((RecyclerView)
+                                                hubDialog(a)
+                                                        .findViewById(R.id.browser_storage_list))
+                                        .getChildAt(0)
+                                        .performLongClick()));
+        await(() -> read(a -> hubDialog(a).findViewById(R.id.selection_toolbar).isShown()));
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+                .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+        await(() -> read(a -> hubDialog(a).findViewById(R.id.browser_storage_search).isEnabled()));
+        scenario.onActivity(
+                a -> {
+                    var d = hubDialog(a);
+                    assertTrue(d.findViewById(R.id.browser_hub_heading).isShown());
+                    assertTrue(d.findViewById(R.id.browser_frame_selector).isEnabled());
+                    assertTrue(
+                            ((TabLayout) d.findViewById(R.id.browser_storage_tabs))
+                                    .getTabAt(1)
+                                    .view
+                                    .isEnabled());
+                    assertEquals(
+                            "pick-",
+                            ((EditText) d.findViewById(R.id.browser_storage_search))
+                                    .getText()
+                                    .toString());
+                });
+        scenario.onActivity(
+                a ->
+                        ((RecyclerView) hubDialog(a).findViewById(R.id.browser_storage_list))
+                                .getChildAt(0)
+                                .performLongClick());
+        await(() -> read(a -> hubDialog(a).findViewById(R.id.selection_all) != null));
+        scenario.onActivity(a -> hubDialog(a).findViewById(R.id.selection_all).performClick());
+        await(
+                () ->
+                        read(
+                                a ->
+                                        ((com.google.android.material.appbar.MaterialToolbar)
+                                                        hubDialog(a)
+                                                                .findViewById(
+                                                                        R.id.selection_toolbar))
+                                                .getTitle()
+                                                .toString()
+                                                .equals("2 selected")));
+        await(
+                () ->
+                        read(
+                                a -> {
+                                    var list =
+                                            (RecyclerView)
+                                                    hubDialog(a)
+                                                            .findViewById(
+                                                                    R.id.browser_storage_list);
+                                    return list.getChildCount() == 2
+                                            && list.getChildAt(0).isSelected()
+                                            && list.getChildAt(1).isSelected();
+                                }));
+        scenario.onActivity(
+                a -> {
+                    var dialog = hubDialog(a);
+                    RecyclerView list = dialog.findViewById(R.id.browser_storage_list);
+                    float dp = a.getResources().getDisplayMetrics().density;
+                    assertTrue(list.getChildAt(0).getPaddingLeft() >= Math.round(16 * dp));
+                    assertTrue(
+                            list.getChildAt(1).getTop() - list.getChildAt(0).getBottom()
+                                    >= Math.round(8 * dp));
+                    View all = dialog.findViewById(R.id.selection_all);
+                    assertEquals(a.getString(R.string.selection_none), all.getContentDescription());
+                });
+        var instrumentation = InstrumentationRegistry.getInstrumentation();
+        instrumentation.waitForIdleSync();
+        await(
+                () ->
+                        read(
+                                a -> {
+                                    var d = hubDialog(a);
+                                    return d.findViewById(R.id.selection_toolbar).getAlpha() == 1f
+                                            && d.findViewById(R.id.browser_storage_list)
+                                                            .getTranslationY()
+                                                    == 0;
+                                }));
+        scenario.onActivity(
+                a -> {
+                    var d = hubDialog(a);
+                    assertFalse(d.findViewById(R.id.browser_hub_heading).isShown());
+                    EditText search = d.findViewById(R.id.browser_storage_search);
+                    assertTrue(search.isShown());
+                    assertFalse(search.isEnabled());
+                    assertEquals("pick-", search.getText().toString());
+                    assertTrue(d.findViewById(R.id.browser_frame_selector).isShown());
+                    assertFalse(d.findViewById(R.id.browser_frame_selector).isEnabled());
+                    TabLayout tabs = d.findViewById(R.id.browser_storage_tabs);
+                    assertTrue(tabs.isShown());
+                    assertFalse(tabs.getTabAt(1).view.isEnabled());
+                });
+        var bitmap = instrumentation.getUiAutomation().takeScreenshot();
+        try (var out =
+                new java.io.FileOutputStream(
+                        new java.io.File(
+                                instrumentation.getTargetContext().getCacheDir(),
+                                "storage-selection.png"))) {
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+        } finally {
+            bitmap.recycle();
+        }
+        scenario.onActivity(a -> hubDialog(a).findViewById(R.id.selection_all).performClick());
+        await(
+                () ->
+                        read(
+                                a ->
+                                        hubDialog(a)
+                                                        .findViewById(R.id.browser_storage_search)
+                                                        .isShown()
+                                                && !((RecyclerView)
+                                                                hubDialog(a)
+                                                                        .findViewById(
+                                                                                R.id
+                                                                                        .browser_storage_list))
+                                                        .getChildAt(0)
+                                                        .isSelected()));
+        scenario.onActivity(
+                a -> {
+                    RecyclerView list = hubDialog(a).findViewById(R.id.browser_storage_list);
+                    list.getChildAt(0).performLongClick();
+                    list.getChildAt(1).performClick();
+                });
+        await(
+                () ->
+                        read(
+                                a ->
+                                        hubDialog(a).findViewById(R.id.selection_all) != null
+                                                && a.getString(R.string.selection_none)
+                                                        .contentEquals(
+                                                                hubDialog(a)
+                                                                        .findViewById(
+                                                                                R.id.selection_all)
+                                                                        .getContentDescription())));
+        scenario.onActivity(a -> hubDialog(a).findViewById(R.id.selection_delete).performClick());
+        RepeaterUi.click("Delete");
+        await(
+                () ->
+                        read(
+                                a ->
+                                        ((RecyclerView)
+                                                                        hubDialog(a)
+                                                                                .findViewById(
+                                                                                        R.id
+                                                                                                .browser_storage_list))
+                                                                .getAdapter()
+                                                                .getItemCount()
+                                                        == 0
+                                                && hubDialog(a)
+                                                        .findViewById(R.id.browser_storage_add)
+                                                        .isEnabled()));
+        assertEquals("true", js("localStorage.length===1 && localStorage.getItem('keep')==='c'"));
+    }
+
+    @Test
     public void largeLocalStorageValueOpensAndPreservesEdits() throws Exception {
         js(
                 "localStorage.setItem('mediawikimodulestore:itwiki', 'x'.repeat(4095) + '😀' + 'y'.repeat(1048576))");

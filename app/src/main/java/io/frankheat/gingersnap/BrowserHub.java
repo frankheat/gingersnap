@@ -166,6 +166,7 @@ final class BrowserHub {
         root = column(0);
         root.setId(R.id.browser_hub);
         root.setFocusableInTouchMode(true);
+        MaterialToolbar heading = fullscreen ? new MaterialToolbar(activity) : null;
         if (target == Screen.MENU) {
             BottomSheetDragHandleView handle = new BottomSheetDragHandleView(activity);
             handle.setId(R.id.browser_menu_handle);
@@ -173,20 +174,29 @@ final class BrowserHub {
             handleParams.gravity = Gravity.CENTER_HORIZONTAL;
             root.addView(handle, handleParams);
         } else {
-            MaterialToolbar heading = new MaterialToolbar(activity);
+            heading.setId(R.id.browser_hub_heading);
             heading.setTitle(title(target));
             heading.setNavigationIcon(R.drawable.ic_back);
             heading.setNavigationIconTint(color(com.google.android.material.R.attr.colorOnSurface));
             heading.setNavigationContentDescription(R.string.ui_back);
             heading.setNavigationOnClickListener(
                     v -> {
-                        if (target == Screen.HISTORY && adapter != null && adapter.clearSelection())
-                            return;
+                        if (adapter != null && adapter.clearSelection()) return;
+                        if (MultiSelection.cancelIn(root)) return;
                         if (target == Screen.DOWNLOADS
                                 && Session.get(activity).projectId().isEmpty()) dismiss();
                         else show(Screen.MENU);
                     });
-            if (target == Screen.HISTORY) {
+            if (target == Screen.HISTORY || target == Screen.BOOKMARKS) {
+                var all =
+                        heading.getMenu()
+                                .add(0, R.id.selection_all, 0, R.string.selection_all)
+                                .setIcon(R.drawable.ic_select_all)
+                                .setVisible(false);
+                all.getIcon()
+                        .mutate()
+                        .setTint(color(com.google.android.material.R.attr.colorOnSurface));
+                all.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
                 MenuItem clear =
                         heading.getMenu()
                                 .add(
@@ -194,6 +204,7 @@ final class BrowserHub {
                                         R.id.browser_history_clear,
                                         0,
                                         R.string.browser_clear_history);
+                clear.setVisible(target == Screen.HISTORY);
                 clear.setIcon(R.drawable.ic_delete);
                 clear.setContentDescription(s(R.string.browser_clear_history));
                 clear.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
@@ -202,7 +213,10 @@ final class BrowserHub {
                         .setTint(color(com.google.android.material.R.attr.colorOnSurface));
                 heading.setOnMenuItemClickListener(
                         item -> {
-                            if (adapter != null) adapter.confirmRemoval();
+                            if (adapter != null) {
+                                if (item.getItemId() == R.id.selection_all) adapter.selectAll();
+                                else adapter.confirmRemoval();
+                            }
                             return true;
                         });
             }
@@ -218,7 +232,13 @@ final class BrowserHub {
                         dialog.getWindow(),
                         root,
                         compact -> {
-                            heading.setVisibility(compact ? View.GONE : View.VISIBLE);
+                            boolean selecting = adapter != null && !adapter.selected.isEmpty();
+                            boolean storageSelection =
+                                    storageView != null && storageView.selecting();
+                            heading.setVisibility(
+                                    storageSelection || compact && !selecting
+                                            ? View.GONE
+                                            : View.VISIBLE);
                             if (consoleView != null) consoleView.compactKeyboard(compact);
                             if (storageView != null) storageView.compactKeyboard(compact);
                         });
@@ -232,8 +252,9 @@ final class BrowserHub {
             root.addView(consoleView, new LinearLayout.LayoutParams(-1, 0, 1));
         } else if (target == Screen.STORAGE) {
             storageView = new BrowserStorageView(activity, actions.storage());
+            storageView.useHeader(heading);
             root.addView(storageView, new LinearLayout.LayoutParams(-1, 0, 1));
-        } else buildDownloads();
+        } else buildDownloads(heading);
         if (fullscreen) {
             root.setBackgroundColor(color(com.google.android.material.R.attr.colorSurface));
         }
@@ -577,6 +598,7 @@ final class BrowserHub {
         content.addView(listBody, new LinearLayout.LayoutParams(-1, 0, 1));
         RecyclerView list = new RecyclerView(activity);
         list.setId(R.id.browser_library_list);
+        adapter.extras = new SelectionLayout.Extras(list, box);
         list.setLayoutManager(new LinearLayoutManager(activity));
         list.setAdapter(adapter);
         listBody.addView(list, new FrameLayout.LayoutParams(-1, -1));
@@ -641,7 +663,7 @@ final class BrowserHub {
                 library.page(kind(), query, limit),
                 page -> {
                     if (request != queryGeneration) return;
-                    adapter.submit(page.entries());
+                    adapter.submit(page.entries(), page.total());
                     boolean hasMore = page.entries().size() < page.total();
                     more.setVisibility(hasMore ? View.VISIBLE : View.GONE);
                     if (count != null) {
@@ -883,7 +905,7 @@ final class BrowserHub {
         later(CompletableFuture.allOf(records, webData), ignored -> completed.run());
     }
 
-    private void buildDownloads() {
+    private void buildDownloads(MaterialToolbar heading) {
         DownloadsView downloads =
                 new DownloadsView(
                         activity,
@@ -896,6 +918,7 @@ final class BrowserHub {
                                 notice(text);
                             }
                         });
+        downloads.useHeader(heading);
         root.addView(downloads, new LinearLayout.LayoutParams(-1, 0, 1));
         AdaptiveLayout.readable(root, downloads);
     }
@@ -950,8 +973,29 @@ final class BrowserHub {
 
         LibraryAdapter(MaterialToolbar heading) {
             this.heading = heading;
-            if (type == BrowserLibrary.Kind.HISTORY)
-                dialog.getOnBackPressedDispatcher().addCallback(selectionBack);
+            dialog.getOnBackPressedDispatcher().addCallback(selectionBack);
+        }
+
+        private int revision, total;
+        private SelectionLayout.Extras extras;
+        private boolean contextual;
+
+        private void selectAll() {
+            if (selected.size() == total) {
+                clearSelection();
+                return;
+            }
+            int request = ++revision;
+            String query = search.getText().toString().trim();
+            later(
+                    library.matchingIds(type, query),
+                    ids -> {
+                        if (adapter != this || request != revision || selected.isEmpty()) return;
+                        selected.clear();
+                        selected.addAll(ids);
+                        total = ids.size();
+                        updateSelection();
+                    });
         }
 
         private void toggle(long id) {
@@ -967,15 +1011,37 @@ final class BrowserHub {
         }
 
         private void updateSelection() {
+            revision++;
             boolean active = !selected.isEmpty();
             selectionBack.setEnabled(active);
+            if (contextual != active) {
+                contextual = active;
+                heading.setVisibility(View.VISIBLE);
+                SelectionLayout.background(heading, active);
+                SelectionLayout.fadeIn(heading);
+                extras.hide(active);
+            }
+            if (active && search.hasFocus()) {
+                search.clearFocus();
+                activity.getSystemService(android.view.inputmethod.InputMethodManager.class)
+                        .hideSoftInputFromWindow(search.getWindowToken(), 0);
+            }
             heading.setTitle(
                     active
                             ? activity.getString(R.string.history_selected_count, selected.size())
-                            : s(R.string.browser_history));
+                            : s(title(screen)));
             heading.setNavigationIcon(active ? R.drawable.ic_close : R.drawable.ic_back);
             heading.setNavigationContentDescription(active ? R.string.ui_cancel : R.string.ui_back);
-            int action = active ? R.string.browser_remove_selected : R.string.browser_clear_history;
+            boolean history = type == BrowserLibrary.Kind.HISTORY;
+            heading.getMenu().findItem(R.id.selection_all).setVisible(active);
+            MultiSelection.updateAll(heading, active && selected.size() == total);
+            heading.getMenu().findItem(R.id.browser_history_clear).setVisible(active || history);
+            int action =
+                    active
+                            ? (history
+                                    ? R.string.browser_remove_selected
+                                    : R.string.selection_delete)
+                            : R.string.browser_clear_history;
             heading.getMenu()
                     .findItem(R.id.browser_history_clear)
                     .setTitle(action)
@@ -985,24 +1051,33 @@ final class BrowserHub {
 
         private void confirmRemoval() {
             if (selected.isEmpty()) {
-                confirmClearHistory();
+                if (type == BrowserLibrary.Kind.HISTORY) confirmClearHistory();
                 return;
             }
             var ids = Set.copyOf(selected);
             new MaterialAlertDialogBuilder(activity)
-                    .setTitle(R.string.browser_remove_selected)
-                    .setMessage(R.string.browser_remove_selected_confirm)
+                    .setTitle(activity.getString(R.string.history_selected_count, ids.size()))
+                    .setMessage(
+                            type == BrowserLibrary.Kind.HISTORY
+                                    ? s(R.string.browser_remove_selected_confirm)
+                                    : "Remove the selected bookmarks?")
                     .setNegativeButton(R.string.ui_cancel, null)
                     .setPositiveButton(
                             R.string.browser_remove,
                             (d, w) -> {
-                                if (adapter != this) return;
-                                later(library.deleteVisits(ids), ignored -> loadLibrary());
+                                if (adapter != this || !selected.equals(ids)) return;
+                                later(
+                                        library.delete(type, ids),
+                                        ignored -> {
+                                            clearSelection();
+                                            loadLibrary();
+                                        });
                             })
                     .show();
         }
 
-        void submit(List<BrowserLibrary.Entry> entries) {
+        void submit(List<BrowserLibrary.Entry> entries, int total) {
+            this.total = total;
             List<Row> grouped = new ArrayList<>();
             java.time.LocalDate previous = null;
             var timezone = TimeZone.getDefault();
@@ -1023,11 +1098,12 @@ final class BrowserHub {
                 }
                 grouped.add(new Row(entry, null));
             }
-            if (!selected.isEmpty()) {
+            if (!selected.isEmpty() && entries.size() == total) {
                 Set<Long> visible = new HashSet<>();
                 for (var entry : entries) visible.add(entry.id());
                 if (selected.retainAll(visible)) updateSelection();
             }
+            if (!selected.isEmpty()) MultiSelection.updateAll(heading, selected.size() == total);
             rows = List.copyOf(grouped);
             notifyDataSetChanged();
         }
@@ -1138,14 +1214,16 @@ final class BrowserHub {
             View target = history ? holder.itemView : holder.labels;
             target.setContentDescription(entry.title() + ", " + entry.url());
             target.setOnClickListener(open);
-            if (history) {
-                target.setOnLongClickListener(
-                        v -> {
-                            if (adapter != this) return false;
-                            toggle(entry.id());
-                            return true;
-                        });
-            } else holder.favicon.setOnClickListener(open);
+            target.setOnLongClickListener(
+                    v -> {
+                        if (adapter != this) return false;
+                        toggle(entry.id());
+                        return true;
+                    });
+            if (!history) {
+                holder.favicon.setOnClickListener(open);
+                holder.favicon.setOnLongClickListener(v -> target.performLongClick());
+            }
             holder.remove.setContentDescription(
                     activity.getString(R.string.browser_remove_named, entry.title()));
             holder.remove.setOnClickListener(

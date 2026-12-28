@@ -312,13 +312,19 @@ final class NotesView extends LinearLayout {
         menu.show();
     }
 
-    private void confirmDelete(String project, String id, String name) {
+    private void confirmDelete(String project, java.util.Set<String> ids, String name) {
         if (disposed || loading || !project.equals(owner) || deleteDialog != null) return;
         long activation = session.projectVersion();
         var opened =
                 new MaterialAlertDialogBuilder(getContext())
-                        .setTitle("Delete note?")
-                        .setMessage("Delete “" + name + "”? This cannot be undone.")
+                        .setTitle(
+                                name == null
+                                        ? "Delete selected notes (" + ids.size() + ")?"
+                                        : "Delete note?")
+                        .setMessage(
+                                name == null
+                                        ? "This cannot be undone."
+                                        : "Delete “" + name + "”? This cannot be undone.")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton(
                                 "Delete",
@@ -330,13 +336,14 @@ final class NotesView extends LinearLayout {
                                             || activation != session.projectVersion()
                                             || deleteDialog != d
                                             || !deleteDialog.isShowing()) return;
-                                    boolean current = note != null && id.equals(note.id());
+                                    if (name == null && sheet != null) sheet.dismiss();
+                                    boolean current = note != null && ids.contains(note.id());
                                     loading = true;
                                     previewAction.setEnabled(false);
                                     title.setEnabled(false);
                                     editor.setEnabled(false);
                                     int token = ++generation;
-                                    flush().thenCompose(v -> session.deleteNote(project, id))
+                                    flush().thenCompose(v -> session.deleteNotes(project, ids))
                                             .whenComplete(
                                                     (next, failure) ->
                                                             main.post(
@@ -559,6 +566,10 @@ final class NotesView extends LinearLayout {
             String id;
             List<NotesStore.Entry> before = List.of();
 
+            public boolean isLongPressDragEnabled() {
+                return false;
+            }
+
             Ordering() {
                 super(ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0);
             }
@@ -648,6 +659,17 @@ final class NotesView extends LinearLayout {
             }
         }
         Ordering ordering = new Ordering();
+        var selection =
+                new MultiSelection<String>(
+                        panel,
+                        bar,
+                        () -> entries.stream().map(e -> e.id()).toList(),
+                        ids -> {
+                            if (valid.getAsBoolean() && !ordering.moving && !ordering.saving)
+                                confirmDelete(project, ids, null);
+                        },
+                        () -> MultiSelection.rebind(list),
+                        false);
         ItemTouchHelper drag = new ItemTouchHelper(ordering);
         drag.attachToRecyclerView(list);
         list.setOnTouchListener(
@@ -677,17 +699,18 @@ final class NotesView extends LinearLayout {
 
                     public void onBindViewHolder(@NonNull NoteHolder holder, int position) {
                         var item = entries.get(position);
-                        holder.row.bind(
-                                item.title(), null, note != null && item.id().equals(note.id()));
+                        boolean current =
+                                !selection.active() && note != null && item.id().equals(note.id());
+                        holder.row.bind(item.title(), null, current);
                         holder.row.setContentDescription(
                                 getContext()
                                         .getString(R.string.notes_title_description, item.title()));
                         androidx.core.view.ViewCompat.setStateDescription(
                                 holder.row,
-                                note != null && item.id().equals(note.id())
-                                        ? getContext().getString(R.string.notes_current)
-                                        : null);
-                        holder.row.setOnClickListener(
+                                current ? getContext().getString(R.string.notes_current) : null);
+                        selection.bind(
+                                holder.row,
+                                item.id(),
                                 v -> {
                                     if (!valid.getAsBoolean()
                                             || loading
@@ -696,7 +719,10 @@ final class NotesView extends LinearLayout {
                                     opened.dismiss();
                                     if (note == null || !note.id().equals(item.id()))
                                         load(item.id(), false);
-                                });
+                                },
+                                holder.more,
+                                holder.handle,
+                                holder.row.radio);
                         holder.handle.setContentDescription(
                                 getContext().getString(R.string.notes_reorder, item.title()));
                         holder.handle.setTooltipText(holder.handle.getContentDescription());
@@ -715,7 +741,7 @@ final class NotesView extends LinearLayout {
                                 holder.row, R.id.notes_move_up);
                         androidx.core.view.ViewCompat.removeAccessibilityAction(
                                 holder.row, R.id.notes_move_down);
-                        if (position > 0)
+                        if (!selection.active() && position > 0)
                             androidx.core.view.ViewCompat.replaceAccessibilityAction(
                                     holder.row,
                                     new androidx.core.view.accessibility.AccessibilityNodeInfoCompat
@@ -731,7 +757,7 @@ final class NotesView extends LinearLayout {
                                         }
                                         return false;
                                     });
-                        if (position < entries.size() - 1)
+                        if (!selection.active() && position < entries.size() - 1)
                             androidx.core.view.ViewCompat.replaceAccessibilityAction(
                                     holder.row,
                                     new androidx.core.view.accessibility.AccessibilityNodeInfoCompat
@@ -764,7 +790,7 @@ final class NotesView extends LinearLayout {
                                                         if (valid.getAsBoolean())
                                                             confirmDelete(
                                                                     project,
-                                                                    item.id(),
+                                                                    java.util.Set.of(item.id()),
                                                                     item.title());
                                                         return true;
                                                     });
@@ -789,6 +815,11 @@ final class NotesView extends LinearLayout {
                                                             }
                                                             entries.clear();
                                                             entries.addAll(loaded);
+                                                            if (selection.active())
+                                                                selection.retain(
+                                                                        entries.stream()
+                                                                                .map(e -> e.id())
+                                                                                .toList());
                                                             list.getAdapter()
                                                                     .notifyDataSetChanged();
                                                             if (reveal[0]) {

@@ -882,6 +882,21 @@ final class HistoryStore extends SQLiteOpenHelper {
                 }
             };
 
+    Set<String> selectableIds(String project, HistoryQuery query) {
+        var spec = query.sql(project, null);
+        Set<String> ids = new LinkedHashSet<>();
+        try (Cursor c =
+                getReadableDatabase()
+                        .rawQuery(
+                                "SELECT id FROM history WHERE ("
+                                        + spec.where()
+                                        + ") AND state NOT IN ('Pending','In progress')",
+                                spec.arguments().toArray(new String[0]))) {
+            while (c.moveToNext()) ids.add(c.getString(0));
+        }
+        return ids;
+    }
+
     long count(String project, String query) {
         return count(project, HistoryQuery.all().withText(query), null);
     }

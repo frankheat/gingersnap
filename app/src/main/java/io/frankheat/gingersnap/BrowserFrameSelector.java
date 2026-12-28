@@ -24,6 +24,7 @@ final class BrowserFrameSelector extends LinearLayout {
     private final Supplier<String> mainUrl;
     private final Consumer<BrowserFrames.Frame> change;
     private final MaterialButton button;
+    private final android.content.res.ColorStateList normalText, normalBackground;
     private final Runnable observer = this::refresh;
     private AlertDialog dialog, details;
     private EditText search;
@@ -62,8 +63,33 @@ final class BrowserFrameSelector extends LinearLayout {
         button.setInsetBottom(0);
         button.setPadding(dp(12), 0, dp(12), 0);
         addView(button, new LayoutParams(-1, dp(48)));
-        button.setOnClickListener(v -> show());
+        normalText = button.getTextColors();
+        normalBackground = button.getBackgroundTintList();
+        button.setOnClickListener(
+                v -> {
+                    if (button.isEnabled()) show();
+                });
         if (frames != null) frames.observe(observer);
+        refresh();
+    }
+
+    void lock(boolean locked) {
+        if (button.isEnabled() == !locked) return;
+        button.setEnabled(!locked);
+        button.setTextColor(
+                locked
+                        ? android.content.res.ColorStateList.valueOf(
+                                MaterialColors.getColor(
+                                        this,
+                                        com.google.android.material.R.attr.colorOnSurfaceVariant))
+                        : normalText);
+        button.setBackgroundTintList(
+                locked
+                        ? android.content.res.ColorStateList.valueOf(
+                                android.graphics.Color.TRANSPARENT)
+                        : normalBackground);
+        if (locked) button.setIcon(null);
+        else button.setIconResource(R.drawable.ic_down);
         refresh();
     }
 
@@ -83,7 +109,10 @@ final class BrowserFrameSelector extends LinearLayout {
                                 label,
                                 shortUrl(url, frame == null ? "" : frame.origin)));
         button.setContentDescription(
-                getContext().getString(R.string.frame_choose) + ": " + label + ", " + url);
+                (button.isEnabled() ? getContext().getString(R.string.frame_choose) + ": " : "")
+                        + label
+                        + ", "
+                        + url);
         if (adapter != null) adapter.filter();
     }
 

@@ -12,6 +12,9 @@ final class OrderedSheetRow extends SheetChoiceRow {
 
     OrderedSheetRow(Context context) {
         super(context);
+        int gap = Math.round(8 * getResources().getDisplayMetrics().density);
+        ((RecyclerView.LayoutParams) getLayoutParams()).bottomMargin = gap;
+        setPadding(getPaddingLeft(), gap, getPaddingRight(), gap);
         more = addIcon(R.drawable.ic_more);
         handle = addIcon(R.drawable.ic_drag_handle);
         // Keep taps off the row. Assistive technologies reorder via actions on the row.

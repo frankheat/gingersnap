@@ -32,6 +32,20 @@ final class RepeaterSessionsSheet extends BottomSheetDialog {
     private final ItemTouchHelper drag;
     private List<RepeaterTabs.Entry> entries = List.of();
     private List<String> initialOrder = List.of();
+    private final Consumer<java.util.Set<String>> closeSelected;
+    private final MultiSelection<String> selection;
+
+    private void confirmClose(java.util.Set<String> ids) {
+        selection.confirm(
+                ids,
+                "Delete the selected requests? Their drafts will be lost.",
+                R.string.selection_delete,
+                () -> {
+                    dismiss();
+                    closeSelected.accept(ids);
+                });
+    }
+
     private boolean dragging, cancelled;
 
     RepeaterSessionsSheet(
@@ -40,12 +54,14 @@ final class RepeaterSessionsSheet extends BottomSheetDialog {
             Runnable create,
             Consumer<String> select,
             java.util.function.BiConsumer<String, View> options,
-            java.util.function.BiConsumer<String, Integer> move) {
+            java.util.function.BiConsumer<String, Integer> move,
+            Consumer<java.util.Set<String>> closeSelected) {
         super(context);
         this.model = model;
         this.select = select;
         this.options = options;
         this.move = move;
+        this.closeSelected = closeSelected;
         panel =
                 new OrderedSheetPanel(
                         context,
@@ -57,12 +73,20 @@ final class RepeaterSessionsSheet extends BottomSheetDialog {
         panel.addCreateAction(this, R.id.repeater_tab_new, R.string.repeater_new_tab, create);
         list = panel.list;
         list.setAdapter(rows);
+        selection =
+                new MultiSelection<>(
+                        panel,
+                        panel.toolbar,
+                        () -> entries.stream().map(e -> e.id).toList(),
+                        this::confirmClose,
+                        () -> MultiSelection.rebind(list),
+                        false);
         drag =
                 new ItemTouchHelper(
                         new ItemTouchHelper.SimpleCallback(
                                 ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0) {
                             public boolean isLongPressDragEnabled() {
-                                return true;
+                                return false;
                             }
 
                             public void onSelectedChanged(
@@ -153,6 +177,7 @@ final class RepeaterSessionsSheet extends BottomSheetDialog {
         entries = List.copyOf(model.get().entries());
         shown = next;
         changes.dispatchUpdatesTo(rows);
+        if (selection.active()) selection.retain(entries.stream().map(e -> e.id).toList());
     }
 
     private final class Rows extends RecyclerView.Adapter<Holder> {
@@ -184,7 +209,7 @@ final class RepeaterSessionsSheet extends BottomSheetDialog {
 
         public void onBindViewHolder(Holder holder, int position) {
             var entry = entries.get(position);
-            boolean current = entry == model.get().selected();
+            boolean current = !selection.active() && entry == model.get().selected();
             holder.itemView.setTag(entry.id);
             String host = "";
             try {
@@ -197,17 +222,23 @@ final class RepeaterSessionsSheet extends BottomSheetDialog {
             androidx.core.view.ViewCompat.setStateDescription(
                     holder.itemView,
                     current ? getContext().getString(R.string.repeater_current_request) : null);
-            holder.itemView.setOnClickListener(
+            var row = (OrderedSheetRow) holder.itemView;
+            selection.bind(
+                    row,
+                    entry.id,
                     v -> {
                         select.accept(entry.id);
                         dismiss();
-                    });
+                    },
+                    row.more,
+                    row.handle,
+                    row.radio);
             holder.more.setOnClickListener(v -> options.accept(entry.id, holder.more));
             androidx.core.view.ViewCompat.removeAccessibilityAction(
                     holder.itemView, R.id.repeater_move_before);
             androidx.core.view.ViewCompat.removeAccessibilityAction(
                     holder.itemView, R.id.repeater_move_after);
-            if (position > 0)
+            if (!selection.active() && position > 0)
                 androidx.core.view.ViewCompat.replaceAccessibilityAction(
                         holder.itemView,
                         new androidx.core.view.accessibility.AccessibilityNodeInfoCompat
@@ -220,7 +251,7 @@ final class RepeaterSessionsSheet extends BottomSheetDialog {
                             render();
                             return true;
                         });
-            if (position < entries.size() - 1)
+            if (!selection.active() && position < entries.size() - 1)
                 androidx.core.view.ViewCompat.replaceAccessibilityAction(
                         holder.itemView,
                         new androidx.core.view.accessibility.AccessibilityNodeInfoCompat

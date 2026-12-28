@@ -212,6 +212,50 @@ public class ScopeFlowTest {
     }
 
     @Test
+    public void mixedSelectionRemovesBothListsWithOneExpansionWarning() throws Exception {
+        session.saveScope(
+                        session.projectId(),
+                        new ScopeRules(List.of("a.example"), List.of("b.example")),
+                        null)
+                .get();
+        scenario = ActivityScenario.launch(MainActivity.class);
+        scenario.onActivity(a -> RulesTestNavigation.open(a, R.id.rules_scope));
+        scenario.onActivity(
+                a -> {
+                    var root = window(R.id.scope_screen);
+                    assertTrue(text(root, "a.example").performLongClick());
+                    assertFalse(root.findViewWithTag("scope:add:in").isShown());
+                    assertFalse(root.findViewWithTag("scope:add:out").isShown());
+                    text(root, "b.example").performClick();
+                });
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        scenario.onActivity(
+                a -> {
+                    var root = window(R.id.scope_screen);
+                    for (var target : List.of("a.example", "b.example")) {
+                        View label = text(root, target);
+                        assertTrue(label.isSelected());
+                        assertEquals(((View) label.getParent()).getWidth(), label.getWidth());
+                    }
+                    root.findViewById(R.id.selection_delete).performClick();
+                });
+        scenario.onActivity(
+                a -> {
+                    var root = window(android.R.id.button1);
+                    assertTrue(
+                            ((TextView) root.findViewById(android.R.id.message))
+                                    .getText()
+                                    .toString()
+                                    .contains("non-excluded"));
+                    root.findViewById(android.R.id.button1).performClick();
+                });
+        await(
+                () ->
+                        session.scopeRules().included.isEmpty()
+                                && session.scopeRules().excluded.isEmpty());
+    }
+
+    @Test
     public void scopeEditorAndHistoryFilterUseTheActualUi() throws Exception {
         session.exchange(exchange("scope-ui-in", "https://api.example.com/api"));
         session.exchange(exchange("scope-ui-out", "https://other.test/api"));

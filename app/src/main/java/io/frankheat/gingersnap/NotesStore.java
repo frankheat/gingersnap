@@ -220,11 +220,16 @@ final class NotesStore {
     }
 
     Note delete(String owner, String id) {
+        return delete(owner, java.util.Set.of(id));
+    }
+
+    Note delete(String owner, java.util.Set<String> ids) {
         requireProject(owner);
         SQLiteDatabase db = history.getWritableDatabase();
         db.beginTransaction();
         try {
-            db.delete("notes", "project_id=? AND id=?", new String[] {owner, id});
+            for (String id : ids)
+                db.delete("notes", "project_id=? AND id=?", new String[] {owner, id});
             Note next = open(owner, null);
             db.setTransactionSuccessful();
             return next;

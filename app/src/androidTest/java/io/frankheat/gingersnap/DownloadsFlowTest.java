@@ -874,6 +874,51 @@ public class DownloadsFlowTest {
     }
 
     @Test
+    @androidx.test.filters.SdkSuppress(minSdkVersion = 29)
+    public void deleteTwoActiveDownloadsFromList() throws Exception {
+        var origin = server();
+        String one = start(info(url(origin, "/one.bin"))),
+                two = start(info(url(origin, "/two.bin")));
+        await(
+                () ->
+                        downloads.items().stream()
+                                        .filter(i -> i.id().equals(one) || i.id().equals(two))
+                                        .count()
+                                == 2);
+        click("browser_menu", null);
+        click(null, "Downloads");
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        scenario.onActivity(
+                a -> {
+                    var root =
+                            android.view.inspector.WindowInspector.getGlobalWindowViews().stream()
+                                    .filter(v -> v.findViewById(R.id.downloads_list) != null)
+                                    .findFirst()
+                                    .orElseThrow();
+                    androidx.recyclerview.widget.RecyclerView list =
+                            root.findViewById(R.id.downloads_list);
+                    var first =
+                            list.findContainingItemView(list.findViewWithTag("download:" + one));
+                    var second =
+                            list.findContainingItemView(list.findViewWithTag("download:" + two));
+                    assertTrue(first.performLongClick());
+                    assertFalse(root.findViewById(R.id.browser_hub_heading).isShown());
+                    assertTrue(root.findViewById(R.id.selection_toolbar).isShown());
+                    assertFalse(
+                            ((android.view.ViewGroup) root.findViewById(R.id.downloads_screen))
+                                    .getChildAt(0)
+                                    .isShown());
+                    second.performClick();
+                });
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        RepeaterUi.options(scenario, R.id.selection_delete);
+        RepeaterUi.click("Delete");
+        await(() -> downloads.store.get(one) == null && downloads.store.get(two) == null);
+        assertFalse(downloads.file(one).exists());
+        assertFalse(downloads.file(two).exists());
+    }
+
+    @Test
     public void cancelStopsNetworkAndDeletesPartialFile() throws Exception {
         ServerSocket origin = server();
         String target = url(origin, "/slow.bin");

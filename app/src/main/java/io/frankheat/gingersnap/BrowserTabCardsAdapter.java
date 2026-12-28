@@ -95,7 +95,7 @@ final class BrowserTabCardsAdapter extends RecyclerView.Adapter<BrowserTabCardsA
         card.setFocusable(true);
         LinearLayout body = widgets.column(0);
         LinearLayout top = widgets.row();
-        top.setPadding(dp(8), 0, 0, 0);
+        top.setPadding(dp(12), 0, 0, 0);
         ImageView icon = new ImageView(context);
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -146,13 +146,13 @@ final class BrowserTabCardsAdapter extends RecyclerView.Adapter<BrowserTabCardsA
         }
         Card card = items.get(position);
         BrowserTabs.Tab entry = card.tab();
-        boolean selected = card.selected();
+        boolean selected = card.selected() && (selection == null || !selection.active());
         holder.card.setStrokeWidth(dp(selected ? 3 : 1));
         holder.card.setStrokeColor(
                 selected
                         ? color(androidx.appcompat.R.attr.colorPrimary)
                         : color(com.google.android.material.R.attr.colorOutlineVariant));
-        holder.card.setSelected(selected);
+
         holder.title.setText(card.title());
         holder.hint.setText(card.hasPage() ? R.string.tabs_preview_unavailable : R.string.tabs_new);
         holder.preview.setImageBitmap(card.preview());
@@ -173,7 +173,9 @@ final class BrowserTabCardsAdapter extends RecyclerView.Adapter<BrowserTabCardsA
                         + (selected ? ", " + getString(R.string.tabs_current) : ""));
         ViewCompat.setStateDescription(
                 holder.card, selected ? getString(R.string.tabs_current) : null);
-        holder.card.setOnClickListener(v -> select.accept(entry));
+        if (selection == null) holder.card.setOnClickListener(v -> select.accept(entry));
+        else selection.bind(holder.card, entry.id, v -> select.accept(entry), holder.close);
+        if (selected) holder.card.setSelected(true);
         holder.close.setTag("close:" + entry.id);
         holder.close.setContentDescription(getString(R.string.tabs_close_named, card.title()));
         holder.close.setOnClickListener(v -> close.accept(entry));
@@ -182,6 +184,8 @@ final class BrowserTabCardsAdapter extends RecyclerView.Adapter<BrowserTabCardsA
     public int getItemCount() {
         return items.size();
     }
+
+    MultiSelection<String> selection;
 
     private int tabCardHeight(RecyclerView list) {
         int width = list.getMeasuredWidth() - list.getPaddingLeft() - list.getPaddingRight();

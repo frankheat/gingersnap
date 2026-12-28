@@ -29,6 +29,7 @@ final class MatchReplaceEditor {
     private Adapter adapter;
     private ItemTouchHelper drag;
     private MaterialToolbar toolbar;
+    private MultiSelection<String> selection;
     private boolean saving, editing, dragChanged;
     private int editIndex = -1;
     private MatchReplace.Rule base;
@@ -194,6 +195,31 @@ final class MatchReplaceEditor {
         } else dialog.dismiss();
     }
 
+    private void deleteSelected(java.util.Set<String> ids) {
+        if (saving) return;
+        selection.confirm(
+                ids,
+                "Delete the selected rules?",
+                R.string.projects_delete,
+                () -> {
+                    for (int i = rules.size() - 1; i >= 0; i--) {
+                        if (ids.contains(rules.get(i).id())) {
+                            rules.remove(i);
+                            adapter.notifyItemRemoved(i);
+                        }
+                    }
+                    save();
+                });
+    }
+
+    private void enableSelected(boolean enabled) {
+        if (saving) return;
+        var ids = selection.snapshot();
+        rules.replaceAll(r -> ids.contains(r.id()) ? r.enabled(enabled) : r);
+        selection.clear();
+        save();
+    }
+
     private void showList() {
         editing = false;
         page("Match & Replace");
@@ -206,6 +232,32 @@ final class MatchReplaceEditor {
         list.setLayoutManager(new LinearLayoutManager(context));
         adapter = new Adapter();
         list.setAdapter(adapter);
+        selection =
+                new MultiSelection<>(
+                        root,
+                        toolbar,
+                        () -> rules.stream().map(r -> r.id()).toList(),
+                        this::deleteSelected,
+                        () -> MultiSelection.rebind(list),
+                        false);
+        selection
+                .bar
+                .getMenu()
+                .add("Enable selected")
+                .setOnMenuItemClickListener(
+                        i -> {
+                            enableSelected(true);
+                            return true;
+                        });
+        selection
+                .bar
+                .getMenu()
+                .add("Disable selected")
+                .setOnMenuItemClickListener(
+                        i -> {
+                            enableSelected(false);
+                            return true;
+                        });
         list.setPadding(dp(16), dp(4), dp(16), dp(8));
         root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
         AdaptiveLayout.readable(root, list);
@@ -268,6 +320,8 @@ final class MatchReplaceEditor {
         error.setVisibility(View.GONE);
         footer.addView(error);
         root.addView(footer);
+        selection.hideDuringSelection(list, help, footer);
+        AdaptiveLayout.readable(root, selection.bar);
         AdaptiveLayout.readable(root, footer);
     }
 
@@ -749,14 +803,16 @@ final class MatchReplaceEditor {
         public Holder onCreateViewHolder(ViewGroup parent, int type) {
             LinearLayout row = new LinearLayout(context);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(4), dp(8), dp(4), dp(8));
+            row.setPadding(0, dp(4), 0, dp(4));
             row.setLayoutParams(new RecyclerView.LayoutParams(-1, -2));
             var toggle = new MaterialSwitch(context);
             toggle.setContentDescription("Enable rule");
             row.addView(toggle);
             var title = text("", 16);
-            title.setPadding(dp(12), dp(8), dp(4), dp(8));
+            title.setPadding(dp(16), dp(12), dp(16), dp(12));
             title.setMaxLines(3);
+            title.setMinHeight(dp(48));
+            title.setGravity(Gravity.CENTER_VERTICAL);
             row.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
             var menu = icon(R.drawable.ic_more, "Rule options");
             row.addView(menu, new LinearLayout.LayoutParams(dp(48), dp(48)));
@@ -777,11 +833,16 @@ final class MatchReplaceEditor {
                                     .map(MatchReplaceEditor.this::label)
                                     .sorted()
                                     .collect(java.util.stream.Collectors.joining(", "))));
-            h.title.setOnClickListener(
+            selection.bindExpanded(
+                    h.title,
+                    r.id(),
                     v -> {
                         int p = h.getBindingAdapterPosition();
                         if (!saving && p >= 0) edit(p);
-                    });
+                    },
+                    h.toggle,
+                    h.menu,
+                    h.handle);
             h.toggle.setOnCheckedChangeListener(null);
             h.toggle.setChecked(r.enabled());
             h.toggle.setTag("mr_enabled:" + r.id());

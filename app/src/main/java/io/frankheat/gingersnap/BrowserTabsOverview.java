@@ -94,6 +94,8 @@ final class BrowserTabsOverview {
 
     private void update(OverviewWindow opening) {
         opening.adapter.update(browserTabs.tabs(), browserTabs.active());
+        if (opening.adapter.selection.active())
+            opening.adapter.selection.retain(browserTabs.tabs().stream().map(t -> t.id).toList());
     }
 
     void projectChanged() {
@@ -228,6 +230,21 @@ final class BrowserTabsOverview {
                                 browserTabs.close(tab.id);
                         });
         list.setAdapter(opening.adapter);
+        opening.adapter.selection =
+                new MultiSelection<>(
+                        content,
+                        heading,
+                        () -> browserTabs.tabs().stream().map(t -> t.id).toList(),
+                        ids ->
+                                opening.adapter.selection.confirm(
+                                        ids,
+                                        "Close the selected tabs?",
+                                        R.string.ui_close,
+                                        () -> {
+                                            if (current(opening)) browserTabs.closeSelected(ids);
+                                        }),
+                        () -> MultiSelection.rebind(list),
+                        true);
         list.addOnLayoutChangeListener(
                 (view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
                     if (right - left != oldRight - oldLeft) refreshGrid(opening, list);
@@ -236,6 +253,10 @@ final class BrowserTabsOverview {
         new ItemTouchHelper(
                         new ItemTouchHelper.SimpleCallback(
                                 0, ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT) {
+                            public boolean isItemViewSwipeEnabled() {
+                                return !opening.adapter.selection.active();
+                            }
+
                             @Override
                             public boolean onMove(
                                     @NonNull RecyclerView recycler,

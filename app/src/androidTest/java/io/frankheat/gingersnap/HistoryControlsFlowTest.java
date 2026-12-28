@@ -197,6 +197,29 @@ public class HistoryControlsFlowTest {
         settled();
         assertEquals(2, session.historySnapshot().total());
         assertEquals(Set.of(3), session.historySnapshot().query().parts);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        scenario.onActivity(
+                a -> {
+                    androidx.recyclerview.widget.RecyclerView list =
+                            a.findViewById(R.id.history_list);
+                    var card = ((ViewGroup) list.getChildAt(0)).getChildAt(1);
+                    assertTrue(card.performLongClick());
+                    ViewGroup bar =
+                            (ViewGroup)
+                                    ((ViewGroup) a.findViewById(R.id.history_query_bar))
+                                            .getChildAt(0);
+                    Chip chip = (Chip) bar.getChildAt(0);
+                    assertTrue(chip.isShown());
+                    assertFalse(chip.isEnabled());
+                    assertFalse(chip.isCloseIconVisible());
+                    assertFalse(a.findViewById(R.id.history_filter).isShown());
+                    a.findViewById(R.id.history_selection_cancel).performClick();
+                    assertTrue(chip.isEnabled());
+                    assertTrue(chip.isCloseIconVisible());
+                    assertEquals(
+                            "Body*?",
+                            ((EditText) a.findViewById(R.id.history_filter)).getText().toString());
+                });
         assertTrue(session.historySnapshot().query().caseSensitive);
         scenario.recreate();
         settled();

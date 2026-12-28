@@ -523,6 +523,82 @@ public class NotesFlowTest {
     }
 
     @Test
+    public void deleteTwoNotesAndKeepTheActiveEditor() throws Exception {
+        String owner = session.projectId(), first = session.openNote(owner, null).get().id();
+        session.addNote(owner).get();
+        session.addNote(owner).get();
+        session.openNote(owner, first).get();
+        scenario.onActivity(a -> a.findViewById(R.id.notes_picker).performClick());
+        await(
+                () ->
+                        read(
+                                a ->
+                                        android
+                                                .view
+                                                .inspector
+                                                .WindowInspector
+                                                .getGlobalWindowViews()
+                                                .stream()
+                                                .anyMatch(
+                                                        v ->
+                                                                v.findViewById(R.id.notes_list)
+                                                                                instanceof
+                                                                                androidx
+                                                                                                .recyclerview
+                                                                                                .widget
+                                                                                                .RecyclerView
+                                                                                        list
+                                                                        && list.getChildCount()
+                                                                                == 3)));
+        scenario.onActivity(
+                a -> {
+                    for (var root : android.view.inspector.WindowInspector.getGlobalWindowViews()) {
+                        if (root.findViewById(R.id.notes_list)
+                                instanceof androidx.recyclerview.widget.RecyclerView list) {
+                            int count = 0;
+                            for (int i = 0; i < 3; i++) {
+                                var row = list.getChildAt(i);
+                                if (!((OrderedSheetRow) row).radio.isChecked()) {
+                                    if (count++ == 0) row.performLongClick();
+                                    else row.performClick();
+                                }
+                            }
+                            assertEquals(2, count);
+                        }
+                    }
+                });
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        scenario.onActivity(
+                a -> {
+                    var root =
+                            android.view.inspector.WindowInspector.getGlobalWindowViews().stream()
+                                    .filter(v -> v.findViewById(R.id.notes_list) != null)
+                                    .findFirst()
+                                    .orElseThrow();
+                    androidx.recyclerview.widget.RecyclerView list =
+                            root.findViewById(R.id.notes_list);
+                    int selected = 0;
+                    for (int i = 0; i < list.getChildCount(); i++) {
+                        var row = (OrderedSheetRow) list.getChildAt(i);
+                        assertFalse(row.radio.isChecked());
+                        if (row.isSelected()) selected++;
+                    }
+                    assertEquals(2, selected);
+                });
+        RepeaterUi.options(scenario, R.id.selection_delete);
+        RepeaterUi.click("Delete");
+        await(
+                () -> {
+                    try {
+                        return session.notes(owner).get().size() == 1;
+                    } catch (Exception e) {
+                        return false;
+                    }
+                });
+        assertEquals(first, session.openNote(owner, null).get().id());
+    }
+
+    @Test
     public void holdingAnUnselectedNoteKeepsAnOpaqueRowWithoutChangingSelection() throws Exception {
         String owner = session.projectId(), first = session.openNote(owner, null).get().id();
         session.addNote(owner).get();

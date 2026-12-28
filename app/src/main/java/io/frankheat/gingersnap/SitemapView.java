@@ -52,10 +52,13 @@ final class SitemapView extends LinearLayout {
     private final MaterialToolbar requestHeading;
     private final MaterialTextView treeEmpty, requestEmpty;
     private final EditText search;
-    private final MaterialButton removeSelection;
+    private final LinearLayout searchRow;
+    private final ToolSelectionBar selectionRow;
+    private final Map<String, SitemapNode> actionSelection = new LinkedHashMap<>();
     private final Set<String> expanded = new HashSet<>();
+    private boolean selectOrigins;
     private final Map<String, Integer> limits = new HashMap<>();
-    private SitemapNode selected, actionSelection;
+    private SitemapNode selected;
     private String owner = "";
     private long epoch, generation;
     private boolean wide, disposed, treeLoading, dirty = true, refreshQueued;
@@ -99,7 +102,7 @@ final class SitemapView extends LinearLayout {
         requestsPane = column();
         panes.addView(treePane);
         panes.addView(requestsPane);
-        LinearLayout searchRow = new LinearLayout(context);
+        searchRow = new LinearLayout(context);
         searchRow.setGravity(Gravity.CENTER_VERTICAL);
         int inset = getResources().getDimensionPixelSize(R.dimen.tool_search_inset);
         searchRow.setPadding(inset, inset, inset, dp(8));
@@ -111,17 +114,6 @@ final class SitemapView extends LinearLayout {
                 android.text.InputType.TYPE_CLASS_TEXT
                         | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         searchRow.addView(searchBox, new LayoutParams(0, -2, 1));
-        removeSelection =
-                icon(
-                        R.drawable.ic_delete,
-                        R.string.sitemap_remove_selected,
-                        () -> {
-                            if (actionSelection != null) confirmRemove(owner, actionSelection);
-                        });
-        removeSelection.setId(R.id.sitemap_remove);
-        removeSelection.setTooltipText(getContext().getString(R.string.sitemap_remove_selected));
-        removeSelection.setVisibility(GONE);
-        searchRow.addView(removeSelection, new LayoutParams(dp(48), dp(48)));
         MaterialButton menu = icon(R.drawable.ic_more, R.string.sitemap_options, () -> {});
         menu.setOnClickListener(
                 v -> {
@@ -131,7 +123,7 @@ final class SitemapView extends LinearLayout {
                             .setOnMenuItemClickListener(
                                     item -> {
                                         expanded.clear();
-                                        actionSelect(null);
+                                        clearSelection();
                                         invalidateTree(true);
                                         return true;
                                     });
@@ -146,6 +138,19 @@ final class SitemapView extends LinearLayout {
                 });
         searchRow.addView(menu, new LayoutParams(dp(48), dp(48)));
         treePane.addView(searchRow);
+        selectionRow =
+                new ToolSelectionBar(
+                        context,
+                        ToolSelectionBar.Source.SITEMAP,
+                        this::clearSelection,
+                        this::toggleAll,
+                        () -> {
+                            if (!actionSelection.isEmpty())
+                                confirmRemove(owner, List.copyOf(actionSelection.values()));
+                        });
+        var selectionParams = new LayoutParams(-1, -2);
+        selectionParams.setMargins(inset, inset, inset, dp(8));
+        treePane.addView(selectionRow, selectionParams);
         FrameLayout treeBody = new FrameLayout(context);
         treePane.addView(treeBody, new LayoutParams(-1, 0, 1));
         tree = list(R.id.sitemap_tree);
@@ -158,7 +163,7 @@ final class SitemapView extends LinearLayout {
                     public void beforeTextChanged(CharSequence s, int st, int count, int after) {}
 
                     public void onTextChanged(CharSequence s, int st, int before, int count) {
-                        actionSelect(null);
+                        clearSelection();
                         expanded.clear();
                         limits.clear();
                         invalidateTree(true);
@@ -166,7 +171,7 @@ final class SitemapView extends LinearLayout {
 
                     public void afterTextChanged(Editable e) {}
                 });
-        search.setOnClickListener(v -> actionSelect(null));
+        search.setOnClickListener(v -> clearSelection());
         search.setOnEditorActionListener(
                 (v, action, event) -> {
                     if (action == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
@@ -221,7 +226,8 @@ final class SitemapView extends LinearLayout {
         RecyclerView list = new RecyclerView(getContext());
         list.setId(id);
         list.setLayoutManager(new LinearLayoutManager(getContext()));
-        list.setPadding(dp(12), 0, dp(12), dp(12));
+        int inset = getResources().getDimensionPixelSize(R.dimen.tool_search_inset);
+        list.setPadding(inset, 0, inset, inset);
         list.setClipToPadding(false);
         if (list.getItemAnimator() instanceof SimpleItemAnimator animator)
             animator.setSupportsChangeAnimations(false);
@@ -279,7 +285,7 @@ final class SitemapView extends LinearLayout {
     private void layoutPanes() {
         treePane.setLayoutParams(new LayoutParams(wide ? 0 : -1, -1, wide ? 0.43f : 0));
         requestsPane.setLayoutParams(new LayoutParams(wide ? 0 : -1, -1, wide ? 0.57f : 0));
-        boolean showTree = selected == null || actionSelection != null;
+        boolean showTree = selected == null || !actionSelection.isEmpty();
         treePane.setVisibility(wide || showTree ? VISIBLE : GONE);
         requestsPane.setVisibility(wide || !showTree ? VISIBLE : GONE);
         if (wide) requestHeading.setNavigationIcon((android.graphics.drawable.Drawable) null);
@@ -293,7 +299,7 @@ final class SitemapView extends LinearLayout {
         if (changed) {
             if (removalDialog != null) removalDialog.dismiss();
             owner = current;
-            actionSelect(null);
+            clearSelection();
             expanded.clear();
             limits.clear();
             selected = null;
@@ -349,7 +355,9 @@ final class SitemapView extends LinearLayout {
         long ticket = ++generation;
         String project = owner, term = search.getText().toString().trim();
         Set<String> opened = Set.copyOf(expanded);
-        Map<String, Integer> sizes = Map.copyOf(limits);
+        Map<String, Integer> sizes = new HashMap<>(limits);
+        boolean selecting = selectOrigins;
+        if (selecting) sizes.put("", Integer.MAX_VALUE - 1);
         CancellationSignal signal = new CancellationSignal();
         cancellation = signal;
         task =
@@ -367,18 +375,25 @@ final class SitemapView extends LinearLayout {
                                             treeAdapter.submitList(
                                                     List.copyOf(rows),
                                                     () -> {
-                                                        if (actionSelection != null
-                                                                && rows.stream()
-                                                                        .noneMatch(
-                                                                                row ->
-                                                                                        row.node()
-                                                                                                        != null
-                                                                                                && row.node()
-                                                                                                        .key()
-                                                                                                        .equals(
-                                                                                                                actionSelection
-                                                                                                                        .key())))
-                                                            actionSelect(null);
+                                                        if (selecting
+                                                                && selectOrigins
+                                                                && ticket == generation) {
+                                                            selectOrigins = false;
+                                                            actionSelection.clear();
+                                                            for (Row row : rows)
+                                                                if (row.node() != null
+                                                                        && row.parent() == null)
+                                                                    actionSelection.put(
+                                                                            row.node().key(),
+                                                                            row.node());
+                                                            limits.put(
+                                                                    "",
+                                                                    Math.max(
+                                                                            SitemapStore.PAGE_SIZE,
+                                                                            actionSelection
+                                                                                    .size()));
+                                                            renderSelection();
+                                                        } else retainVisibleSelection(rows);
                                                         if (treeScroll != null) {
                                                             tree.getLayoutManager()
                                                                     .onRestoreInstanceState(
@@ -400,6 +415,7 @@ final class SitemapView extends LinearLayout {
                                         () -> {
                                             if (disposed || ticket != generation) return;
                                             treeLoading = false;
+                                            selectOrigins = false;
                                             actions.error(
                                                     getContext().getString(R.string.sitemap_error)
                                                             + ": "
@@ -437,33 +453,80 @@ final class SitemapView extends LinearLayout {
         if (page.more()) rows.add(new Row(null, depth, false, true, parent));
     }
 
-    private void actionSelect(SitemapNode node) {
-        actionSelection = node;
-        removeSelection.setVisibility(node == null ? GONE : VISIBLE);
-        removeSelection.setContentDescription(
-                getContext().getString(R.string.sitemap_remove_selected)
-                        + (node == null ? "" : " · " + node.origin() + node.path()));
+    private void retainVisibleSelection(List<Row> rows) {
+        if (actionSelection.isEmpty()) return;
+        Set<String> visible = new HashSet<>();
+        for (Row row : rows) if (row.node() != null) visible.add(row.node().key());
+        if (actionSelection.keySet().retainAll(visible)) renderSelection();
+        else selectionRow.updateAll(allOriginsSelected());
+    }
+
+    private void clearSelection() {
+        selectOrigins = false;
+        if (actionSelection.isEmpty()) return;
+        actionSelection.clear();
+        renderSelection();
+    }
+
+    private void toggleSelection(SitemapNode node) {
+        selectOrigins = false;
+        if (actionSelection.remove(node.key()) == null) actionSelection.put(node.key(), node);
+        renderSelection();
+    }
+
+    private boolean allOriginsSelected() {
+        if (actionSelection.isEmpty()) return false;
+        boolean found = false;
+        for (Row row : treeAdapter.getCurrentList()) {
+            if (row.parent() != null) continue;
+            if (row.more() || !actionSelection.containsKey(row.node().key())) return false;
+            found = true;
+        }
+        return found;
+    }
+
+    private void toggleAll() {
+        if (allOriginsSelected()) {
+            clearSelection();
+            return;
+        }
+        selectOrigins = true;
+        invalidateTree(true);
+    }
+
+    private void renderSelection() {
+        selectionRow.render(searchRow, actionSelection.size(), allOriginsSelected());
         treeAdapter.notifyItemRangeChanged(0, treeAdapter.getItemCount());
         layoutPanes();
     }
 
     private void activate(SitemapNode node) {
-        if (actionSelection == null) select(node);
-        else actionSelect(actionSelection.key().equals(node.key()) ? null : node);
+        if (actionSelection.isEmpty()) select(node);
+        else toggleSelection(node);
     }
 
-    private void confirmRemove(String project, SitemapNode node) {
+    private void confirmRemove(String project, List<SitemapNode> nodes) {
+        StringJoiner names = new StringJoiner("\n");
+        for (SitemapNode node : nodes.subList(0, Math.min(10, nodes.size())))
+            names.add(node.origin() + node.path());
+        if (nodes.size() > 10) names.add("…");
+        String message =
+                getResources()
+                        .getQuantityString(
+                                R.plurals.sitemap_remove_message,
+                                nodes.size(),
+                                names.toString(),
+                                nodes.size());
         if (removalDialog != null) removalDialog.dismiss();
         var dialog =
                 new MaterialAlertDialogBuilder(getContext())
                         .setTitle(R.string.sitemap_remove_title)
-                        .setMessage(
-                                getContext()
-                                        .getString(
-                                                R.string.sitemap_remove_message,
-                                                node.origin() + node.path()))
+                        .setMessage(message)
                         .setNegativeButton(R.string.ui_cancel, null)
-                        .setPositiveButton(R.string.sitemap_remove, null)
+                        .setPositiveButton(
+                                getResources()
+                                        .getQuantityString(R.plurals.sitemap_remove, nodes.size()),
+                                null)
                         .create();
         removalDialog = dialog;
         dialog.setOnDismissListener(
@@ -481,57 +544,38 @@ final class SitemapView extends LinearLayout {
                             dialog.setCancelable(false);
                             dialog.getButton(-1).setEnabled(false);
                             dialog.getButton(-2).setEnabled(false);
-                            session.removeSitemap(project, node)
-                                    .whenComplete(
-                                            (removed, failure) ->
-                                                    main.post(
-                                                            () -> {
-                                                                dialog.dismiss();
-                                                                if (disposed
-                                                                        || !project.equals(
-                                                                                session
-                                                                                        .projectId()))
-                                                                    return;
-                                                                if (failure != null) {
-                                                                    actions.error(
-                                                                            getContext()
-                                                                                    .getString(
-                                                                                            R.string
-                                                                                                    .sitemap_remove_failed));
-                                                                    return;
-                                                                }
-                                                                boolean removesSelection =
-                                                                        selected != null
-                                                                                && selected.origin()
-                                                                                        .equals(
-                                                                                                node
-                                                                                                        .origin())
-                                                                                && (node.path()
-                                                                                                .isEmpty()
-                                                                                        || node
-                                                                                                        .branch()
-                                                                                                && selected.path()
-                                                                                                        .startsWith(
-                                                                                                                node
-                                                                                                                        .path())
-                                                                                        || selected.path()
-                                                                                                .equals(
-                                                                                                        node
-                                                                                                                .path()));
-                                                                if (removesSelection) {
-                                                                    selected = null;
-                                                                    requestHeading.setTitle(
+                            session.removeSitemap(project, nodes)
+                                    .whenCompleteAsync(
+                                            (removed, failure) -> {
+                                                dialog.dismiss();
+                                                if (disposed
+                                                        || !project.equals(session.projectId()))
+                                                    return;
+                                                if (failure != null) {
+                                                    actions.error(
+                                                            getContext()
+                                                                    .getString(
                                                                             R.string
-                                                                                    .sitemap_requests_title);
-                                                                    requestHeading.setSubtitle(
-                                                                            null);
-                                                                    layoutPanes();
-                                                                    renderRequests();
-                                                                }
-                                                                actionSelect(null);
-                                                                refresh();
-                                                                invalidateTree(true);
-                                                            }));
+                                                                                    .sitemap_remove_failed));
+                                                    return;
+                                                }
+                                                if (selected != null
+                                                        && nodes.stream()
+                                                                .anyMatch(
+                                                                        node ->
+                                                                                node.covers(
+                                                                                        selected))) {
+                                                    selected = null;
+                                                    requestHeading.setTitle(
+                                                            R.string.sitemap_requests_title);
+                                                    requestHeading.setSubtitle(null);
+                                                    renderRequests();
+                                                }
+                                                clearSelection();
+                                                refresh();
+                                                invalidateTree(true);
+                                            },
+                                            main::post);
                         });
     }
 
@@ -548,8 +592,8 @@ final class SitemapView extends LinearLayout {
     }
 
     boolean back() {
-        if (actionSelection != null) {
-            actionSelect(null);
+        if (!actionSelection.isEmpty()) {
+            clearSelection();
             return true;
         }
         if (!wide && selected != null) {
@@ -607,11 +651,17 @@ final class SitemapView extends LinearLayout {
         state.putParcelable("sitemap_tree_scroll", tree.getLayoutManager().onSaveInstanceState());
         state.putParcelable(
                 "sitemap_request_scroll", requests.getLayoutManager().onSaveInstanceState());
-        if (actionSelection != null) {
-            state.putString("sitemap_action_origin", actionSelection.origin());
-            state.putString("sitemap_action_path", actionSelection.path());
-            state.putBoolean("sitemap_action_branch", actionSelection.branch());
-        }
+        ArrayList<Bundle> selection = new ArrayList<>();
+        // Origin and path pairs can exceed Android's saved-state transaction limit.
+        if (actionSelection.size() <= 500)
+            for (SitemapNode node : actionSelection.values()) {
+                Bundle item = new Bundle();
+                item.putString("origin", node.origin());
+                item.putString("path", node.path());
+                item.putBoolean("branch", node.branch());
+                selection.add(item);
+            }
+        state.putParcelableArrayList("sitemap_selection", selection);
         if (selected != null) {
             state.putString("sitemap_origin", selected.origin());
             state.putString("sitemap_path", selected.path());
@@ -638,14 +688,19 @@ final class SitemapView extends LinearLayout {
                             state.getString("sitemap_path", ""),
                             state.getBoolean("sitemap_branch"),
                             0));
-        String actionOrigin = state.getString("sitemap_action_origin");
-        if (actionOrigin != null)
-            actionSelect(
-                    new SitemapNode(
-                            actionOrigin,
-                            state.getString("sitemap_action_path", ""),
-                            state.getBoolean("sitemap_action_branch"),
-                            0));
+        ArrayList<Bundle> selection = state.getParcelableArrayList("sitemap_selection");
+        if (selection != null) {
+            for (Bundle item : selection) {
+                SitemapNode node =
+                        new SitemapNode(
+                                item.getString("origin"),
+                                item.getString("path"),
+                                item.getBoolean("branch"),
+                                0);
+                actionSelection.put(node.key(), node);
+            }
+            renderSelection();
+        }
         treeScroll = state.getParcelable("sitemap_tree_scroll");
         requestScroll = state.getParcelable("sitemap_request_scroll");
         invalidateTree(true);
@@ -712,7 +767,7 @@ final class SitemapView extends LinearLayout {
             row.addView(count);
             card.addView(row);
             RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(-1, -2);
-            params.bottomMargin = dp(3);
+            params.bottomMargin = dp(8);
             card.setLayoutParams(params);
             return new TreeHolder(card, row, expand, symbol, title, count);
         }
@@ -743,14 +798,14 @@ final class SitemapView extends LinearLayout {
                 return;
             }
             SitemapNode node = row.node();
-            boolean chosen = actionSelection != null && actionSelection.key().equals(node.key());
+            boolean chosen = actionSelection.containsKey(node.key());
             holder.itemView.setSelected(chosen);
             holder.card.setStrokeWidth(chosen ? dp(2) : 0);
             holder.card.setStrokeColor(color(androidx.appcompat.R.attr.colorPrimary));
             holder.itemView.setOnLongClickListener(
                     v -> {
                         hideKeyboard();
-                        actionSelect(node);
+                        toggleSelection(node);
                         return true;
                     });
             holder.title.setText(node.label());
@@ -781,7 +836,10 @@ final class SitemapView extends LinearLayout {
             holder.itemView.setOnClickListener(v -> activate(node));
             holder.card.setCardBackgroundColor(
                     color(
-                            chosen || selected != null && selected.key().equals(node.key())
+                            chosen
+                                            || actionSelection.isEmpty()
+                                                    && selected != null
+                                                    && selected.key().equals(node.key())
                                     ? com.google.android.material.R.attr.colorPrimaryContainer
                                     : com.google.android.material.R.attr.colorSurfaceContainerLow));
         }

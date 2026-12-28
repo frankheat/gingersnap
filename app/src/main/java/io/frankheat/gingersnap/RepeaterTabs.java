@@ -452,6 +452,14 @@ final class RepeaterTabs {
             selected = entries.get(Math.min(Math.max(0, selectedIndex), entries.size() - 1)).id;
     }
 
+    void closeSelected(java.util.Set<String> ids) {
+        int index = entries.indexOf(selected());
+        entries.removeIf(e -> ids.contains(e.id));
+        if (entries.isEmpty()) add(null);
+        else if (find(selected) == null)
+            selected = entries.get(Math.min(index, entries.size() - 1)).id;
+    }
+
     State snapshot() {
         return new State(entries.stream().map(Entry::snapshot).toList(), selected, nextNumber);
     }
