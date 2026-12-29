@@ -40,6 +40,8 @@ final class ToolMessageWorkspace extends LinearLayout {
     private final TabLayout tabs;
     private boolean response, available = true, bodyEditable = true, rendering, virtualText;
     private HttpMessageDocument.Mode draftMode = HttpMessageDocument.Mode.PRETTY;
+    private final int jsonIndent;
+    private JsonDraftLayout jsonLayout;
     private EditorActionDock floatingDock;
     private boolean floatingLayout, compactKeyboard;
     private int rawBottom, chunkBottom, dockInset;
@@ -72,6 +74,7 @@ final class ToolMessageWorkspace extends LinearLayout {
             Runnable changed) {
         super(context);
         setOrientation(VERTICAL);
+        jsonIndent = new EditorPreferences(context).indent();
         this.editor = editor;
         this.raw = raw;
         this.responseView = responseView;
@@ -432,8 +435,7 @@ final class ToolMessageWorkspace extends LinearLayout {
     private boolean versionModified() {
         return available
                 && (capturedRequest != null || capturedResponse != null)
-                && (!raw.getText().toString().equals(capturedDisplay)
-                        || endpointChanged(capturedRequest));
+                && (!storedDraft().equals(capturedDisplay) || endpointChanged(capturedRequest));
     }
 
     private boolean endpointChanged(Request baseline) {
@@ -468,7 +470,7 @@ final class ToolMessageWorkspace extends LinearLayout {
         if (ruleDisplayMode != draftMode) refreshRuleDisplay();
         String baseline =
                 ruleRequest != null || ruleResponse != null ? ruleDisplay : capturedDisplay;
-        boolean manual = !raw.getText().toString().equals(baseline) || endpointChanged(ruleRequest);
+        boolean manual = !storedDraft().equals(baseline) || endpointChanged(ruleRequest);
         if (versionPicker == null) {
             versionPicker =
                     EditorContextBar.picker(
@@ -599,6 +601,44 @@ final class ToolMessageWorkspace extends LinearLayout {
         contextPicker.setTooltipText(description);
     }
 
+    // Drafts and send history retain the original two-space representation. Only project
+    // generated JSON into the chosen layout, never reformat a user's edited body.
+    void loadDraft(Request request, Response reply, String saved) {
+        jsonLayout = null;
+        if (request == null && reply == null) {
+            setDraft(saved == null ? "" : saved);
+            return;
+        }
+        var headers = reply == null ? request.headers() : reply.headers();
+        boolean reindent =
+                draftMode == HttpMessageDocument.Mode.PRETTY
+                        && jsonIndent != 2
+                        && HttpMessageDocument.jsonType(HttpMessageDocument.mediaType(headers));
+        if (saved == null || reindent) {
+            String baseline =
+                    reply == null
+                            ? RequestDraft.display(request, draftMode)
+                            : ResponseDraft.display(reply, draftMode);
+            if (saved == null) saved = baseline;
+            if (reindent && !baseline.endsWith("\n\n") && !baseline.endsWith("\r\n\r\n")) {
+                String formatted =
+                        reply == null
+                                ? RequestDraft.display(request, draftMode, jsonIndent)
+                                : ResponseDraft.display(reply, draftMode, jsonIndent);
+                jsonLayout = JsonDraftLayout.create(baseline, formatted);
+            }
+        }
+        setDraft(jsonLayout == null ? saved : jsonLayout.show(saved));
+    }
+
+    String storedDraft() {
+        return storedText(raw.getText().toString());
+    }
+
+    private String storedText(String text) {
+        return jsonLayout == null ? text : jsonLayout.store(text);
+    }
+
     void setDraft(String text) {
         restoreGeneration++;
         boolean previous = rendering;
@@ -641,7 +681,7 @@ final class ToolMessageWorkspace extends LinearLayout {
     Response resolveResponse(Response original, String text, boolean head) throws IOException {
         return ResponseDraft.resolve(
                 original,
-                text,
+                storedText(text),
                 draftMode == HttpMessageDocument.Mode.HEX
                         ? HttpMessageDocument.Mode.RAW
                         : draftMode,
@@ -704,7 +744,7 @@ final class ToolMessageWorkspace extends LinearLayout {
         return RequestDraft.resolve(
                 original,
                 url,
-                text,
+                storedText(text),
                 draftMode == HttpMessageDocument.Mode.HEX
                         ? HttpMessageDocument.Mode.RAW
                         : draftMode);
@@ -790,7 +830,7 @@ final class ToolMessageWorkspace extends LinearLayout {
     private void renderEditor(Request value, HttpMessageDocument.Mode mode) {
         rendering = true;
         inspectBody(value.content(), value.headers());
-        if (mode != HttpMessageDocument.Mode.HEX) setDraft(RequestDraft.display(value, mode));
+        if (mode != HttpMessageDocument.Mode.HEX) loadDraft(value, null, null);
         if (mode == HttpMessageDocument.Mode.HEX || bodyEditable) requestView.request(value);
         else requestView.requestBody(value);
         requestView.restoreMode(mode, null);
@@ -802,7 +842,7 @@ final class ToolMessageWorkspace extends LinearLayout {
     private void renderEditor(Response value, HttpMessageDocument.Mode mode) {
         rendering = true;
         inspectBody(value);
-        if (mode != HttpMessageDocument.Mode.HEX) setDraft(ResponseDraft.display(value, mode));
+        if (mode != HttpMessageDocument.Mode.HEX) loadDraft(null, value, null);
         if (mode == HttpMessageDocument.Mode.HEX || bodyEditable) requestView.response(value);
         else requestView.responseBody(value);
         requestView.restoreMode(mode, null);

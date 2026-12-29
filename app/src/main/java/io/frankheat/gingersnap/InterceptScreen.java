@@ -135,7 +135,7 @@ final class InterceptScreen {
         requestOriginal = null;
         responseOriginal = null;
         destination.setText("");
-        workspace.setDraft("");
+        workspace.loadDraft(null, null, "");
     }
 
     void dispose() {
@@ -403,7 +403,7 @@ final class InterceptScreen {
                         requestOriginal,
                         responseOriginal,
                         destination.getText(),
-                        raw.getText().toString(),
+                        workspace.storedDraft(),
                         workspace.draftMode()));
     }
 
@@ -437,7 +437,7 @@ final class InterceptScreen {
             closeQueue();
             if (!shownPending.isEmpty()) {
                 destination.setText("");
-                workspace.setDraft("");
+                workspace.loadDraft(null, null, "");
             }
             shownPending = "";
             requestOriginal = null;
@@ -456,14 +456,8 @@ final class InterceptScreen {
             workspace.useDraftMode(draft == null ? HttpMessageDocument.Mode.PRETTY : draft.mode());
             destination.setText(
                     draft == null ? requestOriginal.uri().toString() : draft.destination());
-            workspace.setDraft(
-                    draft == null
-                            ? (selected.responseStage()
-                                    ? ResponseDraft.display(
-                                            responseOriginal, HttpMessageDocument.Mode.PRETTY)
-                                    : RequestDraft.display(
-                                            requestOriginal, HttpMessageDocument.Mode.PRETTY))
-                            : draft.text());
+            workspace.loadDraft(
+                    requestOriginal, responseOriginal, draft == null ? null : draft.text());
             shownPending = selected.key();
         }
         boolean moved = !Objects.equals(workspace.getTag(), shownPending);

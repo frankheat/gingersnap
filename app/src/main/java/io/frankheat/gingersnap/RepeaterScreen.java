@@ -160,7 +160,7 @@ final class RepeaterScreen {
         return new Workspace(
                 address,
                 repeaterUrl.getText(),
-                repeaterRaw.getText().toString(),
+                repeaterWorkspace.storedDraft(),
                 "",
                 repeaterOriginal,
                 response,
@@ -323,7 +323,7 @@ final class RepeaterScreen {
         var entry = repeaterTabs.find(shownRepeaterId);
         if (entry == null) return;
         entry.url = repeaterUrl.getText().toString();
-        entry.raw = repeaterRaw.getText().toString();
+        entry.raw = repeaterWorkspace.storedDraft();
         entry.original = repeaterOriginal;
         entry.draftMode = repeaterWorkspace.draftMode();
         entry.viewState = repeaterWorkspace.state();
@@ -518,7 +518,7 @@ final class RepeaterScreen {
         repeaterOriginal = entry.original;
         repeaterUrl.bind(entry.id);
         repeaterUrl.setText(entry.url);
-        repeaterWorkspace.setDraft(entry.raw);
+        repeaterWorkspace.loadDraft(entry.original, null, entry.raw);
         configureRepeaterEditor();
         repeaterWorkspace.refreshRequest();
         repeaterWorkspace.restoreState(entry.viewState);
@@ -689,7 +689,7 @@ final class RepeaterScreen {
         }
         if (redirect != null) repeaterUrl.setText(request.uri().toString());
         repeaterOriginal = request;
-        repeaterWorkspace.setDraft(RequestDraft.display(request, repeaterWorkspace.draftMode()));
+        repeaterWorkspace.loadDraft(request, null, null);
         configureRepeaterEditor();
         repeaterWorkspace.finishEditing();
         repeaterWorkspace.refreshRequest();

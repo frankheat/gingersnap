@@ -499,7 +499,7 @@ final class BehaviorSettingsView extends LinearLayout {
         var indent =
                 choices(
                         jsonBody,
-                        "Typing indentation",
+                        "JSON indentation",
                         "editor_indent",
                         new String[] {"2 spaces", "4 spaces"},
                         prefs.indent() == 4 ? 1 : 0);
@@ -527,8 +527,9 @@ final class BehaviorSettingsView extends LinearLayout {
                 try {
                     prefs.save(next.wrap(), next.numbers(), next.json(), next.indent());
                     current = next;
-                    if (next.wrap() != previous.wrap() || next.numbers() != previous.numbers())
-                        changed.run();
+                    if (next.wrap() != previous.wrap()
+                            || next.numbers() != previous.numbers()
+                            || next.indent() != previous.indent()) changed.run();
                     if (resetting)
                         undo.show(BehaviorSettingsView.this, () -> apply(previous, false));
                 } catch (IllegalStateException ex) {

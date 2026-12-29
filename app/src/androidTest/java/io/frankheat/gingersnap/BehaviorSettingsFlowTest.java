@@ -557,4 +557,120 @@ public class BehaviorSettingsFlowTest {
             io.shutdownNow();
         }
     }
+
+    @Test
+    public void changingIndentRefreshesExistingPrettyWithoutChangingRawOrManualEdits()
+            throws Exception {
+        preferences.edit().putInt("editor_indent", 2).commit();
+        scenario = ActivityScenario.launch(MainActivity.class);
+        String body = "{\"items\":[1,2]}";
+        scenario.onActivity(
+                a -> {
+                    ((BottomNavigationView) a.findViewById(R.id.navigation))
+                            .setSelectedItemId(R.id.nav_tools);
+                    ((com.google.android.material.tabs.TabLayout) a.findViewById(R.id.tool_tabs))
+                            .getTabAt(2)
+                            .select();
+                    EditText field = a.findViewById(R.id.repeater_raw);
+                    field.setText(
+                            "POST / HTTP/1.1\nHost: example.com\nContent-Type: application/json\n\n"
+                                    + body);
+                    var workspace = RepeaterUi.workspace(a);
+                    workspace.currentMode(HttpMessageDocument.Mode.RAW);
+                    workspace.currentMode(HttpMessageDocument.Mode.PRETTY);
+                    assertTrue(field.getText().toString().contains("\n  \"items\": ["));
+                });
+        changeIndent(1);
+        String[] manual = new String[1];
+        scenario.onActivity(
+                a -> {
+                    EditText field = a.findViewById(R.id.repeater_raw);
+                    String pretty = field.getText().toString();
+                    assertTrue(pretty, pretty.contains("\n    \"items\": [\n        1,"));
+                    var workspace = RepeaterUi.workspace(a);
+                    workspace.currentMode(HttpMessageDocument.Mode.RAW);
+                    assertTrue(field.getText().toString().endsWith(body));
+                    workspace.currentMode(HttpMessageDocument.Mode.PRETTY);
+                    manual[0] = field.getText().toString().replace("        1,", "   42,");
+                    field.setText(manual[0]);
+                });
+        changeIndent(0);
+        scenario.onActivity(
+                a ->
+                        assertEquals(
+                                manual[0],
+                                ((EditText) a.findViewById(R.id.repeater_raw))
+                                        .getText()
+                                        .toString()));
+    }
+
+    @Test
+    public void historyUsesCurrentIndentForBothSidesOfAnExistingExchange() throws Exception {
+        preferences.edit().putInt("editor_indent", 2).commit();
+        scenario = ActivityScenario.launch(MainActivity.class);
+        byte[] bytes = "{\"items\":[1]}".getBytes(StandardCharsets.UTF_8);
+        var headers = List.of(new Header("Content-Type", "application/json"));
+        String id = UUID.randomUUID().toString();
+        session.exchange(
+                new Exchange(
+                        id,
+                        System.currentTimeMillis(),
+                        "Browser",
+                        new Request("POST", URI.create("https://example.test/"), headers, bytes),
+                        new Response(200, "OK", headers, bytes),
+                        "Completed",
+                        1,
+                        ""));
+        session.flush().get(10, TimeUnit.SECONDS);
+        changeIndent(1);
+        var saved = session.exchange(session.projectId(), id).get(10, TimeUnit.SECONDS);
+        assertArrayEquals(bytes, saved.request().body());
+        assertArrayEquals(bytes, saved.response().body());
+        ExchangeDetailsDialog[] details = new ExchangeDetailsDialog[1];
+        scenario.onActivity(
+                a -> {
+                    details[0] = new ExchangeDetailsDialog(a, saved, Map.of());
+                    details[0].show();
+                });
+        try {
+            for (int list :
+                    new int[] {R.id.exchange_message_list, R.id.exchange_response_message_list}) {
+                await(
+                        () -> {
+                            boolean[] formatted = {false};
+                            scenario.onActivity(
+                                    a -> {
+                                        var view =
+                                                (HttpMessageView)
+                                                        details[0].findViewById(list).getParent();
+                                        formatted[0] =
+                                                view.searchText()
+                                                        .toString()
+                                                        .contains("\n    \"items\": [\n        1");
+                                    });
+                            return formatted[0];
+                        });
+            }
+        } finally {
+            scenario.onActivity(a -> details[0].dismiss());
+        }
+    }
+
+    private void changeIndent(int index) throws Exception {
+        open(R.id.settings_editor);
+        MainActivity[] old = new MainActivity[1];
+        scenario.onActivity(
+                a -> {
+                    old[0] = a;
+                    tag(a, "editor_indent:" + index).performClick();
+                    ((BottomNavigationView) a.findViewById(R.id.navigation))
+                            .setSelectedItemId(R.id.nav_tools);
+                });
+        await(
+                () -> {
+                    boolean[] ready = {false};
+                    scenario.onActivity(a -> ready[0] = a != old[0] && a.hasWindowFocus());
+                    return ready[0];
+                });
+    }
 }

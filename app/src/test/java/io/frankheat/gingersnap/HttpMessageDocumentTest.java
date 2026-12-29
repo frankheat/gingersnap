@@ -301,6 +301,35 @@ public class HttpMessageDocumentTest {
         var pretty = request(request, Mode.PRETTY);
         assertEquals(4, raw.lineCount());
         assertEquals(7, pretty.lineCount());
-        assertEquals(4, HttpMessageDocument.requestBody(request, Mode.RAW).firstLine(0));
+        assertEquals(4, HttpMessageDocument.requestBody(request, Mode.RAW, 2).firstLine(0));
+    }
+
+    @Test
+    public void jsonIndentOnlyChangesPrettyAndLeavesManualBodiesAlone() throws Exception {
+        String body = "{\"items\":[1,2]}";
+        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        var headers =
+                List.of(new Header("Content-Type", "application/problem+json; charset=UTF-8"));
+        var req = new Request("POST", uri("https://example.test/"), headers, bytes);
+        var res = new Response(200, "OK", headers, bytes);
+        String expected = "{\n    \"items\": [\n        1,\n        2\n    ]\n}";
+        assertEquals(expected, full(requestBody(req, Mode.PRETTY, 4)));
+        assertEquals(expected, full(responseBody(res, Mode.PRETTY, 4)));
+        assertTrue(full(request(req, Mode.PRETTY, 4)).endsWith(expected));
+        assertTrue(full(response(res, Mode.PRETTY, 4)).endsWith(expected));
+        assertEquals(body, full(responseBody(res, Mode.RAW, 4)));
+        assertEquals(full(request(req, Mode.HEX)), full(request(req, Mode.HEX, 4)));
+        assertEquals("{bad}", prettyJson("{bad}", 4));
+        String stored = ResponseDraft.display(res, Mode.PRETTY);
+        String shown = ResponseDraft.display(res, Mode.PRETTY, 4);
+        var layout = JsonDraftLayout.create(stored, shown);
+        assertEquals(shown, layout.show(stored));
+        assertSame(res, ResponseDraft.resolve(res, layout.store(shown), Mode.PRETTY, false));
+        String manual = shown.replace("        1,", "   5,");
+        assertEquals(manual, layout.store(manual));
+        assertEquals(manual, layout.show(manual));
+        String edited = shown.replace("200 OK", "200 Fine");
+        assertArrayEquals(
+                bytes, ResponseDraft.resolve(res, layout.store(edited), Mode.PRETTY, false).body());
     }
 }

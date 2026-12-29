@@ -18,6 +18,10 @@ final class ResponseDraft {
     }
 
     static String display(Response response, HttpMessageDocument.Mode mode) {
+        return display(response, mode, 2);
+    }
+
+    static String display(Response response, HttpMessageDocument.Mode mode, int indent) {
         if (!bodyEditable(response))
             return response.protocol().text
                     + " "
@@ -34,7 +38,8 @@ final class ResponseDraft {
                                 response.content(),
                                 response.protocol(),
                                 List.of()),
-                        mode)
+                        mode,
+                        indent)
                 .allText();
     }
 

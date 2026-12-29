@@ -55,6 +55,10 @@ final class RequestDraft {
     }
 
     static String display(Request request, HttpMessageDocument.Mode mode) {
+        return display(request, mode, 2);
+    }
+
+    static String display(Request request, HttpMessageDocument.Mode mode, int indent) {
         if (!bodyEditable(request))
             return request.method()
                     + " "
@@ -72,7 +76,8 @@ final class RequestDraft {
                                 request.content(),
                                 request.protocol(),
                                 List.of()),
-                        mode)
+                        mode,
+                        indent)
                 .allText();
     }
 

@@ -122,15 +122,24 @@ final class HttpMessageDocument {
     }
 
     static HttpMessageDocument request(Request request, Mode mode) {
+        return request(request, mode, 2);
+    }
+
+    static HttpMessageDocument request(Request request, Mode mode, int indent) {
         return build(
                 request.method() + " " + target(request.uri()) + " " + request.protocol().text,
                 request.headers(),
                 request.content(),
                 request.trailers(),
-                mode);
+                mode,
+                indent);
     }
 
     static HttpMessageDocument response(Response response, Mode mode) {
+        return response(response, mode, 2);
+    }
+
+    static HttpMessageDocument response(Response response, Mode mode, int indent) {
         return build(
                 response.protocol().text
                         + " "
@@ -139,7 +148,8 @@ final class HttpMessageDocument {
                 response.headers(),
                 response.content(),
                 response.trailers(),
-                mode);
+                mode,
+                indent);
     }
 
     private static HttpMessageDocument build(
@@ -147,7 +157,8 @@ final class HttpMessageDocument {
             List<Header> headers,
             MessageBody captured,
             List<Header> trailers,
-            Mode mode) {
+            Mode mode,
+            int indent) {
         String prefix = line + "\r\n" + headerText(headers).replace("\n", "\r\n") + "\r\n";
         String tail =
                 trailers.isEmpty()
@@ -186,14 +197,8 @@ final class HttpMessageDocument {
                 && decoded
                 && body.length() <= MarkupPrettyPrinter.MAX_INPUT
                 && BodyContent.textual(display, BodyContent.charset(headers))) {
-            String type =
-                    header(headers, "Content-Type")
-                            .split(";", 2)[0]
-                            .trim()
-                            .toLowerCase(Locale.ROOT);
-            if (type.equals("application/json")
-                    || type.equals("text/json")
-                    || type.endsWith("+json")) body = prettyJson(body);
+            String type = mediaType(headers);
+            if (jsonType(type)) body = prettyJson(body, indent);
             else if (type.equals("text/html")) body = MarkupPrettyPrinter.format(body, true);
             else if (type.equals("application/xml")
                     || type.equals("text/xml")
@@ -258,17 +263,21 @@ final class HttpMessageDocument {
         return text;
     }
 
-    static HttpMessageDocument requestBody(Request request, Mode mode) {
-        return body(request.headers(), request.content(), request.trailers(), mode);
+    static HttpMessageDocument requestBody(Request request, Mode mode, int indent) {
+        return body(request.headers(), request.content(), request.trailers(), mode, indent);
     }
 
-    static HttpMessageDocument responseBody(Response response, Mode mode) {
-        return body(response.headers(), response.content(), response.trailers(), mode);
+    static HttpMessageDocument responseBody(Response response, Mode mode, int indent) {
+        return body(response.headers(), response.content(), response.trailers(), mode, indent);
     }
 
     private static HttpMessageDocument body(
-            List<Header> headers, MessageBody captured, List<Header> trailers, Mode mode) {
-        var doc = build("", headers, captured, trailers, mode);
+            List<Header> headers,
+            MessageBody captured,
+            List<Header> trailers,
+            Mode mode,
+            int indent) {
+        var doc = build("", headers, captured, trailers, mode, indent);
         if (mode == Mode.HEX) return doc;
         int start = doc.text.indexOf("\r\n\r\n") + 4;
         int first = 1;
@@ -299,7 +308,22 @@ final class HttpMessageDocument {
         return result.toString();
     }
 
+    static String mediaType(List<Header> headers) {
+        return header(headers, "Content-Type").split(";", 2)[0].trim().toLowerCase(Locale.ROOT);
+    }
+
+    static boolean jsonType(String type) {
+        return type.equals("application/json")
+                || type.equals("text/json")
+                || type.endsWith("+json");
+    }
+
     static String prettyJson(String source) {
+        return prettyJson(source, 2);
+    }
+
+    static String prettyJson(String source, int indent) {
+        String unit = indent == 4 ? "    " : "  ";
         String input = source.trim();
         if (input.isEmpty()
                 || input.charAt(0) != '{' && input.charAt(0) != '['
@@ -331,7 +355,7 @@ final class HttpMessageDocument {
                 while (next < input.length() && Character.isWhitespace(input.charAt(next))) next++;
                 if (next < input.length() && input.charAt(next) != (c == '{' ? '}' : ']')) {
                     depth++;
-                    newline(out, depth);
+                    newline(out, depth, unit);
                 }
             } else if (c == '}' || c == ']') {
                 if (stack.isEmpty() || stack.pop() != (c == '}' ? '{' : '[')) return source;
@@ -340,12 +364,12 @@ final class HttpMessageDocument {
                 if (prev >= 0 && input.charAt(prev) != (c == '}' ? '{' : '[')) {
                     depth--;
                     if (depth < 0) return source;
-                    newline(out, depth);
+                    newline(out, depth, unit);
                 }
                 out.append(c);
             } else if (c == ',') {
                 out.append(c);
-                newline(out, depth);
+                newline(out, depth, unit);
             } else if (c == ':') out.append(": ");
             else out.append(c);
         }
@@ -475,9 +499,9 @@ final class HttpMessageDocument {
         }
     }
 
-    private static void newline(StringBuilder out, int depth) {
+    private static void newline(StringBuilder out, int depth, String unit) {
         out.append('\n');
-        out.append("  ".repeat(Math.min(depth, 64)));
+        out.append(unit.repeat(Math.min(depth, 64)));
     }
 
     int count() {

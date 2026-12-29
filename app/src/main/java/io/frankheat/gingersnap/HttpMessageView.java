@@ -445,6 +445,7 @@ final class HttpMessageView extends LinearLayout {
         Response res = response;
         boolean body = bodyOnly;
         var selected = mode;
+        int indent = new EditorPreferences(getContext()).indent();
         var theme = new AppSettings(getContext()).messageTheme();
         Scroll restore = nextScroll;
         long scrollTicket = scrollGeneration;
@@ -469,11 +470,14 @@ final class HttpMessageView extends LinearLayout {
                                     res != null
                                             ? (body
                                                     ? HttpMessageDocument.responseBody(
-                                                            res, selected)
-                                                    : HttpMessageDocument.response(res, selected))
+                                                            res, selected, indent)
+                                                    : HttpMessageDocument.response(
+                                                            res, selected, indent))
                                             : body
-                                                    ? HttpMessageDocument.requestBody(req, selected)
-                                                    : HttpMessageDocument.request(req, selected);
+                                                    ? HttpMessageDocument.requestBody(
+                                                            req, selected, indent)
+                                                    : HttpMessageDocument.request(
+                                                            req, selected, indent);
                             if (Thread.currentThread().isInterrupted()) return;
                             HttpSyntax.Index index = null;
                             if (selected != HttpMessageDocument.Mode.HEX
