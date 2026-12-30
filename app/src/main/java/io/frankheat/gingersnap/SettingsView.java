@@ -827,10 +827,28 @@ public final class SettingsView extends ScrollView {
 
     private void showFontSize(boolean ui) {
         int current = ui ? settings.uiFontPercent() : settings.editorFontSize();
-        LinearLayout body = column(20);
-        MaterialTextView value = text("", 22, true);
+        var config = getResources().getConfiguration();
+        boolean compact = config.screenHeightDp < 480 && config.screenWidthDp >= 480;
+        LinearLayout body = column(0);
+        body.setPadding(dp(20), dp(compact ? 4 : 12), dp(20), dp(compact ? 4 : 12));
+        LinearLayout controls = new LinearLayout(getContext());
+        controls.setOrientation(compact ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        controls.setGravity(Gravity.CENTER);
+        body.addView(controls, new LinearLayout.LayoutParams(-1, -2));
+        MaterialTextView value = text("", compact ? 18 : 22, true);
         value.setGravity(Gravity.CENTER);
-        body.addView(value);
+        if (compact) {
+            // Reserve enough room for the label so the slider track stays put during a drag.
+            String widest =
+                    ui
+                            ? getContext()
+                                    .getString(
+                                            R.string.settings_font_percent,
+                                            AppSettings.MAX_UI_FONT_PERCENT)
+                            : Integer.toString(AppSettings.MAX_EDITOR_FONT_SIZE);
+            value.setMinWidth((int) Math.ceil(value.getPaint().measureText(widest)) + dp(8));
+        }
+        controls.addView(value);
         var slider = new com.google.android.material.slider.Slider(getContext());
         slider.setId(R.id.settings_font_slider);
         slider.setValueFrom(
@@ -850,8 +868,12 @@ public final class SettingsView extends ScrollView {
                                 ? getContext()
                                         .getString(R.string.settings_font_percent, Math.round(n))
                                 : Integer.toString(Math.round(n)));
-        body.addView(slider, new LinearLayout.LayoutParams(-1, -2));
-        gap(body, 12);
+        controls.addView(
+                slider,
+                compact
+                        ? new LinearLayout.LayoutParams(0, -2, 1)
+                        : new LinearLayout.LayoutParams(-1, -2));
+        gap(body, compact ? 4 : 8);
         slider.setTrackInactiveTintList(
                 android.content.res.ColorStateList.valueOf(
                         color(com.google.android.material.R.attr.colorPrimaryContainer)));
@@ -861,7 +883,7 @@ public final class SettingsView extends ScrollView {
         MaterialTextView preview;
         if (ui) {
             preview = text(R.string.settings_ui_font_preview, 16, false);
-            preview.setPadding(dp(12), dp(12), dp(12), dp(12));
+            preview.setPadding(dp(4), 0, dp(4), 0);
         } else {
             var editor = new NumberedMessageTextView(getContext());
             editor.setText(
@@ -873,7 +895,8 @@ public final class SettingsView extends ScrollView {
         preview.setId(R.id.settings_font_preview);
         ScrollView sample = new ScrollView(getContext());
         sample.addView(preview, new ScrollView.LayoutParams(-1, -2));
-        body.addView(sample, new LinearLayout.LayoutParams(-1, dp(ui ? 120 : 160)));
+        // Only the sample scrolls when the available height cannot fit the full text.
+        body.addView(sample, new LinearLayout.LayoutParams(-1, -2, 1));
         java.util.function.IntConsumer update =
                 size -> {
                     value.setText(
@@ -887,15 +910,13 @@ public final class SettingsView extends ScrollView {
                                     : FontSizing.editorPixels(getContext(), size));
                 };
         update.accept(current);
-        ScrollView scroll = new ScrollView(getContext());
-        scroll.addView(body);
         var dialog =
                 new com.google.android.material.dialog.MaterialAlertDialogBuilder(getContext())
                         .setTitle(
                                 ui
                                         ? R.string.settings_ui_font_size
                                         : R.string.settings_editor_font_size)
-                        .setView(scroll)
+                        .setView(body)
                         .setNeutralButton(
                                 R.string.settings_font_reset,
                                 (d, w) ->

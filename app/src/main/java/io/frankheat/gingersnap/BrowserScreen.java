@@ -129,6 +129,11 @@ final class BrowserScreen
         page.reset();
     }
 
+    void configurationChanged() {
+        toolbar.resizeActions();
+        overview.configurationChanged();
+    }
+
     void cancelGestures() {
         page.cancelGestures();
     }

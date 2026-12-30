@@ -1563,7 +1563,7 @@ public final class MainActivity extends AppCompatActivity {
         applySearchMode();
         sizeAdaptiveContent();
         for (BrowserTabs.Tab tab : browserTabs.tabs()) if (tab.view != null) tab.view.invalidate();
-        if (browserScreen != null) browserScreen.overview.configurationChanged();
+        if (browserScreen != null) browserScreen.configurationChanged();
         ViewCompat.requestApplyInsets(root);
         root.requestLayout();
         browserScreen.renderBrowser();

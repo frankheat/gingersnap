@@ -31,6 +31,16 @@ public class BrowserInterceptToolbarTest {
         return bitmap;
     }
 
+    @Test
+    public void actionWidthsFollowTheAvailableWindow() {
+        assertEquals(40, BrowserToolbar.actionWidthDp(359, 720));
+        assertEquals(44, BrowserToolbar.actionWidthDp(360, 720));
+        assertEquals(44, BrowserToolbar.actionWidthDp(599, 800));
+        assertEquals(48, BrowserToolbar.actionWidthDp(600, 800));
+        assertEquals(48, BrowserToolbar.actionWidthDp(540, 360));
+        assertEquals(40, BrowserToolbar.actionWidthDp(320, 280));
+    }
+
     private void awaitProxy() throws Exception {
         long until = android.os.SystemClock.uptimeMillis() + 10000;
         while ((session().engine == null || !session().engine.running())
@@ -121,6 +131,13 @@ public class BrowserInterceptToolbarTest {
                                             .getText()
                                             .toString());
                             float density = a.getResources().getDisplayMetrics().density;
+                            var config = a.getResources().getConfiguration();
+                            int width =
+                                    Math.round(
+                                            density
+                                                    * BrowserToolbar.actionWidthDp(
+                                                            config.screenWidthDp,
+                                                            config.screenHeightDp));
                             for (int id :
                                     new int[] {
                                         R.id.browser_new_tab,
@@ -129,15 +146,18 @@ public class BrowserInterceptToolbarTest {
                                         R.id.browser_menu
                                     }) {
                                 View button = a.findViewById(id);
-                                assertEquals(Math.round(40 * density), button.getWidth());
+                                assertEquals(width, button.getWidth());
                                 assertEquals(Math.round(48 * density), button.getHeight());
                             }
+                            View bar = a.findViewById(R.id.browser_address_bar);
                             int available =
-                                    a.findViewById(R.id.browser_address_bar).getWidth()
-                                            - Math.round(172 * density);
-                            assertTrue(
-                                    a.findViewById(R.id.browser_address_gestures).getWidth()
-                                            >= available - 2);
+                                    bar.getWidth()
+                                            - bar.getPaddingLeft()
+                                            - bar.getPaddingRight()
+                                            - 4 * width;
+                            assertEquals(
+                                    available,
+                                    a.findViewById(R.id.browser_address_gestures).getWidth());
                         });
                 var bitmap =
                         InstrumentationRegistry.getInstrumentation()

@@ -53,8 +53,7 @@ final class BrowserToolbar {
         tabsCount.setLineSpacing(0, 1);
         tabsCount.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         tabsFrame.addView(tabsCount, new FrameLayout.LayoutParams(-1, -1));
-        LinearLayout.LayoutParams tabsParams = new LinearLayout.LayoutParams(dp(40), dp(48));
-        urlRow.addView(tabsControl, tabsParams);
+        urlRow.addView(tabsControl);
         MaterialButton more =
                 widgets.browserIconButton(
                         getString(R.string.browser_menu), R.drawable.ic_more, menu);
@@ -72,8 +71,7 @@ final class BrowserToolbar {
                     openIntercept.run();
                     return true;
                 });
-        browserInterceptControl.addView(
-                browserIntercept, new FrameLayout.LayoutParams(dp(40), dp(48)));
+        browserInterceptControl.addView(browserIntercept, new FrameLayout.LayoutParams(-1, -1));
         browserInterceptCount = widgets.text("", 10, true);
         browserInterceptCount.setId(R.id.browser_intercept_count);
         browserInterceptCount.setGravity(Gravity.CENTER);
@@ -88,9 +86,10 @@ final class BrowserToolbar {
         var badgeParams = new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.TOP | Gravity.END);
         browserInterceptControl.addView(browserInterceptCount, badgeParams);
         browserInterceptCount.setVisibility(View.GONE);
-        urlRow.addView(browserInterceptControl, new LinearLayout.LayoutParams(dp(40), dp(48)));
+        urlRow.addView(browserInterceptControl);
         browserMore = more;
         urlRow.addView(more);
+        resizeActions();
         pendingBanner = widgets.card();
         LinearLayout notice = widgets.row();
         notice.setPadding(dp(16), dp(8), dp(8), dp(8));
@@ -102,6 +101,19 @@ final class BrowserToolbar {
         noticeParams.setMargins(dp(12), dp(6), dp(12), dp(6));
         pendingBanner.setLayoutParams(noticeParams);
         pendingBanner.setVisibility(View.GONE);
+    }
+
+    static int actionWidthDp(int width, int height) {
+        if (width < 360) return 40;
+        return width >= 600 || width > height ? 48 : 44;
+    }
+
+    void resizeActions() {
+        var config = context.getResources().getConfiguration();
+        int width = dp(actionWidthDp(config.screenWidthDp, config.screenHeightDp));
+        for (View action :
+                new View[] {newTabButton, tabsControl, browserInterceptControl, browserMore})
+            action.setLayoutParams(new LinearLayout.LayoutParams(width, dp(48)));
     }
 
     void renderTabs(int count) {
