@@ -499,9 +499,9 @@ final class DownloadController {
 
     private void progress(Job job) {
         synchronized (job) {
-            if (job.canceled
-                    || !active.containsKey(job.item.id())
-                    || job.item.state().equals("Completed")) return;
+            // The ticker may run after a terminal state was saved but before finally
+            // removes the job. Never turn a failed transfer back into a live one.
+            if (job.canceled || !job.item.active() || active.get(job.item.id()) != job) return;
             var updated = state(job, job.phase, "", job.item.exchange());
             if (!updated.equals(job.item)) {
                 job.item = updated;

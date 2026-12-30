@@ -232,12 +232,14 @@ public class DownloadLoadFlowTest {
         for (int round = 0; round < 4; round++) {
             Map<String, String> batch = new LinkedHashMap<>();
             for (String type : types) batch.put(start("/" + type + "/" + round), type);
+            Map<String, DownloadStore.Item> terminal = new LinkedHashMap<>();
             for (var entry : batch.entrySet()) {
                 String id = entry.getKey();
                 var item = finished(id);
                 boolean valid =
                         Set.of("gzip", "chunked", "empty", "close").contains(entry.getValue());
                 assertEquals(item.error(), valid ? "Completed" : "Failed", item.state());
+                terminal.put(id, item);
                 await(() -> !new File(downloads.file(id).getParentFile(), id + ".part").exists());
                 assertFiles(id, valid);
                 if (valid) {
@@ -248,6 +250,11 @@ public class DownloadLoadFlowTest {
                 } else assertFalse(item.error().isBlank());
             }
             await(() -> downloads.activeCount() == 0);
+            for (var entry : terminal.entrySet())
+                assertEquals(
+                        "Terminal download changed after the queue drained",
+                        entry.getValue(),
+                        downloads.store.get(entry.getKey()));
         }
         assertEquals(36, connections.get());
         android.util.Log.i(
