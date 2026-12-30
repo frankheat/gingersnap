@@ -1,9 +1,21 @@
-# Report a vulnerability
+# Security Policy
 
-On GitHub, use **Security and quality → Report a vulnerability** if available. Otherwise, open an issue asking only for a private contact. Keep vulnerability details out of public issues.
+## Reporting a vulnerability
 
-Include the app version or commit, Android and WebView versions, impact and steps to reproduce with synthetic data.
+[Report a vulnerability privately](https://github.com/frankheat/gingersnap/security/advisories/new) through GitHub. Please do not disclose security vulnerabilities in public issues or discussions.
 
-**Never attach real captures, project databases, credentials or private keys.**
+Include the following information where applicable.
 
-See [Privacy](PRIVACY.md) for certificate removal, network access and app lock.
+- Gingersnap version or commit
+- Android and WebView versions
+- Steps to reproduce using synthetic data
+- Expected and observed behavior
+- Security impact
+
+**Never include real traffic captures, project databases, credentials, tokens or private keys.**
+
+## Supported versions
+
+Security fixes are provided for the latest stable release.
+
+[Privacy](PRIVACY.md) · [Back to Gingersnap](README.md)
