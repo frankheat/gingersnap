@@ -140,7 +140,17 @@ final class HistoryFeed implements AutoCloseable {
     }
 
     synchronized void reload() {
+        reload(PAGE_SIZE);
+    }
+
+    synchronized void reloadAfterDeletion() {
+        // Refill the pages already displayed without depending on a scroll callback.
+        reload(target);
+    }
+
+    private void reload(int windowSize) {
         reset(query);
+        target = windowSize;
         if (!project.isEmpty()) request(false, 0);
         else notifyChanged();
     }

@@ -148,32 +148,53 @@ public class ToolSwipeFlowTest {
         move(R.id.nav_tools, .33f, RULES);
     }
 
+    private void previewEvent(MainActivity activity, long down, int action, float x, float y) {
+        MotionEvent event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0);
+        event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        try {
+            activity.dispatchTouchEvent(event);
+        } finally {
+            event.recycle();
+        }
+    }
+
     @Test
     public void previewTracksFingerAndReversalKeepsCurrentPage() throws Exception {
         open(RULES);
         Rect r = rect(R.id.rules_match_replace);
-        long down = SystemClock.uptimeMillis();
-        input(down, MotionEvent.ACTION_DOWN, r.centerX(), r.centerY());
-        input(down, MotionEvent.ACTION_MOVE, r.centerX() - width * .36f, r.centerY());
-        // Hold still for a frame so Android does not extrapolate the first move.
-        Thread.sleep(32);
-        input(down, MotionEvent.ACTION_MOVE, r.centerX() - width * .36f, r.centerY());
-        Thread.sleep(100);
+        // Dispatch exact window coordinates without InputDispatcher resampling the drag.
+        // The other gesture tests use the full system input path.
         scenario.onActivity(
                 a -> {
-                    View current = a.findViewById(R.id.rules_screen);
-                    View next = a.findViewById(R.id.notes_screen);
-                    assertTrue(next.isShown());
-                    assertEquals(-.36f * width, current.getTranslationX(), 2f);
-                    assertEquals(
-                            current.getWidth(),
-                            next.getTranslationX() - current.getTranslationX(),
-                            2f);
-                    TabLayout tabs = a.findViewById(R.id.tool_tabs);
-                    assertEquals(RULES, tabs.getTabAt(tabs.getSelectedTabPosition()).getTag());
+                    long down = SystemClock.uptimeMillis();
+                    previewEvent(a, down, MotionEvent.ACTION_DOWN, r.centerX(), r.centerY());
+                    boolean released = false;
+                    try {
+                        previewEvent(
+                                a,
+                                down,
+                                MotionEvent.ACTION_MOVE,
+                                r.centerX() - width * .36f,
+                                r.centerY());
+                        View current = a.findViewById(R.id.rules_screen);
+                        View next = a.findViewById(R.id.notes_screen);
+                        assertTrue(next.isShown());
+                        assertEquals(-.36f * width, current.getTranslationX(), 2f);
+                        assertEquals(
+                                current.getWidth(),
+                                next.getTranslationX() - current.getTranslationX(),
+                                2f);
+                        TabLayout tabs = a.findViewById(R.id.tool_tabs);
+                        assertEquals(RULES, tabs.getTabAt(tabs.getSelectedTabPosition()).getTag());
+                        previewEvent(a, down, MotionEvent.ACTION_MOVE, r.centerX(), r.centerY());
+                        previewEvent(a, down, MotionEvent.ACTION_UP, r.centerX(), r.centerY());
+                        released = true;
+                    } finally {
+                        if (!released)
+                            previewEvent(
+                                    a, down, MotionEvent.ACTION_CANCEL, r.centerX(), r.centerY());
+                    }
                 });
-        input(down, MotionEvent.ACTION_MOVE, r.centerX(), r.centerY());
-        input(down, MotionEvent.ACTION_UP, r.centerX(), r.centerY());
         expect(RULES);
         scenario.onActivity(a -> assertFalse(a.findViewById(R.id.notes_screen).isShown()));
     }

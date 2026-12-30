@@ -4,6 +4,18 @@
 
 Switches and choices take effect immediately. Drag a font size slider to preview the size and release it to apply. Tap **Undo** after resetting Capture, Network timeouts, editing preferences or Tool navigation to restore the previous settings.
 
+## Navigating tools and messages
+
+Swipe horizontally on **Tools** in the bottom bar or on supported areas of a tool. Use **Settings → Tool navigation → Swipe between tools** to turn this gesture on or off.
+
+In a message editor with separate **Request** and **Response** tabs, swipe between them to compare both sides of the exchange.
+
+## Editor
+
+**Settings → Editor** lets you choose the syntax theme, font, weight and size. The defaults are **Petrol** and **DejaVu Sans Mono**. Select **GitHub** under **Syntax theme** to use the previous palette.
+
+Changing JSON indentation updates existing **Pretty** views. It preserves manual edits and leaves the captured bytes unchanged.
+
 ## Saving traffic
 
 **Settings → Capture** controls which request and response bodies Gingersnap saves in History and Intruder results. Changes apply to future captures in the current project. They leave existing captures, downloads, browser delivery and editable drafts intact.
@@ -25,6 +37,10 @@ A size limit keeps the beginning of each oversized body. History marks partial c
 **Repeater** uses the destination settings for the host and port. The request line specifies the path, query and HTTP version. Gingersnap normalizes Host and Content-Length and asks before following redirects.
 
 ## Browser
+
+When a page asks for a file, choose it in Android’s file picker. If the page allows multiple files, you can select them together.
+
+In **Storage**, swipe between **Local storage**, **Session storage** and **Cookies**. Large web storage values open in numbered parts.
 
 **Browser settings** apply across tabs and projects. Reload an open page to use a changed user agent. Disabling the HTTP cache leaves cookies, site storage and service worker caches intact.
 

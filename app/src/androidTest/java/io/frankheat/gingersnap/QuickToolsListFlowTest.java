@@ -344,7 +344,8 @@ public class QuickToolsListFlowTest {
     @Test
     public void aSecondFingerCancelsWithoutOpeningAnyTool() throws Exception {
         hold();
-        move(target(Tool.REPEATER));
+        PointF target = target(Tool.REPEATER);
+        move(target);
         var first = new MotionEvent.PointerProperties();
         first.id = 0;
         first.toolType = MotionEvent.TOOL_TYPE_FINGER;
@@ -352,11 +353,11 @@ public class QuickToolsListFlowTest {
         second.id = 1;
         second.toolType = MotionEvent.TOOL_TYPE_FINGER;
         var a = new MotionEvent.PointerCoords();
-        a.x = origin.x;
-        a.y = origin.y;
+        a.x = target.x;
+        a.y = target.y;
         var b = new MotionEvent.PointerCoords();
-        b.x = origin.x + 20;
-        b.y = origin.y - 20;
+        b.x = target.x + 20;
+        b.y = target.y - 20;
         var pointer =
                 MotionEvent.obtain(
                         down,
@@ -374,16 +375,23 @@ public class QuickToolsListFlowTest {
                         0,
                         InputDevice.SOURCE_TOUCHSCREEN,
                         0);
+        var automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        boolean secondDown = false;
         try {
-            assertTrue(
-                    InstrumentationRegistry.getInstrumentation()
-                            .getUiAutomation()
-                            .injectInputEvent(pointer, true));
+            secondDown = automation.injectInputEvent(pointer, true);
+            assertTrue(secondDown);
+            await(() -> read(activity -> list(activity) == null));
         } finally {
-            pointer.recycle();
+            try {
+                if (secondDown) {
+                    // Android requires the cancel to include both active pointer IDs.
+                    pointer.setAction(MotionEvent.ACTION_CANCEL);
+                    assertTrue(automation.injectInputEvent(pointer, true));
+                } else event(MotionEvent.ACTION_CANCEL, target);
+            } finally {
+                pointer.recycle();
+            }
         }
-        event(MotionEvent.ACTION_CANCEL, origin);
-        await(() -> read(activity -> list(activity) == null));
         activity.onActivity(
                 activity ->
                         assertEquals(

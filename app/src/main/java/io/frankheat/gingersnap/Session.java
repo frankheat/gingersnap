@@ -1236,7 +1236,10 @@ public final class Session implements ProxyEngine.Listener {
                         var removed = store.clearRecords(owner, ids);
                         historyEpoch++;
                         reloadProjects();
-                        if (owner.equals(projectId)) historyFeed.reload();
+                        if (owner.equals(projectId)) {
+                            if (ids == null) historyFeed.reload();
+                            else historyFeed.reloadAfterDeletion();
+                        }
                         task.progress =
                                 new HistoryClearProgress(
                                         ClearPhase.STORAGE, removed.requests(), 0, removed.work());

@@ -142,6 +142,24 @@ public class HistoryPagingTest {
     }
 
     @Test
+    public void partialDeletionRefillsLoadedPagesButChangingQueryStartsFromOnePage()
+            throws Exception {
+        seed(250);
+        var feed = feed();
+        feed.loadMore();
+        assertEquals(200, settled(feed).items().size());
+        String newest = feed.snapshot().items().get(0).id();
+        store.clearRecords("default", java.util.Set.of(newest));
+        feed.reloadAfterDeletion();
+        var refreshed = settled(feed);
+        assertEquals(200, refreshed.items().size());
+        assertEquals(249, refreshed.total());
+        assertFalse(refreshed.items().stream().anyMatch(row -> row.id().equals(newest)));
+        feed.search("item-");
+        assertEquals(100, settled(feed).items().size());
+    }
+
+    @Test
     public void cachedTotalsTrackCommitsDeletionsAndInterruptedRecoveryWithoutLeakingRollbacks()
             throws Exception {
         seed(200);

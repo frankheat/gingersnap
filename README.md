@@ -47,7 +47,7 @@ Use Console to run JavaScript with autocomplete and search logs, warnings and er
 | Rules | Set project scope and automatic replacements. |
 | Notes | Write and preview Markdown notes. |
 
-Hold Tools, slide to a tool and release to open it.
+Swipe horizontally to switch tools, or hold **Tools**, slide to a tool and release to open it. To turn off swiping between tools, go to **Settings → Tool navigation**.
 
 [More about capture, search, connections and the browser](docs/usage.md)
 

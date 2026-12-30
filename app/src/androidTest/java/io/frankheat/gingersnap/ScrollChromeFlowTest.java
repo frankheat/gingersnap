@@ -113,32 +113,49 @@ public class ScrollChromeFlowTest {
     private void drag(int id, boolean hide, boolean partial) throws Exception {
         Rect area = bounds(id);
         float density = read(a -> a.getResources().getDisplayMetrics().density),
-                x = area.left + area.width() * .45f,
+                // Keep the drag clear of the insertion handle from a tap in the center.
+                x = area.left + area.width() * .72f,
                 y = area.top + area.height() * (hide ? .7f : .3f),
                 sign = hide ? -1 : 1;
         long down = android.os.SystemClock.uptimeMillis();
         touch(down, MotionEvent.ACTION_DOWN, x, y);
-        touch(down, MotionEvent.ACTION_MOVE, x, y + sign * 24 * density);
-        Thread.sleep(90);
-        if (partial) {
-            scenario.onActivity(
-                    a -> {
-                        assertTrue(
-                                "Top bar should be partially hidden",
-                                top(a).getHeight() > 0 && top(a).getHeight() < top(a).fullHeight());
-                        if (bottom(a).fullHeight() > 0)
+        boolean released = false;
+        try {
+            for (int step = 1; step <= 4; step++) {
+                touch(down, MotionEvent.ACTION_MOVE, x, y + sign * step * 6 * density);
+                Thread.sleep(25);
+            }
+            if (partial) {
+                await(
+                        () ->
+                                read(
+                                        a ->
+                                                top(a).getHeight() > 0
+                                                        && top(a).getHeight()
+                                                                < top(a).fullHeight()));
+                scenario.onActivity(
+                        a -> {
                             assertTrue(
-                                    "Bottom bar should be partially hidden",
-                                    bottom(a).getHeight() > 0
-                                            && bottom(a).getHeight() < bottom(a).fullHeight());
-                    });
-            screenshot("scroll-chrome-partial.png");
+                                    "Top bar should be partially hidden",
+                                    top(a).getHeight() > 0
+                                            && top(a).getHeight() < top(a).fullHeight());
+                            if (bottom(a).fullHeight() > 0)
+                                assertTrue(
+                                        "Bottom bar should be partially hidden",
+                                        bottom(a).getHeight() > 0
+                                                && bottom(a).getHeight() < bottom(a).fullHeight());
+                        });
+                screenshot("scroll-chrome-partial.png");
+            }
+            for (int i = 1; i <= 8; i++) {
+                touch(down, MotionEvent.ACTION_MOVE, x, y + sign * (24 + 14 * i) * density);
+                Thread.sleep(25);
+            }
+            touch(down, MotionEvent.ACTION_UP, x, y + sign * 136 * density);
+            released = true;
+        } finally {
+            if (!released) touch(down, MotionEvent.ACTION_CANCEL, x, y);
         }
-        for (int i = 1; i <= 8; i++) {
-            touch(down, MotionEvent.ACTION_MOVE, x, y + sign * (24 + 14 * i) * density);
-            Thread.sleep(25);
-        }
-        touch(down, MotionEvent.ACTION_UP, x, y + sign * 136 * density);
         await(() -> read(a -> Math.abs(top(a).hidden() - (hide ? 1 : 0)) < .001f));
     }
 
@@ -297,6 +314,8 @@ public class ScrollChromeFlowTest {
         Thread.sleep(250);
         drag(R.id.repeater_raw, false, true);
         drag(R.id.repeater_raw, true, false);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        Rect beforeKeyboard = bounds(R.id.repeater_raw);
         scenario.onActivity(
                 a -> {
                     EditText raw = a.findViewById(R.id.repeater_raw);
@@ -347,7 +366,8 @@ public class ScrollChromeFlowTest {
                                                     androidx.core.view.WindowInsetsCompat.Type
                                                             .ime());
                                 }));
-        Thread.sleep(300);
+        await(() -> beforeKeyboard.equals(bounds(R.id.repeater_raw)));
+        InstrumentationRegistry.getInstrumentation().getUiAutomation().waitForIdle(300, 6000);
         scenario.onActivity(
                 a -> {
                     assertEquals(1, top(a).hidden(), 0);

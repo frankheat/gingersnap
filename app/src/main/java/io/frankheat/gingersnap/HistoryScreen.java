@@ -71,6 +71,7 @@ final class HistoryScreen {
     private long displayedEpoch;
     private final DelayedStatus loadingStatus = new DelayedStatus();
     private boolean scrollToResults;
+    private boolean awaitingFirstPageLayout;
     private long resultRevision;
 
     interface Actions {
@@ -253,6 +254,7 @@ final class HistoryScreen {
         historyList.setLayoutManager(new GridLayoutManager(context, 1));
         historyList.addOnLayoutChangeListener(
                 (v, l, t, r, b, ol, ot, or, ob) -> {
+                    awaitingFirstPageLayout = false;
                     if (r - l != or - ol) historyList.post(() -> resize(historyList.getWidth()));
                 });
         historyAdapter =
@@ -649,6 +651,9 @@ final class HistoryScreen {
                                 snapshot.items().isEmpty() ? View.INVISIBLE : View.VISIBLE);
                         if (scrollToResults) {
                             scrollToResults = false;
+                            // RecyclerView still reports the previous query's visible rows until
+                            // layout.
+                            awaitingFirstPageLayout = true;
                             historyList.scrollToPosition(0);
                         }
                         prefetch();
@@ -710,7 +715,8 @@ final class HistoryScreen {
     }
 
     private void prefetch() {
-        if (historyList == null
+        if (awaitingFirstPageLayout
+                || historyList == null
                 || !historyList.isEnabled()
                 || !historyList.isShown()
                 || historyAdapter.getItemCount() == 0) return;

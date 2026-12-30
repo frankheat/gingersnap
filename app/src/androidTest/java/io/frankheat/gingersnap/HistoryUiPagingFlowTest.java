@@ -79,7 +79,12 @@ public class HistoryUiPagingFlowTest {
         long end = System.currentTimeMillis() + 8000;
         while (!ready[0] && System.currentTimeMillis() < end) {
             scenario.onActivity(
-                    a -> ready[0] = adapter(a).getItemCount() == count && !session.loadingHistory);
+                    a ->
+                            ready[0] =
+                                    adapter(a).getItemCount() == count
+                                            && !session.loadingHistory
+                                            && !a.findViewById(R.id.history_list)
+                                                    .isLayoutRequested());
             if (!ready[0]) Thread.sleep(25);
         }
         assertTrue("Expected " + count + " displayed history rows", ready[0]);

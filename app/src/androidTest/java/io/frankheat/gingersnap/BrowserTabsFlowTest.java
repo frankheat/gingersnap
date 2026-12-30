@@ -1482,8 +1482,9 @@ public class BrowserTabsFlowTest {
         setDialogText("browser_user_agent_value", "Gingersnap Browser Test/1.0");
         click(null, "Apply");
         assertEquals("Gingersnap Browser Test/1.0", new BrowserPreferences(context).userAgent());
-        click(null, "Back");
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+        // A newly created browser must also pick up the persisted preferences.
+        scenario.recreate();
+        assertEquals(BrowserAddress.Engine.GOOGLE, new BrowserPreferences(context).searchEngine());
         navigate("/agent");
         assertEquals("Gingersnap Browser Test/1.0", agents.get("/agent"));
         newTab();

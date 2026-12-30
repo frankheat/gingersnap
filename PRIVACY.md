@@ -16,6 +16,7 @@ Android backup is disabled. Clearing app storage removes local projects and keys
 
 ## Network and access
 
+- Files you select for upload are shared with the requesting page. If request body capture is enabled, uploaded content may also be saved in History.
 - Sites see the IP address you connect from. Searches go to your selected provider (Google by default). Replaying a request can change server data.
 - Gingersnap opts out of Android WebView metrics. The browser connects directly when the proxy is off. Other apps are not routed automatically.
 - HTTP traffic travels in cleartext. Android’s app-wide trust settings include system certificates and all user-installed CAs, even with the proxy off. Only install CAs you trust.
