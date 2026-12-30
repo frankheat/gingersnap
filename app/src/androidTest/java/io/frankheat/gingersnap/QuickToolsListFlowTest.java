@@ -394,6 +394,21 @@ public class QuickToolsListFlowTest {
 
     @Test
     public void ordinaryTapKeepsItsNavigationBehavior() throws Exception {
+        UiWait.until(
+                activity,
+                "Tools navigation target",
+                a -> {
+                    View anchor =
+                            a.findViewById(
+                                    a.findViewById(R.id.navigation_rail).isShown()
+                                            ? R.id.rail_tools
+                                            : R.id.nav_tools);
+                    return anchor.hasWindowFocus()
+                            && anchor.isShown()
+                            && anchor.isEnabled()
+                            && anchor.isLaidOut()
+                            && !anchor.isLayoutRequested();
+                });
         origin =
                 read(
                         a -> {

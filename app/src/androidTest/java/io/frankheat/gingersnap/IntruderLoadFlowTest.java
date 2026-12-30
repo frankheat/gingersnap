@@ -51,6 +51,36 @@ public class IntruderLoadFlowTest {
         assertTrue("Intruder did not settle: " + session.error, ready.getAsBoolean());
     }
 
+    private IntruderStore.Run awaitCompletion(String tab, int total) throws Exception {
+        long start = SystemClock.uptimeMillis(), lastProgress = start;
+        long completed = 0;
+        while (SystemClock.uptimeMillis() - start < 240000
+                && SystemClock.uptimeMillis() - lastProgress < 30000) {
+            var runs = session.intruder.runs(owner, tab).get(10, TimeUnit.SECONDS);
+            if (!runs.isEmpty()) {
+                var run = runs.get(0);
+                if (!run.active()) {
+                    assertEquals("Completed", run.state());
+                    return run;
+                }
+                if (run.completed() > completed) {
+                    completed = run.completed();
+                    lastProgress = SystemClock.uptimeMillis();
+                }
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError(
+                "Intruder timed out at "
+                        + completed
+                        + "/"
+                        + total
+                        + " after "
+                        + (SystemClock.uptimeMillis() - start)
+                        + " ms: "
+                        + session.error);
+    }
+
     private IntruderStore.Run latest(String tab) throws Exception {
         return session.intruder.runs(owner, tab).get(10, TimeUnit.SECONDS).get(0);
     }
@@ -249,15 +279,7 @@ public class IntruderLoadFlowTest {
                         25,
                         TimeUnit.MILLISECONDS);
                 activity.onActivity(a -> a.findViewById(R.id.intruder_run).performClick());
-                await(
-                        () -> {
-                            try {
-                                return latest(tab.id()).state().equals("Completed");
-                            } catch (Exception missing) {
-                                return false;
-                            }
-                        });
-                var run = latest(tab.id());
+                var run = awaitCompletion(tab.id(), total);
                 long duration = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
                 assertEquals(total, run.completed());
                 assertEquals((total - 1) / 97 + 1, run.errors());

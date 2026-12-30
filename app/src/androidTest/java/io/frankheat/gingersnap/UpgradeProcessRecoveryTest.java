@@ -300,6 +300,7 @@ public class UpgradeProcessRecoveryTest {
                         owner,
                         owner + "-complete-0"));
         state.put("completed_download", id).put("download_hash", hash(saved));
+        UpgradeWorkspaceFixture.seed(store, owner);
         state.put("prepared", true);
         save(state);
         report(
@@ -314,6 +315,7 @@ public class UpgradeProcessRecoveryTest {
         assertEquals(11, new AppSettings(context).editorFontSize());
         assertEquals(BrowserAddress.Engine.GOOGLE, new BrowserPreferences(context).searchEngine());
         String owner = state.getString("project");
+        UpgradeWorkspaceFixture.verify(store, owner);
         assertEquals(
                 state.getString("name"),
                 store.projects().stream()

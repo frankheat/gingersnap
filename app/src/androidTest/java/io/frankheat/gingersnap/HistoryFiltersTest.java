@@ -230,6 +230,8 @@ public class HistoryFiltersTest {
                             "intruder_tabs",
                             "intruder_state",
                             "intruder_wordlists")) db.execSQL("DROP TABLE " + table);
+            db.execSQL("DROP TABLE notes_current");
+            db.execSQL("DROP TABLE notes");
             db.setVersion(6);
         }
         store = new HistoryStore(context, name);

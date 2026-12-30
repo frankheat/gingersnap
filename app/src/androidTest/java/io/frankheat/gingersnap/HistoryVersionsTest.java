@@ -132,6 +132,37 @@ public class HistoryVersionsTest {
     }
 
     @Test
+    public void versionEighteenPreservesNotesAndIntruderDraftsAndSupportsReordering()
+            throws Exception {
+        var db = store.getWritableDatabase();
+        // The 1.0.0 table has no position column. Recreate it before writing any sessions.
+        db.execSQL("DROP TABLE intruder_tabs");
+        db.execSQL(
+                "CREATE TABLE intruder_tabs(id TEXT PRIMARY KEY,project_id TEXT NOT NULL,number INTEGER NOT NULL,name TEXT NOT NULL)");
+        db.execSQL("CREATE INDEX intruder_tabs_project ON intruder_tabs(project_id,number)");
+        db.setVersion(18);
+        UpgradeWorkspaceFixture.seed(store, "default");
+        store.close();
+
+        store = new HistoryStore(context, name);
+        assertEquals(19, store.getReadableDatabase().getVersion());
+        UpgradeWorkspaceFixture.verify(store, "default");
+        var sessions = new IntruderStore(store);
+        var before = sessions.workspace("default");
+        var reversed = List.of(before.tabs().get(1), before.tabs().get(0));
+        sessions.reorder("default", reversed);
+        store.close();
+
+        store = new HistoryStore(context, name);
+        sessions = new IntruderStore(store);
+        assertEquals(reversed, sessions.workspace("default").tabs());
+        assertEquals(before.selected(), sessions.workspace("default").selected());
+        var next = sessions.create("default", IntruderSpec.empty());
+        assertEquals(3, next.number());
+        assertEquals(next, sessions.workspace("default").tabs().get(2));
+    }
+
+    @Test
     public void upgradingVersionThirteenPreservesCapturesAndAddsVersionStorage() throws Exception {
         Exchange plain =
                 new Exchange(
@@ -173,6 +204,8 @@ public class HistoryVersionsTest {
         db.execSQL("DROP TABLE history");
         db.execSQL("ALTER TABLE history_v13 RENAME TO history");
         for (String sql : objects) db.execSQL(sql);
+        db.execSQL("DROP TABLE notes_current");
+        db.execSQL("DROP TABLE notes");
         db.setVersion(13);
         store.close();
         store = new HistoryStore(context, name);

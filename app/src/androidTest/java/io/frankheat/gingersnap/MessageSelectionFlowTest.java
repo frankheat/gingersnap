@@ -60,14 +60,29 @@ public class MessageSelectionFlowTest {
 
     private void hold(TextView view, String token) throws Exception {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-        Thread.sleep(350);
+        UiWait.until(
+                scenario,
+                "focused message window",
+                a ->
+                        view.isShown()
+                                && view.hasWindowFocus()
+                                && view.getLayout() != null
+                                && !view.isLayoutRequested());
         var selected = new java.util.concurrent.atomic.AtomicBoolean();
         scenario.onActivity(a -> selected.set(view.getSelectionEnd() > view.getSelectionStart()));
         if (selected.get()) {
             InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-            Thread.sleep(250);
+            UiWait.until(
+                    scenario,
+                    "previous selection dismissed",
+                    a ->
+                            view.hasWindowFocus()
+                                    && view.getSelectionStart() == view.getSelectionEnd());
         }
+        // A tab switch can finish while the IME or the previous selection toolbar
+        // is still moving. Compute screen coordinates only once the window settles.
+        InstrumentationRegistry.getInstrumentation().getUiAutomation().waitForIdle(300, 6000);
         float[] point = new float[2];
         scenario.onActivity(
                 a -> {
@@ -92,7 +107,16 @@ public class MessageSelectionFlowTest {
                 });
         long down = android.os.SystemClock.uptimeMillis();
         touch(down, MotionEvent.ACTION_DOWN, point);
-        Thread.sleep(ViewConfiguration.getLongPressTimeout() + 300);
+        try {
+            UiWait.until(
+                    scenario,
+                    "native selection after long press",
+                    a ->
+                            view.getSelectionStart() >= 0
+                                    && view.getSelectionEnd() > view.getSelectionStart());
+        } finally {
+            touch(down, MotionEvent.ACTION_UP, point);
+        }
         var image = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
         try (var out =
                 new java.io.FileOutputStream(
@@ -105,8 +129,7 @@ public class MessageSelectionFlowTest {
         } finally {
             image.recycle();
         }
-        touch(down, MotionEvent.ACTION_UP, point);
-        Thread.sleep(150);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         scenario.onActivity(
                 a ->
                         assertTrue(
@@ -206,6 +229,16 @@ public class MessageSelectionFlowTest {
                                     "selectiontoken"
                                             .getBytes(java.nio.charset.StandardCharsets.UTF_8)));
                     workspace.selectResponse();
+                });
+        UiWait.until(
+                scenario,
+                "keyboard hidden on Repeater response",
+                a -> {
+                    var insets =
+                            androidx.core.view.ViewCompat.getRootWindowInsets(
+                                    a.findViewById(R.id.repeater_response));
+                    return insets != null
+                            && !insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime());
                 });
         hold(text(R.id.repeater_response));
     }

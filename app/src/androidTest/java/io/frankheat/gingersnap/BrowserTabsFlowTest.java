@@ -307,15 +307,37 @@ public class BrowserTabsFlowTest {
     }
 
     private void await(BooleanSupplier condition) throws Exception {
-        long end = System.currentTimeMillis() + 12000;
-        while (System.currentTimeMillis() < end) {
+        await(condition, () -> 0);
+    }
+
+    // Large pages can keep making progress well past the normal navigation deadline.
+    private void await(BooleanSupplier condition, IntSupplier progress) throws Exception {
+        long start = SystemClock.uptimeMillis();
+        long lastChange = start;
+        int previous = progress.getAsInt();
+        while (SystemClock.uptimeMillis() - start < 60000) {
             if (condition.getAsBoolean()) return;
+            int current = progress.getAsInt();
+            if (current > previous) {
+                previous = current;
+                lastChange = SystemClock.uptimeMillis();
+            } else if (SystemClock.uptimeMillis() - lastChange >= 12000) break;
             Thread.sleep(50);
         }
-        fail("Condition timed out: " + session.error);
+        fail(
+                "Condition timed out after "
+                        + (SystemClock.uptimeMillis() - start)
+                        + " ms, progress="
+                        + previous
+                        + ", last session error: "
+                        + session.error);
     }
 
     private void navigate(String path) throws Exception {
+        navigate(path, () -> 0);
+    }
+
+    private void navigate(String path, IntSupplier progress) throws Exception {
         scenario.onActivity(
                 a -> {
                     ((BottomNavigationView) a.findViewById(R.id.navigation))
@@ -345,7 +367,8 @@ public class BrowserTabsFlowTest {
                                                                                                         .equals(
                                                                                                                 "/child")
                                                                                                 ? "Child"
-                                                                                                : path)));
+                                                                                                : path)),
+                progress);
     }
 
     private String js(String code) throws Exception {
@@ -447,7 +470,13 @@ public class BrowserTabsFlowTest {
                 };
         session.observeHistory(observer);
         try {
-            navigate("/image-burst");
+            IntSupplier completed =
+                    () ->
+                            (int)
+                                    captures.values().stream()
+                                            .filter(x -> x.response() != null)
+                                            .count();
+            navigate("/image-burst", completed);
             assertEquals(
                     "200",
                     js(
@@ -456,7 +485,8 @@ public class BrowserTabsFlowTest {
                     () ->
                             captures.size() == 200
                                     && captures.values().stream()
-                                            .allMatch(x -> x.response() != null));
+                                            .allMatch(x -> x.response() != null),
+                    completed);
             session.flush().get(15, TimeUnit.SECONDS);
             for (var item : captures.values()) {
                 assertEquals(item.error(), 200, item.response().status());
@@ -1575,6 +1605,31 @@ public class BrowserTabsFlowTest {
     }
 
     private void touchLink(boolean longPress) throws Exception {
+        // A JS callback can precede the frame containing the new upload button or image.
+        var painted = new CountDownLatch(1);
+        scenario.onActivity(
+                a ->
+                        a.browserTabs
+                                .active()
+                                .view
+                                .postVisualStateCallback(
+                                        0,
+                                        new WebView.VisualStateCallback() {
+                                            @Override
+                                            public void onComplete(long requestId) {
+                                                painted.countDown();
+                                            }
+                                        }));
+        assertTrue(
+                "Browser content did not reach the compositor",
+                painted.await(10, TimeUnit.SECONDS));
+        UiWait.until(
+                scenario,
+                "interactive browser",
+                a ->
+                        a.hasWindowFocus()
+                                && a.browserTabs.active().view.isShown()
+                                && a.browserTabs.active().view.isLaidOut());
         final long down = SystemClock.uptimeMillis();
         scenario.onActivity(
                 a -> {

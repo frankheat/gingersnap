@@ -554,12 +554,15 @@ public class ProjectFlowTest {
                             .startsWith("Project · "));
             setProjectName(name);
             accessibilityClick("android:id/button1");
-            long end = System.currentTimeMillis() + 8000;
-            while (session.projectId().isEmpty() && System.currentTimeMillis() < end)
-                Thread.sleep(50);
+            UiWait.until(
+                    scenario,
+                    "project creation and workspace binding",
+                    a ->
+                            !session.changingProject
+                                    && session.project() != null
+                                    && a.findViewById(R.id.navigation).isShown());
             assertEquals(name, session.project().name());
             String id = session.projectId();
-            Thread.sleep(300);
             scenario.onActivity(
                     a ->
                             ((EditText) a.findViewById(R.id.repeater_raw))
@@ -574,7 +577,7 @@ public class ProjectFlowTest {
             clickText("Rename");
             setProjectName(renamed);
             accessibilityClick("android:id/button1");
-            end = System.currentTimeMillis() + 5000;
+            long end = System.currentTimeMillis() + 5000;
             while (session.projects().stream().noneMatch(p -> p.name().equals(renamed))
                     && System.currentTimeMillis() < end) Thread.sleep(50);
             assertTrue(

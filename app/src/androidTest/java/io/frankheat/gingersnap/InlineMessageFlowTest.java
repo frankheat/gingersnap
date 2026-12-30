@@ -130,24 +130,29 @@ public class InlineMessageFlowTest {
                         "inline-fixture", 1, "Browser", request, response, "Completed", 1, ""));
         session.flush().get(10, TimeUnit.SECONDS);
         scenario = ActivityScenario.launch(MainActivity.class);
-        Thread.sleep(400);
+        UiWait.until(scenario, "navigation", a -> a.findViewById(R.id.navigation).isShown());
         scenario.onActivity(
                 a ->
                         ((BottomNavigationView) a.findViewById(R.id.navigation))
                                 .setSelectedItemId(R.id.nav_tools));
-        Thread.sleep(200);
-        scenario.onActivity(
-                a ->
-                        ((RecyclerView) a.findViewById(R.id.history_list))
-                                .getChildAt(0)
-                                .performClick());
+        UiWait.until(
+                scenario,
+                "captured History row",
+                a -> {
+                    RecyclerView list = a.findViewById(R.id.history_list);
+                    var row = list.findViewHolderForAdapterPosition(0);
+                    if (!list.isShown() || list.hasPendingAdapterUpdates() || row == null)
+                        return false;
+                    assertTrue(row.itemView.performClick());
+                    return true;
+                });
         raw();
         click(null, "Response");
         Thread.sleep(100);
         raw();
     }
 
-    private RecyclerView messageList(MainActivity activity) throws Exception {
+    private RecyclerView messageList(MainActivity activity) {
         return ((android.app.Dialog) activity.exchangeDetails())
                 .findViewById(R.id.exchange_response_message_list);
     }
@@ -433,6 +438,36 @@ public class InlineMessageFlowTest {
         }
     }
 
+    private void assertLastChunk(HttpMessageDocument expected) throws Exception {
+        int last = expected.count() - 1;
+        UiWait.until(
+                scenario,
+                "all " + expected.count() + " response chunks",
+                a -> {
+                    var list = messageList(a);
+                    return list.isShown()
+                            && list.getAdapter() != null
+                            && list.getAdapter().getItemCount() == expected.count()
+                            && !list.hasPendingAdapterUpdates()
+                            && !list.isLayoutRequested();
+                });
+        scenario.onActivity(a -> messageList(a).scrollToPosition(last));
+        UiWait.until(
+                scenario,
+                "last response chunk " + last,
+                a -> {
+                    var list = messageList(a);
+                    var holder = list.findViewHolderForAdapterPosition(last);
+                    if (holder == null
+                            || list.isLayoutRequested()
+                            || list.hasPendingAdapterUpdates()) return false;
+                    assertEquals(
+                            expected.chunk(last),
+                            ((TextView) holder.itemView).getText().toString());
+                    return true;
+                });
+    }
+
     @Test
     public void puttyDownloadIsFullyScrollableInlineInPrettyRawAndHex() throws Exception {
         File file =
@@ -461,60 +496,12 @@ public class InlineMessageFlowTest {
         mode("Raw");
         assertEquals(pretty, raw());
         var expected = HttpMessageDocument.response(response, HttpMessageDocument.Mode.RAW);
-        scenario.onActivity(
-                a -> {
-                    try {
-                        var list = messageList(a);
-                        assertEquals(expected.count(), list.getAdapter().getItemCount());
-                        list.scrollToPosition(expected.count() - 1);
-                    } catch (Exception e) {
-                        throw new RuntimeException(e);
-                    }
-                });
-        Thread.sleep(350);
-        scenario.onActivity(
-                a -> {
-                    try {
-                        var last =
-                                messageList(a)
-                                        .findViewHolderForAdapterPosition(expected.count() - 1);
-                        assertNotNull(last);
-                        assertEquals(
-                                expected.chunk(expected.count() - 1),
-                                ((TextView) last.itemView).getText().toString());
-                    } catch (Exception e) {
-                        throw new RuntimeException(e);
-                    }
-                });
+        assertLastChunk(expected);
         mode("Hex");
         assertTrue(raw().startsWith("00000000"));
         screenshot("inline-putty-hex.png");
         var expectedHex = HttpMessageDocument.response(response, HttpMessageDocument.Mode.HEX);
-        scenario.onActivity(
-                a -> {
-                    try {
-                        var list = messageList(a);
-                        assertEquals(expectedHex.count(), list.getAdapter().getItemCount());
-                        list.scrollToPosition(expectedHex.count() - 1);
-                    } catch (Exception e) {
-                        throw new RuntimeException(e);
-                    }
-                });
-        Thread.sleep(350);
-        scenario.onActivity(
-                a -> {
-                    try {
-                        var last =
-                                messageList(a)
-                                        .findViewHolderForAdapterPosition(expectedHex.count() - 1);
-                        assertNotNull(last);
-                        assertEquals(
-                                expectedHex.chunk(expectedHex.count() - 1),
-                                ((TextView) last.itemView).getText().toString());
-                    } catch (Exception e) {
-                        throw new RuntimeException(e);
-                    }
-                });
+        assertLastChunk(expectedHex);
         assertArrayEquals(
                 body,
                 session.exchange(session.projectId(), "inline-fixture").get().response().body());

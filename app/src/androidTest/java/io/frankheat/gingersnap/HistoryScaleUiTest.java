@@ -47,6 +47,9 @@ public class HistoryScaleUiTest {
                     a -> {
                         var list = (RecyclerView) a.findViewById(R.id.history_list);
                         actual.set(list.getAdapter().getItemCount());
+                        if (list.hasPendingAdapterUpdates()
+                                || list.isLayoutRequested()
+                                || list.isAnimating()) actual.set(-1);
                         assertTrue(
                                 "All archive rows were attached to the screen",
                                 list.getChildCount() < 60);
@@ -55,6 +58,25 @@ public class HistoryScaleUiTest {
             Thread.sleep(20);
         } while (SystemClock.uptimeMillis() < end);
         fail("Expected " + expected + " visible-window rows, got " + actual.get());
+    }
+
+    private void checkLiveWindow(
+            ActivityScenario<MainActivity> scenario, Session session, int newest) throws Exception {
+        count(scenario, 200, session);
+        UiWait.until(
+                scenario,
+                "History showing scale-ui-" + newest,
+                a -> {
+                    RecyclerView list = a.findViewById(R.id.history_list);
+                    var rows = ((HistoryCardsAdapter) list.getAdapter()).getCurrentList();
+                    if (rows.size() != 200
+                            || !rows.get(0).id().equals("scale-ui-" + newest)
+                            || session.loadingHistory
+                            || list.hasPendingAdapterUpdates()) return false;
+                    for (int i = 0; i < rows.size(); i++)
+                        assertEquals("scale-ui-" + (newest - i), rows.get(i).id());
+                    return true;
+                });
     }
 
     @Test
@@ -99,20 +121,34 @@ public class HistoryScaleUiTest {
                     30,
                     TimeUnit.MILLISECONDS);
             scenario.onActivity(
-                    a -> ((RecyclerView) a.findViewById(R.id.history_list)).scrollToPosition(99));
-            count(scenario, 200, session);
-            scenario.onActivity(
                     a -> ((EditText) a.findViewById(R.id.history_filter)).setText("unique-first"));
             count(scenario, 1, session);
             scenario.onActivity(a -> ((EditText) a.findViewById(R.id.history_filter)).setText(""));
             count(scenario, 100, session);
+            scenario.onActivity(
+                    a -> ((RecyclerView) a.findViewById(R.id.history_list)).scrollToPosition(99));
+            count(scenario, 200, session);
+            // Keep two pages loaded and move to the top. Inserting a full page
+            // ahead of the visible anchor can otherwise trigger another prefetch.
+            scenario.onActivity(
+                    a -> ((RecyclerView) a.findViewById(R.id.history_list)).scrollToPosition(0));
+            UiWait.until(
+                    scenario,
+                    "History back at the first page",
+                    a -> {
+                        RecyclerView list = a.findViewById(R.id.history_list);
+                        return !list.canScrollVertically(-1)
+                                && !list.isLayoutRequested()
+                                && !list.hasPendingAdapterUpdates()
+                                && list.findViewHolderForAdapterPosition(0) != null;
+                    });
             for (int n = 20_000; n < 20_100; n++) session.exchange(row(n));
             session.flush().get(20, TimeUnit.SECONDS);
-            count(scenario, 100, session);
+            checkLiveWindow(scenario, session, 20_099);
             assertEquals(20_100, session.historyCount);
             session.deleteHistory(owner, Set.of("scale-ui-0", "scale-ui-20099"))
                     .get(20, TimeUnit.SECONDS);
-            count(scenario, 100, session);
+            checkLiveWindow(scenario, session, 20_098);
             assertEquals(20_098, session.historyCount);
             session.clearHistory().get(40, TimeUnit.SECONDS);
             count(scenario, 0, session);

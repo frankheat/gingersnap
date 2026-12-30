@@ -88,7 +88,6 @@ public class IntruderFlowTest {
         final ExecutorService io = Executors.newCachedThreadPool();
         final Set<Socket> sockets = ConcurrentHashMap.newKeySet();
         final AtomicInteger connections = new AtomicInteger(), received = new AtomicInteger();
-        final List<Long> times = new CopyOnWriteArrayList<>();
         volatile CountDownLatch gate = new CountDownLatch(0);
 
         Echo() throws IOException {
@@ -110,7 +109,6 @@ public class IntruderFlowTest {
                                                     Head head = readHead(in);
                                                     readBody(in, head.headers(), false);
                                                     received.incrementAndGet();
-                                                    times.add(System.nanoTime());
                                                     gate.await(10, TimeUnit.SECONDS);
                                                     String target = head.line().split(" ")[1];
                                                     byte[] body =
@@ -271,22 +269,24 @@ public class IntruderFlowTest {
                         return false;
                     }
                 });
-        assertEquals(
-                6,
-                server.received
-                        .get()); // Initial connection setup can deliver the first two requests
-        // together; resumed requests use warm connections.
-        for (int i = 3; i < server.times.size(); i++)
+        assertEquals(6, server.received.get());
+        // The configured delay regulates starts. Separate server threads may read
+        // multiple requests together if the emulator is briefly descheduled.
+        var starts =
+                session
+                        .intruder
+                        .page(owner, run.id(), IntruderStore.Sort.ID, true, "", 6, null)
+                        .get(10, TimeUnit.SECONDS)
+                        .rows()
+                        .stream()
+                        .map(row -> row.exchange().time())
+                        .sorted()
+                        .toList();
+        assertEquals(6, starts.size());
+        for (int i = 1; i < starts.size(); i++)
             assertTrue(
-                    "Requests must share the configured delay; arrivals (ms): "
-                            + server.times.stream()
-                                    .map(
-                                            t ->
-                                                    TimeUnit.NANOSECONDS.toMillis(
-                                                            t - server.times.get(0)))
-                                    .toList(),
-                    TimeUnit.NANOSECONDS.toMillis(server.times.get(i) - server.times.get(i - 1))
-                            >= 25);
+                    "Requests must share the configured delay; starts (ms): " + starts,
+                    starts.get(i) - starts.get(i - 1) >= 25);
         var longRun =
                 spec.payload(0, new Payload(Kind.NULL, "", "", "1", "1", "1", 1, 1000, List.of()))
                         .settings(1, 30, false);
