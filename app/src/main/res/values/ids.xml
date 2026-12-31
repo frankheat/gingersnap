@@ -248,4 +248,5 @@
     <item type="id" name="history_select_all" />
     <item type="id" name="selection_foreground" />
     <item type="id" name="browser_hub_heading" />
+    <item type="id" name="response_preview"/>
 </resources>

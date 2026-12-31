@@ -38,14 +38,14 @@ final class EditorMenu {
     static void reading(
             android.content.Context context,
             PopupMenu popup,
-            HttpMessageDocument.Mode selected,
+            HttpMessageView selected,
             Consumer<HttpMessageDocument.Mode> choose,
             Runnable find,
             boolean available) {
         var menu = popup.getMenu();
         androidx.core.view.MenuCompat.setGroupDividerEnabled(menu, true);
         menu.add(0, R.id.message_find_button, 0, R.string.message_find)
-                .setEnabled(available)
+                .setEnabled(available && !selected.previewing())
                 .setOnMenuItemClickListener(
                         item -> {
                             find.run();
@@ -56,17 +56,8 @@ final class EditorMenu {
                         0,
                         View.generateViewId(),
                         1,
-                        context.getString(R.string.repeater_view_mode, selected.label));
+                        context.getString(R.string.repeater_view_mode, selected.modeLabel()));
         modes.getItem().setEnabled(available);
-        for (var mode : HttpMessageDocument.Mode.values())
-            modes.add(0, View.generateViewId(), mode.ordinal(), mode.label)
-                    .setCheckable(true)
-                    .setChecked(mode == selected)
-                    .setOnMenuItemClickListener(
-                            item -> {
-                                choose.accept(mode);
-                                return true;
-                            });
-        modes.setGroupCheckable(0, true, true);
+        selected.addModes(modes, choose);
     }
 }

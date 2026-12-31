@@ -503,10 +503,34 @@ final class BehaviorSettingsView extends LinearLayout {
                         "editor_indent",
                         new String[] {"2 spaces", "4 spaces"},
                         prefs.indent() == 4 ? 1 : 0);
-        record Options(boolean wrap, boolean numbers, boolean json, int indent) {}
+        var rendering = widgets.settingsSection(this, R.string.settings_response_rendering);
+        var resources =
+                toggle(rendering, "Load external resources", "render_resources", prefs.resources());
+        rendering.addView(
+                label(
+                        "Each preview can send additional requests through the proxy. They bypass History and Intercept.",
+                        14));
+        var scripts = toggle(rendering, "JavaScript", "render_scripts", prefs.scripts());
+        rendering.addView(
+                label(
+                        "Run scripts in rendered responses, even when external resources are blocked.",
+                        14));
+        record Options(
+                boolean wrap,
+                boolean numbers,
+                boolean json,
+                int indent,
+                boolean resources,
+                boolean scripts) {}
         class Editor {
             Options current =
-                    new Options(prefs.wrap(), prefs.numbers(), prefs.json(), prefs.indent());
+                    new Options(
+                            prefs.wrap(),
+                            prefs.numbers(),
+                            prefs.json(),
+                            prefs.indent(),
+                            prefs.resources(),
+                            prefs.scripts());
 
             void change() {
                 if (!syncing)
@@ -515,7 +539,9 @@ final class BehaviorSettingsView extends LinearLayout {
                                     wrap.isChecked(),
                                     numbers.isChecked(),
                                     json.isChecked(),
-                                    selected(indent) == 1 ? 4 : 2),
+                                    selected(indent) == 1 ? 4 : 2,
+                                    resources.isChecked(),
+                                    scripts.isChecked()),
                             false);
             }
 
@@ -525,7 +551,13 @@ final class BehaviorSettingsView extends LinearLayout {
                 error.setVisibility(GONE);
                 var previous = current;
                 try {
-                    prefs.save(next.wrap(), next.numbers(), next.json(), next.indent());
+                    prefs.save(
+                            next.wrap(),
+                            next.numbers(),
+                            next.json(),
+                            next.indent(),
+                            next.resources(),
+                            next.scripts());
                     current = next;
                     if (next.wrap() != previous.wrap()
                             || next.numbers() != previous.numbers()
@@ -539,15 +571,17 @@ final class BehaviorSettingsView extends LinearLayout {
                 wrap.setChecked(current.wrap());
                 numbers.setChecked(current.numbers());
                 json.setChecked(current.json());
+                resources.setChecked(current.resources());
+                scripts.setChecked(current.scripts());
                 select(indent, current.indent() == 4 ? 1 : 0);
                 syncing = false;
             }
         }
         var state = new Editor();
-        for (var control : List.of(wrap, numbers, json))
+        for (var control : List.of(wrap, numbers, json, resources, scripts))
             control.setOnCheckedChangeListener((v, on) -> state.change());
         indent.setOnCheckedStateChangeListener((group, ids) -> state.change());
-        resetButton(() -> state.apply(new Options(true, true, true, 2), true));
+        resetButton(() -> state.apply(new Options(true, true, true, 2, false, false), true));
         reset.setText(R.string.settings_reset_editor);
     }
 }

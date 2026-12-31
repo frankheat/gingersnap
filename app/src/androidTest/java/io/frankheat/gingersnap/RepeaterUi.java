@@ -146,7 +146,7 @@ final class RepeaterUi {
                         label.set(
                                 a.getString(
                                         R.string.repeater_view_mode,
-                                        workspace(a).currentMode().label)));
+                                        workspace(a).currentView().modeLabel())));
         options(scenario);
         click(label.get());
         click(mode);

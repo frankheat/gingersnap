@@ -47,7 +47,8 @@ final class MessageTabSwipe {
     // Decide once at touch-down. Reaching the end of a long line must not turn
     // an ongoing text scroll into a tab change.
     private static boolean reserved(View view, float x, float y) {
-        if (view.canScrollHorizontally(-1)
+        if (view instanceof ResponsePreview
+                || view.canScrollHorizontally(-1)
                 || view.canScrollHorizontally(1)
                 || view instanceof TextView text && text.hasSelection()) return true;
         if (view instanceof ViewGroup group) {

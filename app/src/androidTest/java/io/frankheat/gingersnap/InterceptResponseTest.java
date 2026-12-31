@@ -144,6 +144,36 @@ public class InterceptResponseTest {
     }
 
     @Test
+    @androidx.test.filters.SdkSuppress(minSdkVersion = 29)
+    public void renderUsesEditedHtmlWithoutSendingOrRewritingDraft() throws Exception {
+        serve(
+                "<title>Original</title><p>Text</p>".getBytes(StandardCharsets.UTF_8),
+                List.of(new Header("Content-Type", "text/plain")));
+        var result = fetch("/preview");
+        assertTrue(waiting().responseStage());
+        await(() -> editor().contains("Original"));
+        String draft = editor().replace("Original", "Edited").replace("text/plain", "text/html");
+        scenario.onActivity(a -> ((EditText) a.findViewById(R.id.intercept_raw)).setText(draft));
+        RepeaterUi.mode(scenario, R.id.intercept_editor_options, "Render");
+        await(
+                () ->
+                        read(
+                                a -> {
+                                    ResponsePreview preview = a.findViewById(R.id.response_preview);
+                                    return preview != null
+                                            && preview.isShown()
+                                            && preview.getChildAt(0)
+                                                    instanceof android.webkit.WebView web
+                                            && "Edited".equals(web.getTitle());
+                                }));
+        assertFalse(result.isDone());
+        RepeaterUi.mode(scenario, R.id.intercept_editor_options, "Pretty");
+        assertEquals(draft, editor());
+        scenario.onActivity(a -> a.findViewById(R.id.forward).performClick());
+        assertTrue(result.get(8, TimeUnit.SECONDS).contains("<title>Edited</title>"));
+    }
+
+    @Test
     public void responseEditorChangesStatusHeadersAndJsonAndPreservesDraftAcrossRecreation()
             throws Exception {
         Future<Request> seen = serve("{\"value\":1}");

@@ -124,6 +124,22 @@ final class ToolMessageWorkspace extends LinearLayout {
                             .show();
                 });
         requestView.onModeChanged(() -> changeMode(requestView.mode()));
+        if (responseView == null)
+            requestView.editablePreview(
+                    () ->
+                            originalPreview
+                                    ? capturedResponse
+                                    : editResponse ? interceptedResponse.get() : null,
+                    () ->
+                            editResponse
+                                            && !originalPreview
+                                            && requestView.mode() != HttpMessageDocument.Mode.HEX
+                                    ? raw.getText()
+                                    : null,
+                    () -> {
+                        if (requestView.previewing()) finishEditing();
+                        show();
+                    });
         var filters = java.util.Arrays.copyOf(raw.getFilters(), raw.getFilters().length + 1);
         filters[filters.length - 1] =
                 (source, start, end, dest, dstart, dend) -> {
@@ -586,6 +602,10 @@ final class ToolMessageWorkspace extends LinearLayout {
         (response && responseView != null ? responseView : requestView).findBar().open();
     }
 
+    HttpMessageView currentView() {
+        return response && responseView != null ? responseView : requestView;
+    }
+
     HttpMessageDocument.Mode currentMode() {
         return (response && responseView != null ? responseView : requestView).mode();
     }
@@ -936,7 +956,9 @@ final class ToolMessageWorkspace extends LinearLayout {
     }
 
     private void show() {
-        boolean hex = requestView.mode() == HttpMessageDocument.Mode.HEX;
+        boolean preview = requestView.previewing();
+        if (editResponse) requestView.base(originalPreview ? capturedRequest : ruleRequest);
+        boolean hex = preview || requestView.mode() == HttpMessageDocument.Mode.HEX;
         panels.showResponse(response);
         panels.requestAvailable(available);
         boolean large =

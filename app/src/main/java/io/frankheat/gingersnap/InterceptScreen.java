@@ -296,7 +296,7 @@ final class InterceptScreen {
         EditorMenu.reading(
                 context,
                 menu,
-                workspace.currentMode(),
+                workspace.currentView(),
                 mode -> {
                     if (!disposed && owner.equals(session.projectId())) workspace.currentMode(mode);
                 },

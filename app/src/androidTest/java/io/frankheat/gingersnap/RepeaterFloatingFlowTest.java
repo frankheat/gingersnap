@@ -334,4 +334,95 @@ public class RepeaterFloatingFlowTest {
                                                         .findViewById(R.id.editor_context_bar)
                                                         .isShown()));
     }
+
+    @Test
+    public void previewKeepsHorizontalDragsInsideResponse() throws Exception {
+        await(() -> read(a -> a.findViewById(R.id.repeater_raw).getHeight() > 0));
+        Assume.assumeTrue(read(a -> a.findViewById(R.id.repeater_tabs).isShown()));
+        String page =
+                """
+                <!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+                <title>Receipt</title><style>
+                body{font:16px sans-serif;color:#142f34;background:#f4f6f2;margin:0;padding:24px}
+                article{background:white;border:1px solid #dfe5df;border-radius:16px;padding:24px}
+                small{color:#087564;font-weight:600;letter-spacing:1px}
+                p{display:flex;justify-content:space-between}hr{border:0;border-top:1px dashed #b9c9c4}
+                </style><article><small>ORDER #1048</small><h2>Payment received</h2>
+                <p>Notebook <span>€12.00</span></p><p>Pencil set <span>€6.00</span></p>
+                <hr><p><strong>Total</strong><strong>€18.00</strong></p></article>
+                """;
+        scenario.onActivity(
+                a -> {
+                    var workspace = RepeaterUi.workspace(a);
+                    workspace.responseView.response(
+                            new Response(
+                                    200,
+                                    "OK",
+                                    List.of(new Header("Content-Type", "text/html; charset=utf-8")),
+                                    page.getBytes(StandardCharsets.UTF_8)));
+                    workspace.selectResponse();
+                });
+        RepeaterUi.mode(scenario, "Render");
+        await(
+                () ->
+                        read(
+                                a -> {
+                                    ResponsePreview preview = a.findViewById(R.id.response_preview);
+                                    return preview != null
+                                            && preview.isShown()
+                                            && preview.getChildAt(0)
+                                                    instanceof android.webkit.WebView web
+                                            && "Receipt".equals(web.getTitle())
+                                            && web.getProgress() == 100;
+                                }));
+        var ready = new java.util.concurrent.CountDownLatch(1);
+        scenario.onActivity(
+                a -> {
+                    ResponsePreview preview = a.findViewById(R.id.response_preview);
+                    ((android.webkit.WebView) preview.getChildAt(0))
+                            .postVisualStateCallback(
+                                    1,
+                                    new android.webkit.WebView.VisualStateCallback() {
+                                        @Override
+                                        public void onComplete(long id) {
+                                            ready.countDown();
+                                        }
+                                    });
+                });
+        assertTrue(ready.await(8, java.util.concurrent.TimeUnit.SECONDS));
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        drag(R.id.response_preview, .35f, 0, MotionEvent.ACTION_UP);
+        // The compositor can still be presenting a white frame after WebView reports completion.
+        Rect area = read(a -> rect(a.findViewById(R.id.response_preview)));
+        await(
+                () -> {
+                    var frame =
+                            InstrumentationRegistry.getInstrumentation()
+                                    .getUiAutomation()
+                                    .takeScreenshot();
+                    try {
+                        for (int y = area.top; y < area.bottom; y += 3)
+                            for (int x = area.left; x < area.right; x += 3) {
+                                int color = frame.getPixel(x, y);
+                                if (android.graphics.Color.red(color) < 30
+                                        && Math.abs(android.graphics.Color.green(color) - 117) < 8
+                                        && Math.abs(android.graphics.Color.blue(color) - 100) < 8)
+                                    return true;
+                            }
+                        return false;
+                    } finally {
+                        frame.recycle();
+                    }
+                });
+        screenshot("repeater-render.png");
+        assertTrue(read(a -> RepeaterUi.workspace(a).currentView().previewing()));
+        RepeaterUi.mode(scenario, "Raw");
+        await(
+                () ->
+                        read(
+                                a ->
+                                        !RepeaterUi.workspace(a).currentView().previewing()
+                                                && a.findViewById(R.id.tool_response_pane)
+                                                        .isShown()));
+    }
 }

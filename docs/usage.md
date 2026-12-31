@@ -16,6 +16,15 @@ In a message editor with separate **Request** and **Response** tabs, swipe betwe
 
 Changing JSON indentation updates existing **Pretty** views. It preserves manual edits and leaves the captured bytes unchanged.
 
+### Render a response
+
+Choose **View mode → Render** in History, Sitemap, Repeater, Intruder or Intercept to preview HTML, XHTML, SVG or a supported image. In Intercept, Render uses your current response draft without forwarding it. Switch back to **Pretty**, **Raw** or **Hex** to leave the preview. Pinch to zoom or long-press a link to copy it. Links and forms cannot navigate away.
+
+Each preview starts fresh from the response body. It does not replay the original request or look up resources in History. **Settings → Editor → Response rendering** has two independent switches, both off by default.
+
+- **Load external resources** allows additional GET requests while the proxy is running. Resources may have changed since capture. These requests skip History and Intercept. Render follows up to three redirects per resource on the same origin. Each preview allows up to 64 requests, including redirects, and up to 24 MiB each of transferred and decoded resource bodies. Closing the preview cancels pending requests.
+- **JavaScript** allows scripts to run in the preview. With external resources off, only inline scripts can run.
+
 ## Saving traffic
 
 **Settings → Capture** controls which request and response bodies Gingersnap saves in History and Intruder results. Changes apply to future captures in the current project. They leave existing captures, downloads, browser delivery and editable drafts intact.

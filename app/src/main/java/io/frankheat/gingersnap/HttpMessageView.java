@@ -40,7 +40,12 @@ final class HttpMessageView extends LinearLayout {
     private HttpSyntax.Index syntax;
     private final TextView captureNotice;
     private final RecyclerView list;
-    private final MaterialButton options;
+    private final MaterialButton options, findButton;
+    private ResponsePreview preview;
+    private java.net.URI base;
+    private ToolMessageWorkspace.ResponseSource previewSource;
+    private java.util.function.Supplier<CharSequence> previewDraft = () -> null;
+    private Runnable previewChanged = () -> {};
     private final Adapter adapter = new Adapter();
     private final int rawId;
     private long revision, scrollGeneration;
@@ -88,20 +93,7 @@ final class HttpMessageView extends LinearLayout {
         options.setOnClickListener(
                 v -> {
                     androidx.appcompat.widget.PopupMenu menu = EditorMenu.popup(options);
-                    for (var value : HttpMessageDocument.Mode.values())
-                        menu.getMenu()
-                                .add(0, value.ordinal(), value.ordinal(), value.label)
-                                .setCheckable(true)
-                                .setChecked(mode == value);
-                    menu.setOnMenuItemClickListener(
-                            item -> {
-                                mode = HttpMessageDocument.Mode.values()[item.getItemId()];
-                                options.setText(mode.label);
-                                updateModeDescription();
-                                modeChanged.run();
-                                render();
-                                return true;
-                            });
+                    addModes(menu.getMenu(), this::chooseMode);
                     menu.show();
                 });
         list = new RecyclerView(context);
@@ -165,7 +157,7 @@ final class HttpMessageView extends LinearLayout {
                             }
                         });
         addView(find, new LayoutParams(-1, -2));
-        MaterialButton findButton =
+        findButton =
                 new MaterialButton(
                         new androidx.appcompat.view.ContextThemeWrapper(
                                 context, R.style.ThemeOverlay_Gingersnap_TextButton));
@@ -186,7 +178,104 @@ final class HttpMessageView extends LinearLayout {
         bar.addView(findButton, new LayoutParams(dp(48), dp(48)));
     }
 
+    void base(Request request) {
+        base = request == null ? null : request.uri();
+    }
+
+    void editablePreview(
+            ToolMessageWorkspace.ResponseSource source,
+            java.util.function.Supplier<CharSequence> draft,
+            Runnable changed) {
+        previewSource = source;
+        previewDraft = draft;
+        previewChanged = changed;
+    }
+
+    boolean previewing() {
+        return preview != null;
+    }
+
+    String modeLabel() {
+        return previewing() ? "Render" : mode.label;
+    }
+
+    void addModes(Menu menu, java.util.function.Consumer<HttpMessageDocument.Mode> select) {
+        for (var value : HttpMessageDocument.Mode.values())
+            menu.add(0, View.generateViewId(), value.ordinal(), value.label)
+                    .setCheckable(true)
+                    .setChecked(!previewing() && mode == value)
+                    .setOnMenuItemClickListener(
+                            item -> {
+                                select.accept(value);
+                                return true;
+                            });
+        CharSequence draft = previewDraft.get();
+        if (draft == null
+                ? RenderDocument.supported(response)
+                : RenderDocument.supportedDraft(draft, response))
+            menu.add(0, View.generateViewId(), 3, "Render")
+                    .setCheckable(true)
+                    .setChecked(previewing())
+                    .setOnMenuItemClickListener(
+                            item -> {
+                                openPreview();
+                                return true;
+                            });
+        menu.setGroupCheckable(0, true, true);
+    }
+
+    void openPreview() {
+        Response value;
+        try {
+            value = previewSource == null ? response : previewSource.get();
+        } catch (Exception failure) {
+            Toast.makeText(getContext(), "Check the response before rendering.", Toast.LENGTH_SHORT)
+                    .show();
+            return;
+        }
+        if (!RenderDocument.supported(value)) {
+            Toast.makeText(getContext(), R.string.message_render_failed, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        closePreview();
+        find.close();
+        preview = new ResponsePreview(getContext(), base, value);
+        addView(preview, new LayoutParams(-1, 0, 1));
+        list.setVisibility(GONE);
+        findButton.setEnabled(false);
+        options.setText(R.string.message_render);
+        options.setContentDescription("View mode: Render");
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(options, "View mode: Render");
+        previewChanged.run();
+    }
+
+    private void closePreview() {
+        if (preview == null) return;
+        var old = preview;
+        preview = null;
+        removeView(old);
+        old.close();
+        list.setVisibility(VISIBLE);
+        findButton.setEnabled(true);
+        options.setText(mode.label);
+        updateModeDescription();
+        previewChanged.run();
+    }
+
+    @Override
+    protected void onVisibilityChanged(View changed, int visibility) {
+        super.onVisibilityChanged(changed, visibility);
+        if (visibility != VISIBLE) closePreview();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        closePreview();
+        super.onDetachedFromWindow();
+    }
+
     void chooseMode(HttpMessageDocument.Mode value) {
+        closePreview();
         if (mode == value) return;
         mode = value;
         options.setText(mode.label);
@@ -392,6 +481,7 @@ final class HttpMessageView extends LinearLayout {
     }
 
     void loading() {
+        closePreview();
         revision++;
         cancelWork();
         request = null;
@@ -439,6 +529,7 @@ final class HttpMessageView extends LinearLayout {
     }
 
     private void render() {
+        closePreview();
         long current = ++revision;
         cancelWork();
         Request req = request;
@@ -535,6 +626,7 @@ final class HttpMessageView extends LinearLayout {
     }
 
     void dispose() {
+        closePreview();
         revision++;
         cancelWork();
         find.dispose();

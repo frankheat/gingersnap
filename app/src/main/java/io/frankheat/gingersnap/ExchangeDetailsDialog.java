@@ -59,6 +59,7 @@ final class ExchangeDetailsDialog extends AppCompatDialog {
         View displayOptions = message.takeDisplayOptions(),
                 responseOptions = reply.takeDisplayOptions();
         message.request(item.request());
+        reply.base(item.request());
         if (item.response() != null) reply.response(item.response());
         else
             reply.text(
@@ -124,7 +125,7 @@ final class ExchangeDetailsDialog extends AppCompatDialog {
                     EditorMenu.reading(
                             context,
                             menu,
-                            current.mode(),
+                            current,
                             current::chooseMode,
                             () -> EditorMenu.afterPopup(root, () -> current.findBar().open()),
                             true);
@@ -253,6 +254,10 @@ final class ExchangeDetailsDialog extends AppCompatDialog {
         if (response) {
             originalResponse = value;
             reply.findBar().close();
+            reply.base(
+                    value && exchange.originalRequest() != null
+                            ? exchange.originalRequest()
+                            : exchange.request());
             reply.response(value ? exchange.originalResponse() : exchange.response());
         } else {
             originalRequest = value;

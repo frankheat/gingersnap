@@ -402,6 +402,18 @@ public final class ProxyEngine {
         return current == null ? -1 : current.port();
     }
 
+    // Anonymous subresources use the proxy transport without creating exchanges or intercept jobs.
+    Response renderResource(URI uri, HttpTransport.Progress progress) throws IOException {
+        if (!running()) throw new IOException("Proxy is off");
+        Request request =
+                new Request(
+                        "GET",
+                        uri,
+                        List.of(new Header("Host", host(uri)), new Header("Accept", "*/*")),
+                        new byte[0]);
+        return transport.executeDownload(request, progress);
+    }
+
     public boolean running() {
         ProxyServer current = server;
         return current != null && current.running();

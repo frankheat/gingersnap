@@ -27,13 +27,33 @@ final class EditorPreferences {
         return prefs.getInt("editor_indent", 2) == 4 ? 4 : 2;
     }
 
+    boolean resources() {
+        return prefs.getBoolean("render_resources", false);
+    }
+
+    boolean scripts() {
+        return prefs.getBoolean("render_scripts", false);
+    }
+
     void save(boolean wrap, boolean numbers, boolean json, int indent) {
+        save(wrap, numbers, json, indent, resources(), scripts());
+    }
+
+    void save(
+            boolean wrap,
+            boolean numbers,
+            boolean json,
+            int indent,
+            boolean resources,
+            boolean scripts) {
         if (indent != 2 && indent != 4) throw new IllegalArgumentException("Choose 2 or 4 spaces");
         if (!prefs.edit()
                 .putBoolean("editor_wrap", wrap)
                 .putBoolean("editor_numbers", numbers)
                 .putBoolean("editor_json", json)
                 .putInt("editor_indent", indent)
+                .putBoolean("render_resources", resources)
+                .putBoolean("render_scripts", scripts)
                 .commit()) throw new IllegalStateException("Cannot save editor settings");
     }
 }

@@ -547,6 +547,9 @@
     <string name="settings_capture_title">Capture</string>
     <string name="settings_capture_summary">Saved request and response bodies</string>
     <string name="settings_network_title">Network timeouts</string>
+    <string name="settings_response_rendering">Response rendering</string>
+    <string name="message_render">Render</string>
+    <string name="message_render_failed">Unable to render this response.</string>
     <string name="settings_editor_title">Editor</string>
     <string name="settings_editor_summary">Font, syntax highlighting and editing behavior</string>
     <string name="repeater_follow_redirect">Follow redirect</string>

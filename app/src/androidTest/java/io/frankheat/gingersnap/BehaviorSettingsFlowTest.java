@@ -33,7 +33,9 @@ public class BehaviorSettingsFlowTest {
         "editor_wrap",
         "editor_numbers",
         "editor_json",
-        "editor_indent"
+        "editor_indent",
+        "render_resources",
+        "render_scripts"
     };
 
     @Before
@@ -204,10 +206,16 @@ public class BehaviorSettingsFlowTest {
                 a -> {
                     ((CompoundButton) tag(a, "editor_wrap")).setChecked(false);
                     tag(a, "editor_indent:1").performClick();
+                    ((CompoundButton) tag(a, "render_resources")).setChecked(true);
+                    ((CompoundButton) tag(a, "render_scripts")).setChecked(true);
+                    assertTrue(new EditorPreferences(a).resources());
+                    assertTrue(new EditorPreferences(a).scripts());
                     assertFalse(new EditorPreferences(a).wrap());
                     assertEquals(4, new EditorPreferences(a).indent());
                     a.findViewById(R.id.behavior_reset).performClick();
                     assertTrue(new EditorPreferences(a).wrap());
+                    assertFalse(new EditorPreferences(a).resources());
+                    assertFalse(new EditorPreferences(a).scripts());
                     assertEquals(2, new EditorPreferences(a).indent());
                 });
         undo();
@@ -215,6 +223,8 @@ public class BehaviorSettingsFlowTest {
         scenario.onActivity(
                 a -> {
                     assertFalse(((CompoundButton) tag(a, "editor_wrap")).isChecked());
+                    assertTrue(((CompoundButton) tag(a, "render_resources")).isChecked());
+                    assertTrue(((CompoundButton) tag(a, "render_scripts")).isChecked());
                     assertTrue(((CompoundButton) tag(a, "editor_indent:1")).isChecked());
                 });
     }

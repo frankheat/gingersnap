@@ -414,7 +414,7 @@ final class RepeaterScreen {
             EditorMenu.reading(
                     context,
                     menu,
-                    repeaterWorkspace.currentMode(),
+                    repeaterWorkspace.currentView(),
                     mode -> {
                         if (active() && bound == repeaterTabs) repeaterWorkspace.currentMode(mode);
                     },
@@ -543,6 +543,7 @@ final class RepeaterScreen {
         replaySend.setText(replaying ? R.string.ui_sending : R.string.ui_send);
         if (!replaying && !entry.responseId.isEmpty()) {
             responseText = entry.response;
+            repeaterMessageView.base(entry.sentRequest());
             repeaterMessageView.loading();
         } else
             setRepeaterText(
@@ -730,6 +731,7 @@ final class RepeaterScreen {
                                         && entry.id.equals(shownRepeaterId)) {
                                     refreshRepeaterResponse(entry);
                                     if (result.response() != null) {
+                                        repeaterMessageView.base(result.request());
                                         repeaterMessageView.response(result.response());
                                     }
                                 }
