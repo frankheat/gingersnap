@@ -59,6 +59,39 @@ final class RepeaterUi {
         click(label);
     }
 
+    static void renderDetails(ActivityScenario<MainActivity> scenario, String title)
+            throws Exception {
+        UiWait.until(
+                scenario,
+                "visible exchange",
+                a -> a.exchangeDetails() != null && a.exchangeDetails().isShowing());
+        scenario.onActivity(
+                a -> {
+                    var details = a.exchangeDetails();
+                    com.google.android.material.tabs.TabLayout tabs =
+                            details.findViewById(R.id.exchange_tabs);
+                    if (tabs.isShown()) tabs.getTabAt(1).select();
+                    else
+                        ((android.view.ViewGroup) details.findViewById(R.id.exchange_response_pane))
+                                .getChildAt(0)
+                                .performClick();
+                });
+        mode(scenario, R.id.exchange_send_to, "Render");
+        UiWait.until(
+                scenario,
+                "rendered " + title,
+                a -> {
+                    var details = a.exchangeDetails();
+                    if (details == null) return false;
+                    ResponsePreview preview = details.findViewById(R.id.response_preview);
+                    return preview != null
+                            && preview.isShown()
+                            && preview.getChildAt(0) instanceof android.webkit.WebView web
+                            && web.getAlpha() == 1f
+                            && title.equals(web.getTitle());
+                });
+    }
+
     static void pending(ActivityScenario<MainActivity> scenario, int index) throws Exception {
         options(scenario, R.id.intercept_queue_picker);
         clickPrefix(index + " · ");

@@ -118,6 +118,115 @@ public class SitemapFlowTest {
         await(() -> count() == 2);
     }
 
+    @androidx.test.filters.SdkSuppress(minSdkVersion = 29)
+    @Test
+    public void selectedHtmlLeafRendersInExchangeDetails() throws Exception {
+        session.exchange(
+                new Exchange(
+                        "render-leaf",
+                        System.currentTimeMillis(),
+                        "Browser",
+                        new Request("GET", URI.create(ORIGIN + "/preview"), List.of(), new byte[0]),
+                        new Response(
+                                200,
+                                "OK",
+                                List.of(new Header("Content-Type", "text/html")),
+                                "<title>Sitemap item</title><p>Item</p>"
+                                        .getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                        "Completed",
+                        10,
+                        ""));
+        session.flush().get(10, TimeUnit.SECONDS);
+        expand("");
+        await(() -> read(a -> node(a, "/preview") != null));
+        scenario.onActivity(a -> node(a, "/preview").performClick());
+        await(
+                () ->
+                        count() == 1
+                                && read(
+                                        a ->
+                                                ((RecyclerView)
+                                                                        a.findViewById(
+                                                                                R.id
+                                                                                        .sitemap_requests))
+                                                                .getChildCount()
+                                                        == 1));
+        scenario.onActivity(
+                a ->
+                        ((RecyclerView) a.findViewById(R.id.sitemap_requests))
+                                .getChildAt(0)
+                                .performClick());
+        RepeaterUi.renderDetails(scenario, "Sitemap item");
+        if (read(a -> !a.exchangeDetails().findViewById(R.id.exchange_tabs).isShown())) {
+            scenario.onActivity(
+                    a -> {
+                        var dialog = a.exchangeDetails();
+                        ((ViewGroup) dialog.findViewById(R.id.exchange_request_pane))
+                                .getChildAt(0)
+                                .performClick();
+                        View preview = dialog.findViewById(R.id.response_preview);
+                        long now = android.os.SystemClock.uptimeMillis();
+                        for (int action :
+                                new int[] {MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+                            var tap = MotionEvent.obtain(now, now, action, 24f, 24f, 0);
+                            try {
+                                preview.dispatchTouchEvent(tap);
+                            } finally {
+                                tap.recycle();
+                            }
+                        }
+                    });
+            RepeaterUi.options(scenario, R.id.exchange_send_to);
+            RepeaterUi.clickPrefix("View mode: Render");
+            RepeaterUi.click("Render");
+            await(
+                    () ->
+                            read(
+                                    a -> {
+                                        ResponsePreview preview =
+                                                a.exchangeDetails()
+                                                        .findViewById(R.id.response_preview);
+                                        return preview != null
+                                                && preview.getChildAt(0)
+                                                        instanceof android.webkit.WebView web
+                                                && web.getAlpha() == 1
+                                                && "Sitemap item".equals(web.getTitle());
+                                    }));
+        }
+        var device = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        int orientation = read(a -> a.getResources().getConfiguration().orientation);
+        try {
+            assertTrue(
+                    device.setRotation(
+                            read(a -> a.getWindow().getDecorView().getDisplay().getRotation()) % 2
+                                            == 0
+                                    ? android.app.UiAutomation.ROTATION_FREEZE_90
+                                    : android.app.UiAutomation.ROTATION_FREEZE_0));
+            await(() -> read(a -> a.getResources().getConfiguration().orientation != orientation));
+            await(
+                    () ->
+                            read(
+                                    a -> {
+                                        var dialog = a.exchangeDetails();
+                                        if (dialog == null) return false;
+                                        ResponsePreview p =
+                                                dialog.findViewById(R.id.response_preview);
+                                        return p != null
+                                                && p.isShown()
+                                                && p.getWidth() > 0
+                                                && p.getHeight() > 0
+                                                && p.getChildAt(0)
+                                                        instanceof android.webkit.WebView web
+                                                && "Sitemap item".equals(web.getTitle());
+                                    }));
+            RepeaterUi.mode(scenario, R.id.exchange_send_to, "Raw");
+        } finally {
+            device.setRotation(android.app.UiAutomation.ROTATION_UNFREEZE);
+        }
+        scenario.onActivity(
+                a -> assertNull(a.exchangeDetails().findViewById(R.id.response_preview)));
+    }
+
     private void resizeSitemap(int widthDp) throws Exception {
         scenario.onActivity(
                 a -> {

@@ -21,14 +21,16 @@ final class ResponsePreview extends FrameLayout {
     private final ExecutorService resources =
             new ThreadPoolExecutor(2, 2, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(64));
     private final java.util.Set<Future<?>> calls = ConcurrentHashMap.newKeySet();
+    private final Runnable interaction;
     private final RenderDocument document;
     private final ProxyEngine engine;
     private final Future<?> pending;
     private WebView web;
     private volatile boolean closed;
 
-    ResponsePreview(Context context, URI base, Response response) {
+    ResponsePreview(Context context, URI base, Response response, Runnable interaction) {
         super(context);
+        this.interaction = interaction;
         setId(R.id.response_preview);
         var prefs = new EditorPreferences(context);
         String type = HttpMessageDocument.mediaType(response.headers());
@@ -66,6 +68,14 @@ final class ResponsePreview extends FrameLayout {
                                 post(this::failed);
                             }
                         });
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        // Select the response pane even when its text list is hidden. Keep the gesture
+        // with WebView or the image viewer for scrolling, zooming and text selection.
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN && !closed) interaction.run();
+        return super.dispatchTouchEvent(event);
     }
 
     private void failed() {

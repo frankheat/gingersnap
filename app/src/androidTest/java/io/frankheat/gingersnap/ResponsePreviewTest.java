@@ -294,10 +294,263 @@ public class ResponsePreviewTest {
 
     @Test
     public void burstOfImagesStopsAtPreviewBudget() throws Exception {
-        var html = new StringBuilder("<title>burst</title>");
+        // Older WebViews may report progress 100 while image requests are still pending.
+        var html = new StringBuilder("<body onload=\"document.title='burst'\">");
         for (int i = 0; i < 80; i++) html.append("<img src='item").append(i).append("'>");
-        render(true, false, "burst", page(html.toString()));
+        render(true, true, "burst", page(html.toString()));
         assertEquals(64, hits.size());
         assertTrue(hits.stream().allMatch(line -> line.startsWith("GET /dir/item")));
+    }
+
+    private Response content(String mime, byte[] body) {
+        return new Response(200, "OK", List.of(new Header("Content-Type", mime)), body);
+    }
+
+    private void show(Response value) {
+        scenario.onActivity(
+                a -> {
+                    view.response(value);
+                    view.openPreview();
+                });
+    }
+
+    private void image(String type, byte[] body, int width) throws Exception {
+        Response value = content(type, body);
+        assertTrue(type, RenderDocument.supported(value));
+        show(value);
+        UiWait.until(
+                scenario,
+                type,
+                a -> {
+                    ResponsePreview p = view.findViewById(R.id.response_preview);
+                    return p != null
+                            && p.getChildAt(0) instanceof RenderImage img
+                            && img.getDrawable().getIntrinsicWidth() == width;
+                });
+    }
+
+    @Test
+    public void rasterFormatsFollowPlatformSupport() throws Exception {
+        image(
+                "image/gif",
+                android.util.Base64.decode("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==", 0),
+                1);
+        var bitmap =
+                android.graphics.Bitmap.createBitmap(
+                        16, 16, android.graphics.Bitmap.Config.ARGB_8888);
+        for (var format :
+                List.of(
+                        android.graphics.Bitmap.CompressFormat.JPEG,
+                        android.graphics.Bitmap.CompressFormat.WEBP)) {
+            var out = new ByteArrayOutputStream();
+            assertTrue(bitmap.compress(format, 90, out));
+            image(
+                    format == android.graphics.Bitmap.CompressFormat.JPEG
+                            ? "image/jpeg"
+                            : "image/webp",
+                    out.toByteArray(),
+                    16);
+        }
+        // 16x16 solid colour AVIF.
+        byte[] avif =
+                android.util.Base64.decode(
+                        "AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAASEAAAAiAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGppcHJwAAAAS2lwY28AAAAUaXNwZQAAAAAAAAAQAAAAEAAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAATY29scm5jbHgAAgACAAIAAAAAF2lwbWEAAAAAAAAAAQABBAECgwQAAAAqbWRhdAoKAAAAAZ/5//MAgDIUEAC/gAACQAAAAKmObY6yq7r1oXA=",
+                        0);
+        if (android.os.Build.VERSION.SDK_INT >= 31) image("image/avif", avif, 16);
+        else assertFalse(RenderDocument.supported(content("image/avif", avif)));
+    }
+
+    @Test
+    public void vectorAndXhtmlDocuments() throws Exception {
+        render(
+                false,
+                false,
+                "Vector",
+                content(
+                        "image/svg+xml",
+                        "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><title>Vector</title><rect width='40' height='40' fill='red'/></svg>"
+                                .getBytes(StandardCharsets.UTF_8)));
+        render(
+                false,
+                false,
+                "XHTML",
+                content(
+                        "application/xhtml+xml",
+                        "<html xmlns='http://www.w3.org/1999/xhtml'><head><title>XHTML</title></head><body>ok</body></html>"
+                                .getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private void expectFailure(Response value) throws Exception {
+        show(value);
+        UiWait.until(
+                scenario,
+                "recoverable render error",
+                a -> {
+                    ResponsePreview p = view.findViewById(R.id.response_preview);
+                    return p != null
+                            && p.getChildAt(0) instanceof TextView text
+                            && a.getString(R.string.message_render_failed)
+                                    .contentEquals(text.getText());
+                });
+    }
+
+    @Test
+    public void corruptAndExcessiveBodiesDoNotPoisonNextPreview() throws Exception {
+        expectFailure(content("image/png", new byte[] {1, 2, 3}));
+        var headers =
+                List.of(
+                        new Header("Content-Type", "text/html"),
+                        new Header("Content-Encoding", "gzip"));
+        expectFailure(new Response(200, "OK", headers, new byte[] {31, -117, 8}));
+        var output = new ByteArrayOutputStream();
+        try (var gzip = new java.util.zip.GZIPOutputStream(output)) {
+            byte[] chunk = new byte[8192];
+            for (int i = 0; i < MAX_BODY / chunk.length; i++) gzip.write(chunk);
+            gzip.write(0);
+        }
+        expectFailure(new Response(200, "OK", headers, output.toByteArray()));
+        assertFalse(
+                RenderDocument.supported(
+                        new Response(
+                                200,
+                                "OK",
+                                headers,
+                                MessageBody.omitted(),
+                                Protocol.HTTP_1_1,
+                                List.of())));
+        render(false, false, "Recovered", page("<title>Recovered</title><div>unfinished"));
+    }
+
+    @Test
+    public void rapidModeChangesOnlyShowLastDocument() throws Exception {
+        for (int batch = 0; batch < 6; batch++) {
+            final int index = batch;
+            scenario.onActivity(
+                    a -> {
+                        for (int n = 0; n < 6; n++) {
+                            view.response(page("<title>stale " + index + "-" + n + "</title>"));
+                            view.openPreview();
+                            view.chooseMode(HttpMessageDocument.Mode.values()[n % 3]);
+                            assertFalse(view.previewing());
+                        }
+                    });
+            String title = "Latest " + batch;
+            render(false, false, title, page("<title>" + title + "</title>"));
+        }
+        assertTrue(hits.isEmpty());
+    }
+
+    @Test
+    public void failedResourcesDoNotReplaceMainResponse() throws Exception {
+        int port;
+        try (ServerSocket closedPort = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+            port = closedPort.getLocalPort();
+        }
+        render(
+                true,
+                false,
+                "Offline asset",
+                page(
+                        "<title>Offline asset</title><img src='http://127.0.0.1:"
+                                + port
+                                + "/unreachable'>"));
+        try (var badTls = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+            var hello = new CompletableFuture<Integer>();
+            new Thread(
+                            () -> {
+                                try (Socket peer = badTls.accept()) {
+                                    peer.setSoTimeout(4000);
+                                    hello.complete(peer.getInputStream().read());
+                                    peer.getOutputStream()
+                                            .write(
+                                                    "HTTP/1.1 400 Bad Request\r\n\r\n"
+                                                            .getBytes(StandardCharsets.US_ASCII));
+                                } catch (IOException e) {
+                                    hello.completeExceptionally(e);
+                                }
+                            })
+                    .start();
+            render(
+                    true,
+                    false,
+                    "TLS error",
+                    page(
+                            "<title>TLS error</title><img src='https://127.0.0.1:"
+                                    + badTls.getLocalPort()
+                                    + "/image'>"));
+            assertEquals(22, (int) hello.get(5, TimeUnit.SECONDS));
+        }
+    }
+
+    @androidx.test.filters.SdkSuppress(minSdkVersion = 29)
+    @Test
+    public void switchingProjectsClosesHistoryAndCancelsOldResources() throws Exception {
+        String owner = session.projectId();
+        String other =
+                session.createProject("Preview switch " + UUID.randomUUID())
+                        .get(10, TimeUnit.SECONDS)
+                        .id();
+        try {
+            prefs.save(prefs.wrap(), prefs.numbers(), prefs.json(), prefs.indent(), true, false);
+            session.exchange(
+                    new ProxyEngine.Exchange(
+                            "slow-page",
+                            System.currentTimeMillis(),
+                            "Browser",
+                            new Request("GET", base, List.of(), new byte[0]),
+                            page("<title>Old project</title><img src='slow'>"),
+                            "Completed",
+                            1,
+                            ""));
+            session.flush().get(10, TimeUnit.SECONDS);
+            scenario.onActivity(
+                    a -> {
+                        ((ViewGroup) view.getParent()).removeView(view);
+                        ((com.google.android.material.bottomnavigation.BottomNavigationView)
+                                        a.findViewById(R.id.navigation))
+                                .setSelectedItemId(R.id.nav_tools);
+                        com.google.android.material.tabs.TabLayout tools =
+                                a.findViewById(R.id.tool_tabs);
+                        for (int i = 0; i < tools.getTabCount(); i++)
+                            if (tools.getTabAt(i).getTag() == ToolLayout.Tool.HISTORY)
+                                tools.getTabAt(i).select();
+                    });
+            UiWait.until(
+                    scenario,
+                    "history row",
+                    a -> ((ViewGroup) a.findViewById(R.id.history_list)).getChildCount() > 0);
+            scenario.onActivity(
+                    a ->
+                            ((ViewGroup) a.findViewById(R.id.history_list))
+                                    .getChildAt(0)
+                                    .performClick());
+            UiWait.until(
+                    scenario,
+                    "history detail",
+                    a -> a.exchangeDetails() != null && a.exchangeDetails().isShowing());
+            scenario.onActivity(
+                    a ->
+                            ((com.google.android.material.tabs.TabLayout)
+                                            a.exchangeDetails().findViewById(R.id.exchange_tabs))
+                                    .getTabAt(1)
+                                    .select());
+            RepeaterUi.mode(scenario, R.id.exchange_send_to, "Render");
+            UiWait.until(scenario, "loading previous project image", a -> !hits.isEmpty());
+            session.openProject(other).get(10, TimeUnit.SECONDS);
+            UiWait.until(scenario, "old detail dismissed", a -> a.exchangeDetails() == null);
+            assertTrue(disconnected.await(3, TimeUnit.SECONDS));
+            assertEquals(0, session.historyCount);
+        } finally {
+            session.openProject(owner).get(10, TimeUnit.SECONDS);
+            session.deleteProject(other).get(10, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    public void largeValidResponseCanBeReplacedWithSmallPage() throws Exception {
+        String body = "<title>Large</title><!--" + "a".repeat(4 * 1024 * 1024) + "--><p>End</p>";
+        render(false, false, "Large", page(body));
+        render(false, false, "Small", page("<title>Small</title>"));
+        assertTrue(hits.isEmpty());
     }
 }

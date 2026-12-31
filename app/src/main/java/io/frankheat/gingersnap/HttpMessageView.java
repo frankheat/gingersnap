@@ -46,6 +46,7 @@ final class HttpMessageView extends LinearLayout {
     private ToolMessageWorkspace.ResponseSource previewSource;
     private java.util.function.Supplier<CharSequence> previewDraft = () -> null;
     private Runnable previewChanged = () -> {};
+    private Runnable interaction = () -> {};
     private final Adapter adapter = new Adapter();
     private final int rawId;
     private long revision, scrollGeneration;
@@ -239,7 +240,7 @@ final class HttpMessageView extends LinearLayout {
         }
         closePreview();
         find.close();
-        preview = new ResponsePreview(getContext(), base, value);
+        preview = new ResponsePreview(getContext(), base, value, interaction);
         addView(preview, new LayoutParams(-1, 0, 1));
         list.setVisibility(GONE);
         findButton.setEnabled(false);
@@ -292,6 +293,7 @@ final class HttpMessageView extends LinearLayout {
     }
 
     void onInteraction(Runnable action) {
+        interaction = action;
         list.addOnItemTouchListener(
                 new androidx.recyclerview.widget.RecyclerView.SimpleOnItemTouchListener() {
                     public boolean onInterceptTouchEvent(

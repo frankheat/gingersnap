@@ -88,6 +88,7 @@ public class IntruderFlowTest {
         final ExecutorService io = Executors.newCachedThreadPool();
         final Set<Socket> sockets = ConcurrentHashMap.newKeySet();
         final AtomicInteger connections = new AtomicInteger(), received = new AtomicInteger();
+        volatile boolean html;
         volatile CountDownLatch gate = new CountDownLatch(0);
 
         Echo() throws IOException {
@@ -112,12 +113,21 @@ public class IntruderFlowTest {
                                                     gate.await(10, TimeUnit.SECONDS);
                                                     String target = head.line().split(" ")[1];
                                                     byte[] body =
-                                                            ("token=" + target + ";done")
+                                                            ((html
+                                                                                    ? "<title>Intruder item</title>"
+                                                                                    : "")
+                                                                            + "token="
+                                                                            + target
+                                                                            + ";done")
                                                                     .getBytes(
                                                                             StandardCharsets.UTF_8);
                                                     OutputStream out = socket.getOutputStream();
                                                     out.write(
-                                                            ("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: "
+                                                            ("HTTP/1.1 200 OK\r\nContent-Type: "
+                                                                            + (html
+                                                                                    ? "text/html"
+                                                                                    : "text/plain")
+                                                                            + "\r\nContent-Length: "
                                                                             + body.length
                                                                             + "\r\nConnection: keep-alive\r\n\r\n")
                                                                     .getBytes(
@@ -767,6 +777,7 @@ public class IntruderFlowTest {
     @Test
     public void configuringPositionsPayloadsAndRunningUsesTheActualUi() throws Exception {
         Echo server = echo();
+        server.html = true;
         var tab =
                 session.intruder
                         .create(
@@ -974,6 +985,7 @@ public class IntruderFlowTest {
                         return ready.get();
                     });
             screenshot("intruder-qa-message.png");
+            RepeaterUi.renderDetails(scenario, "Intruder item");
             InstrumentationRegistry.getInstrumentation()
                     .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
         }
