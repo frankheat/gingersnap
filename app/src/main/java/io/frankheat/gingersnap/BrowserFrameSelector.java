@@ -350,7 +350,7 @@ final class BrowserFrameSelector extends LinearLayout {
                                 com.google.android.material.R.attr.materialIconButtonStyle);
                 info.setFocusable(false);
                 info.setText("");
-                info.setIconResource(R.drawable.ic_more);
+                info.setIconResource(R.drawable.ic_info);
                 info.setIconPadding(0);
                 info.setIconSize(dp(20));
                 info.setMinWidth(0);
