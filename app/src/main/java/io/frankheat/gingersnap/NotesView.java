@@ -13,7 +13,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.textview.MaterialTextView;
+import com.google.android.material.snackbar.Snackbar;
 import java.io.ByteArrayInputStream;
 import java.util.*;
 import java.util.concurrent.*;
@@ -34,7 +34,7 @@ final class NotesView extends LinearLayout {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final EditText title, editor;
     private final LinearLayout bar;
-    private final MaterialTextView status;
+    private Snackbar retryNotice;
     private final MessageFindBar findBar;
     private final FrameLayout content;
     private final MaterialButton options, previewAction;
@@ -45,8 +45,6 @@ final class NotesView extends LinearLayout {
     private String owner = "";
     private NotesStore.Note note;
     private boolean binding, dirty, disposed, previewing, loading;
-    private final DelayedStatus openingStatus = new DelayedStatus();
-    private final DelayedStatus savingStatus = new DelayedStatus();
     private int generation, saveVersion, previewVersion;
     private MessageMatches matches;
     private int selectedMatch = -1;
@@ -65,9 +63,6 @@ final class NotesView extends LinearLayout {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(inset, dp(4), inset, dp(4));
         addView(bar, new LayoutParams(-1, dp(64)));
-        LinearLayout labels = new LinearLayout(context);
-        labels.setOrientation(VERTICAL);
-        bar.addView(labels, new LayoutParams(0, -2, 1));
         title = new EditText(context);
         title.setId(R.id.notes_title);
         title.setSaveEnabled(false);
@@ -79,16 +74,8 @@ final class NotesView extends LinearLayout {
         title.setHint("Note title");
         title.setContentDescription("Note title");
         title.setFilters(new InputFilter[] {new InputFilter.LengthFilter(80)});
-        labels.addView(title, new LayoutParams(-1, -2));
-        status = new MaterialTextView(context);
-        status.setTextSize(11);
-        status.setTextColor(color(com.google.android.material.R.attr.colorOnSurfaceVariant));
-        labels.addView(status, new LayoutParams(-1, -2));
-        status.setOnClickListener(
-                v -> {
-                    if (note == null) refresh();
-                    else flush();
-                });
+        title.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        bar.addView(title, new LayoutParams(0, -1, 1));
         MaterialButton picker = icon(R.drawable.ic_document, "Choose note", v -> showNotes());
         picker.setId(R.id.notes_picker);
         bar.addView(picker, new LayoutParams(dp(48), dp(48)));
@@ -157,8 +144,6 @@ final class NotesView extends LinearLayout {
                     public void onTextChanged(CharSequence s, int a, int before, int n) {
                         if (!binding && note != null) {
                             dirty = true;
-                            savingStatus.cancel();
-                            status.setText(R.string.notes_unsaved);
                             main.removeCallbacks(save);
                             main.postDelayed(save, 500);
                             if (findBar.active()) findBar.changed();
@@ -178,13 +163,15 @@ final class NotesView extends LinearLayout {
         if (disposed) return;
         String next = session.projectId();
         if (next.equals(owner)) {
-            if (note == null && !loading && !next.isEmpty() && isShown()) load(null, false);
+            if (!loading && !next.isEmpty() && isShown()) {
+                if (note == null) load(null, false);
+                else if (lastSave.isCompletedExceptionally()) showSaveFailure();
+            }
             return;
         }
         flush();
-        openingStatus.cancel();
-        savingStatus.cancel();
         findBar.close();
+        dismissRetry();
         generation++;
         if (sheet != null) sheet.dismiss();
         if (deleteDialog != null) deleteDialog.dismiss();
@@ -198,7 +185,6 @@ final class NotesView extends LinearLayout {
         editor.setText("");
         binding = false;
         setPreview(false);
-        status.setText("");
         title.setEnabled(false);
         editor.setEnabled(false);
         if (!owner.isEmpty() && isShown()) load(null, false);
@@ -208,13 +194,11 @@ final class NotesView extends LinearLayout {
         if (owner.isEmpty() || disposed || loading) return;
         findBar.close();
         loading = true;
+        dismissRetry();
         int token = ++generation;
         String project = owner;
         title.setEnabled(false);
         editor.setEnabled(false);
-        savingStatus.cancel();
-        status.setText("");
-        openingStatus.start(() -> status.setText(R.string.notes_opening));
         previewAction.setEnabled(false);
         flush().thenCompose(v -> create ? session.addNote(project) : session.openNote(project, id))
                 .whenComplete(
@@ -224,14 +208,18 @@ final class NotesView extends LinearLayout {
                                             if (disposed
                                                     || token != generation
                                                     || !owner.equals(project)) return;
-                                            openingStatus.cancel();
                                             loading = false;
                                             if (failure != null) {
                                                 previewAction.setEnabled(note != null);
                                                 title.setEnabled(note != null);
                                                 editor.setEnabled(note != null);
-                                                status.setText(R.string.notes_open_failed);
-                                                error.accept(message(failure));
+                                                if (lastSave.isCompletedExceptionally()) {
+                                                    showSaveFailure();
+                                                } else {
+                                                    showRetry(
+                                                            R.string.notes_open_failed,
+                                                            () -> load(id, create));
+                                                }
                                                 return;
                                             }
                                             note = loaded;
@@ -246,10 +234,7 @@ final class NotesView extends LinearLayout {
                                             binding = false;
                                             title.setEnabled(true);
                                             editor.setEnabled(true);
-                                            status.setText(
-                                                    dirty
-                                                            ? R.string.notes_retry
-                                                            : R.string.notes_saved);
+                                            if (dirty) flush();
                                             setPreview(false);
                                             editor.post(
                                                     () -> {
@@ -280,8 +265,6 @@ final class NotesView extends LinearLayout {
         dirty = false;
         int version = ++saveVersion, token = generation;
         String project = owner;
-        savingStatus.cancel();
-        if (!loading) savingStatus.start(() -> status.setText(R.string.notes_saving));
         lastSave = session.saveNote(project, snapshot);
         lastSave.whenComplete(
                 (v, failure) ->
@@ -289,15 +272,46 @@ final class NotesView extends LinearLayout {
                                 () -> {
                                     if (disposed || token != generation || version != saveVersion)
                                         return;
-                                    savingStatus.cancel();
                                     if (failure != null) {
                                         dirty = true;
-                                        status.setText(R.string.notes_retry);
-                                        error.accept(message(failure));
-                                    } else if (!dirty && !loading)
-                                        status.setText(R.string.notes_saved);
+                                        if (!loading) showSaveFailure();
+                                    } else dismissRetry();
                                 }));
         return lastSave;
+    }
+
+    private void dismissRetry() {
+        if (retryNotice != null) retryNotice.dismiss();
+        retryNotice = null;
+    }
+
+    private void showSaveFailure() {
+        showRetry(R.string.notes_save_failed, this::flush);
+    }
+
+    private void showRetry(int message, Runnable retry) {
+        if (disposed || !isShown() || !owner.equals(session.projectId())) return;
+        if (retryNotice != null && retryNotice.isShownOrQueued()) return;
+        Snackbar notice = Snackbar.make(this, message, Snackbar.LENGTH_INDEFINITE);
+        retryNotice = notice;
+        View nav = getRootView().findViewById(R.id.navigation);
+        if (nav != null && nav.isShown()) notice.setAnchorView(nav);
+        notice.setAction(
+                R.string.notes_retry,
+                v -> {
+                    if (retryNotice != notice || !isShown() || !owner.equals(session.projectId()))
+                        return;
+                    retryNotice = null;
+                    retry.run();
+                });
+        notice.show();
+    }
+
+    @Override
+    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (!isShown()) dismissRetry();
+        else if (note != null && !loading && lastSave.isCompletedExceptionally()) showSaveFailure();
     }
 
     void compactKeyboard(boolean compact) {
@@ -350,10 +364,10 @@ final class NotesView extends LinearLayout {
                                     if (name == null && sheet != null) sheet.dismiss();
                                     boolean current = note != null && ids.contains(note.id());
                                     loading = true;
-                                    savingStatus.cancel();
                                     previewAction.setEnabled(false);
                                     title.setEnabled(false);
                                     editor.setEnabled(false);
+                                    dismissRetry();
                                     int token = ++generation;
                                     flush().thenCompose(v -> session.deleteNotes(project, ids))
                                             .whenComplete(
@@ -374,12 +388,13 @@ final class NotesView extends LinearLayout {
                                                                         editor.setEnabled(
                                                                                 note != null);
                                                                         if (failure != null) {
-                                                                            status.setText(
-                                                                                    R.string
-                                                                                            .notes_delete_failed);
-                                                                            error.accept(
-                                                                                    message(
-                                                                                            failure));
+                                                                            if (lastSave
+                                                                                    .isCompletedExceptionally())
+                                                                                showSaveFailure();
+                                                                            else
+                                                                                error.accept(
+                                                                                        message(
+                                                                                                failure));
                                                                             return;
                                                                         }
                                                                         if (current) {
@@ -387,9 +402,6 @@ final class NotesView extends LinearLayout {
                                                                             dirty = false;
                                                                             load(next.id(), false);
                                                                         } else {
-                                                                            status.setText(
-                                                                                    R.string
-                                                                                            .notes_saved);
                                                                             if (refreshNotes
                                                                                     != null)
                                                                                 refreshNotes.run();
@@ -927,10 +939,9 @@ final class NotesView extends LinearLayout {
 
     void dispose() {
         flush();
-        savingStatus.cancel();
-        openingStatus.cancel();
         findBar.dispose();
         disposed = true;
+        dismissRetry();
         generation++;
         main.removeCallbacks(save);
         if (sheet != null) sheet.dismiss();

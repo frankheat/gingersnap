@@ -100,7 +100,12 @@ public class NotesFlowTest {
                 body = "# Research\n\n" + "Long text for scrolling.\n".repeat(100);
         scenario.onActivity(
                 a -> {
-                    ((EditText) a.findViewById(R.id.notes_title)).setText("Project research");
+                    EditText title = a.findViewById(R.id.notes_title);
+                    assertTrue(
+                            title.getHeight()
+                                    >= Math.round(
+                                            48 * a.getResources().getDisplayMetrics().density));
+                    title.setText("Project research");
                     EditText editor = a.findViewById(R.id.notes_editor);
                     editor.setText(body);
                     editor.setSelection(14, 22);
@@ -258,6 +263,7 @@ public class NotesFlowTest {
         var free = new AtomicLong(0);
         var guard = new StorageGuard(free::get, () -> {});
         String other = session.createProject("Notes storage").get().id();
+        session.openNote(other, null).get();
         try {
             StorageGuard.current = guard;
             guard.refresh(true);
@@ -269,6 +275,17 @@ public class NotesFlowTest {
                     });
             session.flush().get();
             session.openProject(other).get();
+            await(
+                    () ->
+                            read(
+                                    a ->
+                                            ((NotesView) a.findViewById(R.id.notes_screen)).ready()
+                                                    && ((EditText)
+                                                                            a.findViewById(
+                                                                                    R.id
+                                                                                            .notes_editor))
+                                                                    .length()
+                                                            == 0));
             session.openProject(owner).get();
             notes();
             await(
@@ -282,11 +299,28 @@ public class NotesFlowTest {
                                                                                     R.id
                                                                                             .notes_editor))
                                                                     .getText())));
+            int action = com.google.android.material.R.id.snackbar_action;
+            await(
+                    () ->
+                            read(
+                                    a -> {
+                                        android.widget.TextView retry = a.findViewById(action);
+                                        return retry != null
+                                                && retry.isShown()
+                                                && a.getString(R.string.notes_retry)
+                                                        .contentEquals(retry.getText());
+                                    }));
             free.set(StorageGuard.RESUME_BYTES * 4);
             guard.refresh(true);
-            scenario.onActivity(a -> ((NotesView) a.findViewById(R.id.notes_screen)).flush());
+            scenario.onActivity(
+                    a -> {
+                        ((EditText) a.findViewById(R.id.notes_editor)).append(" edits");
+                        assertTrue(a.findViewById(action).performClick());
+                    });
             session.flush().get();
-            assertEquals("Unsaved draft survives", session.openNote(owner, null).get().body());
+            await(() -> read(a -> a.findViewById(action) == null));
+            assertEquals(
+                    "Unsaved draft survives edits", session.openNote(owner, null).get().body());
             assertFalse(session.noteUnsaved(owner, session.openNote(owner, null).get().id()));
         } finally {
             StorageGuard.current = original;

@@ -593,13 +593,9 @@
     <string name="network_range" tools:ignore="PluralsCandidate">Enter 5–%1$d seconds</string>
     <string name="settings_reset_defaults">Reset defaults</string>
     <string name="settings_reset_editor">Reset editing preferences</string>
-    <string name="notes_unsaved">Unsaved</string>
-    <string name="notes_opening">Opening…</string>
-    <string name="notes_open_failed">Could not open note · Retry</string>
-    <string name="notes_saving">Saving…</string>
-    <string name="notes_retry">Not saved · Tap to retry</string>
-    <string name="notes_saved">Saved</string>
-    <string name="notes_delete_failed">Not deleted</string>
+    <string name="notes_open_failed">Could not open note</string>
+    <string name="notes_save_failed">Could not save note</string>
+    <string name="notes_retry">Retry</string>
     <string name="notes_current">Current note</string>
     <string name="notes_move_up">Move note up</string>
     <string name="notes_move_down">Move note down</string>
