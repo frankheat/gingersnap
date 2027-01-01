@@ -256,6 +256,23 @@ public class SitemapFlowTest {
 
     @androidx.test.filters.SdkSuppress(minSdkVersion = 29)
     @Test
+    public void collapseActionTracksVisibleBranches() throws Exception {
+        await(() -> read(a -> node(a, "") != null));
+        RepeaterUi.options(scenario, R.id.sitemap_options);
+        assertEquals(java.util.Set.of("Refresh"), RepeaterUi.menuLabels(scenario));
+        RepeaterUi.click("Refresh");
+        expand("");
+        await(() -> read(a -> node(a, "/api/") != null));
+        RepeaterUi.options(scenario, R.id.sitemap_options);
+        assertEquals(java.util.Set.of("Refresh", "Collapse all"), RepeaterUi.menuLabels(scenario));
+        RepeaterUi.click("Collapse all");
+        await(() -> read(a -> node(a, "/api/") == null));
+        RepeaterUi.options(scenario, R.id.sitemap_options);
+        assertEquals(java.util.Set.of("Refresh"), RepeaterUi.menuLabels(scenario));
+        RepeaterUi.click("Refresh");
+    }
+
+    @Test
     public void treeSelectionUsesSharedMessageViewerAndRestoresAfterRecreation() throws Exception {
         expand("");
         expand("/api/");

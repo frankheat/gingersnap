@@ -22,6 +22,49 @@ public class IntruderFlowTest {
     private String owner;
     private final List<Echo> servers = new ArrayList<>();
 
+    @Test
+    public void editorPositionMenuFollowsCountAndCaret() {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(
+                    a -> {
+                        var field = new android.widget.EditText(a);
+                        var menu = new android.widget.PopupMenu(a, field).getMenu();
+                        field.setText("abc");
+                        IntruderView.addPositionActions(menu, field);
+                        assertEquals(0, menu.size());
+                        for (int caret : new int[] {0, 3}) {
+                            field.setText("a §b§ c");
+                            field.setSelection(caret);
+                            IntruderView.addPositionActions(menu, field);
+                            assertEquals(1, menu.size());
+                            assertEquals("Remove position", menu.getItem(0).getTitle());
+                            assertTrue(
+                                    menu.performIdentifierAction(menu.getItem(0).getItemId(), 0));
+                            assertEquals("a b c", field.getText().toString());
+                            menu.clear();
+                        }
+                        field.setText("a §b§ §c§");
+                        field.setSelection(0);
+                        IntruderView.addPositionActions(menu, field);
+                        assertEquals(2, menu.size());
+                        assertFalse(menu.getItem(0).isEnabled());
+                        assertTrue(menu.getItem(1).isEnabled());
+                        menu.clear();
+                        field.setSelection(7);
+                        IntruderView.addPositionActions(menu, field);
+                        assertTrue(menu.performIdentifierAction(menu.getItem(0).getItemId(), 0));
+                        assertEquals("a §b§ c", field.getText().toString());
+                        menu.clear();
+                        field.setText("a §b");
+                        IntruderView.addPositionActions(menu, field);
+                        assertEquals(1, menu.size());
+                        assertEquals("Clear positions", menu.getItem(0).getTitle());
+                        assertTrue(menu.performIdentifierAction(menu.getItem(0).getItemId(), 0));
+                        assertEquals("a b", field.getText().toString());
+                    });
+        }
+    }
+
     @Before
     public void setup() {
         session = Session.get(InstrumentationRegistry.getInstrumentation().getTargetContext());

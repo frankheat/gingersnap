@@ -148,6 +148,7 @@
     <item name="proxy_address_choices" type="id"/>
     <item name="proxy_address_error" type="id"/>
     <item name="sitemap_screen" type="id"/>
+    <item name="sitemap_options" type="id"/>
     <item name="sitemap_search" type="id"/>
     <item name="sitemap_tree" type="id"/>
     <item name="sitemap_requests" type="id"/>
@@ -223,7 +224,7 @@
 <item type="id" name="notes_title"/>
 <item type="id" name="notes_editor"/>
 <item type="id" name="notes_picker"/>
-<item type="id" name="notes_options"/>
+<item type="id" name="notes_find"/>
 <item type="id" name="notes_preview"/>
 <item type="id" name="notes_find_bar"/>
 <item type="id" name="notes_new"/>
@@ -249,4 +250,6 @@
     <item type="id" name="selection_foreground" />
     <item type="id" name="browser_hub_heading" />
     <item type="id" name="response_preview"/>
+<item type="id" name="rule_move_up"/>
+<item type="id" name="rule_move_down"/>
 </resources>

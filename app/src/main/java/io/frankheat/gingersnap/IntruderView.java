@@ -276,20 +276,7 @@ final class IntruderView extends LinearLayout {
                                             EditorMenu.afterPopup(requestPage, requestFind::open);
                                             return true;
                                         });
-                        menu.getMenu()
-                                .add(1, View.generateViewId(), 11, "Remove position")
-                                .setOnMenuItemClickListener(
-                                        item -> {
-                                            removePosition();
-                                            return true;
-                                        });
-                        menu.getMenu()
-                                .add(1, View.generateViewId(), 12, "Clear positions")
-                                .setOnMenuItemClickListener(
-                                        item -> {
-                                            clearPositions();
-                                            return true;
-                                        });
+                        addPositionActions(menu.getMenu(), raw);
                     }
                     addSessionActions(menu.getMenu());
                     menu.show();
@@ -711,23 +698,44 @@ final class IntruderView extends LinearLayout {
         }
     }
 
-    private void removePosition() {
+    static void addPositionActions(android.view.Menu menu, android.widget.EditText raw) {
+        String text = raw.getText().toString();
+        if (text.indexOf(IntruderPlan.MARK) < 0) return;
+        java.util.List<IntruderPlan.Position> positions;
         try {
-            int caret = raw.getSelectionStart();
-            for (var p : IntruderPlan.positions(raw.getText().toString()))
-                if (caret >= p.start() && caret <= p.end()) {
-                    raw.getText().delete(p.end() - 1, p.end());
-                    raw.getText().delete(p.start(), p.start() + 1);
-                    return;
-                }
-            actions.error("Place the cursor inside a position");
-        } catch (IllegalArgumentException e) {
-            actions.error(e.getMessage());
+            positions = IntruderPlan.positions(text);
+        } catch (IllegalArgumentException incomplete) {
+            // Even unmatched markers must be clearable.
+            positions = java.util.List.of();
         }
-    }
-
-    private void clearPositions() {
-        raw.setText(IntruderPlan.strip(raw.getText().toString()));
+        if (!positions.isEmpty()) {
+            int caret = raw.getSelectionStart();
+            var target =
+                    positions.size() == 1
+                            ? positions.get(0)
+                            : positions.stream()
+                                    .filter(p -> caret >= p.start() && caret <= p.end())
+                                    .findFirst()
+                                    .orElse(null);
+            menu.add(1, View.generateViewId(), 11, "Remove position")
+                    .setEnabled(target != null)
+                    .setOnMenuItemClickListener(
+                            item -> {
+                                Editable draft = raw.getText();
+                                if (target == null || !text.contentEquals(draft)) return true;
+                                draft.delete(target.end() - 1, target.end());
+                                draft.delete(target.start(), target.start() + 1);
+                                return true;
+                            });
+        }
+        if (positions.size() != 1)
+            menu.add(1, View.generateViewId(), 12, "Clear positions")
+                    .setOnMenuItemClickListener(
+                            item -> {
+                                if (text.contentEquals(raw.getText()))
+                                    raw.setText(IntruderPlan.strip(text));
+                                return true;
+                            });
     }
 
     private void addPosition() {

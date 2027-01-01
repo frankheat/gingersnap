@@ -710,8 +710,7 @@ final class BrowserTabs {
             add.accept(R.string.tabs_copy_link, () -> copyText("Link", linkUrl));
             if (text != null && !text.isBlank())
                 add.accept(R.string.tabs_copy_link_text, () -> copyText("Link text", text));
-        } else if (hasImage)
-            add.accept(R.string.tabs_copy_link, () -> copyText("Image address", imageUrl));
+        }
         if (hasImage) {
             add.accept(R.string.tabs_open_image, () -> newTab(imageUrl, true, tab.id));
             add.accept(

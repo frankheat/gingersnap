@@ -144,7 +144,7 @@ public class ToolSwipeFlowTest {
         move(R.id.intruder_session_options, -.45f, SITEMAP);
         move(R.id.sitemap_tree, -.38f, RULES);
         move(R.id.rules_scope, -.38f, NOTES);
-        move(R.id.notes_options, -.42f, NOTES);
+        move(R.id.notes_find, -.42f, NOTES);
         move(R.id.nav_tools, .33f, RULES);
     }
 

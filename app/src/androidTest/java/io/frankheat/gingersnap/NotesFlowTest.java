@@ -68,7 +68,7 @@ public class NotesFlowTest {
                                                         .ready()));
     }
 
-    private void noteOptions(String title) throws Exception {
+    private void selectNote(String title) throws Exception {
         await(
                 () ->
                         read(
@@ -79,15 +79,15 @@ public class NotesFlowTest {
                                         var views = new java.util.ArrayList<android.view.View>();
                                         root.findViewsWithText(
                                                 views,
-                                                "Note options: " + title,
+                                                "Note: " + title,
                                                 android.view.View
                                                         .FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
                                         for (var view : views)
                                             if (view.isShown()
-                                                    && ("Note options: " + title)
+                                                    && ("Note: " + title)
                                                             .contentEquals(
                                                                     view.getContentDescription()))
-                                                return view.performClick();
+                                                return view.performLongClick();
                                     }
                                     return false;
                                 }));
@@ -224,12 +224,11 @@ public class NotesFlowTest {
                 });
         await(() -> read(a -> a.findViewById(R.id.notes_editor).isShown()));
         scenario.onActivity(a -> a.findViewById(R.id.notes_picker).performClick());
-        noteOptions("Second note");
-        RepeaterUi.click("Delete note");
+        selectNote("Second note");
+        RepeaterUi.options(scenario, R.id.selection_delete);
         RepeaterUi.click("Cancel");
         assertEquals(2, session.notes(session.projectId()).get().size());
-        noteOptions("Second note");
-        RepeaterUi.click("Delete note");
+        RepeaterUi.options(scenario, R.id.selection_delete);
         RepeaterUi.click("Delete");
         await(
                 () -> {
@@ -242,8 +241,9 @@ public class NotesFlowTest {
         assertEquals(
                 "Unique first content",
                 read(a -> ((EditText) a.findViewById(R.id.notes_editor)).getText().toString()));
-        noteOptions("First note");
-        RepeaterUi.click("Delete note");
+        scenario.onActivity(a -> a.findViewById(R.id.notes_picker).performClick());
+        selectNote("First note");
+        RepeaterUi.options(scenario, R.id.selection_delete);
         RepeaterUi.click("Delete");
         await(
                 () ->
@@ -343,9 +343,8 @@ public class NotesFlowTest {
                     a -> {
                         ((EditText) a.findViewById(R.id.notes_title)).setText("Research");
                         ((EditText) a.findViewById(R.id.notes_editor)).setText(body);
-                        a.findViewById(R.id.notes_options).performClick();
+                        a.findViewById(R.id.notes_find).performClick();
                     });
-            RepeaterUi.click("Find in note");
             int cursor =
                     read(a -> ((EditText) a.findViewById(R.id.notes_editor)).getSelectionStart());
             scenario.onActivity(

@@ -482,7 +482,7 @@ final class BrowserStorageView extends TabSwipeLayout {
                 .setEnabled(writable() && !entries.isEmpty())
                 .setOnMenuItemClickListener(
                         v -> {
-                            confirm(null);
+                            confirmClear();
                             return true;
                         });
         menu.show();
@@ -501,30 +501,19 @@ final class BrowserStorageView extends TabSwipeLayout {
                 () -> change(storage.deleteMany(kind, ids)));
     }
 
-    private void confirm(BrowserPageStorage.Entry entry) {
+    private void confirmClear() {
         if (!writable() || busy || disposed) return;
         confirmation =
                 new MaterialAlertDialogBuilder(getContext())
-                        .setTitle(entry == null ? R.string.storage_clear : R.string.storage_delete)
+                        .setTitle(R.string.storage_clear)
                         .setMessage(
-                                entry == null
-                                        ? getContext()
-                                                .getString(
-                                                        R.string.storage_clear_message,
-                                                        tabs.getTabAt(kind.ordinal()).getText(),
-                                                        storage.origin)
-                                        : getContext()
-                                                .getString(
-                                                        R.string.storage_delete_message,
-                                                        entry.name()))
+                                getContext()
+                                        .getString(
+                                                R.string.storage_clear_message,
+                                                tabs.getTabAt(kind.ordinal()).getText(),
+                                                storage.origin))
                         .setNegativeButton(R.string.ui_cancel, null)
-                        .setPositiveButton(
-                                entry == null ? R.string.ui_clear : R.string.storage_delete,
-                                (d, w) ->
-                                        change(
-                                                entry == null
-                                                        ? storage.clear(kind)
-                                                        : storage.delete(kind, entry)))
+                        .setPositiveButton(R.string.ui_clear, (d, w) -> change(storage.clear(kind)))
                         .create();
         confirmation.setOnDismissListener(d -> confirmation = null);
         confirmation.show();
@@ -906,46 +895,21 @@ final class BrowserStorageView extends TabSwipeLayout {
             if (this != adapter || busy) {
                 holder.itemView.setOnClickListener(null);
                 holder.itemView.setOnLongClickListener(null);
-                holder.more.setOnClickListener(null);
                 return;
             }
-            selection.bind(holder.itemView, entry, v -> edit(entry), holder.more);
+            selection.bind(holder.itemView, entry, v -> edit(entry));
             if (!writable()) holder.itemView.setOnLongClickListener(null);
-            holder.more.setEnabled(writable());
-            holder.more.setContentDescription(
-                    getContext().getString(R.string.storage_item_options, entry.name()));
-            holder.more.setOnClickListener(
-                    v -> {
-                        if (busy || disposed) return;
-                        PopupMenu menu = new PopupMenu(getContext(), holder.more);
-                        menu.getMenu()
-                                .add(R.string.storage_edit)
-                                .setOnMenuItemClickListener(
-                                        i -> {
-                                            edit(entry);
-                                            return true;
-                                        });
-                        menu.getMenu()
-                                .add(R.string.storage_delete)
-                                .setOnMenuItemClickListener(
-                                        i -> {
-                                            confirm(entry);
-                                            return true;
-                                        });
-                        menu.show();
-                    });
         }
     }
 
     private final class Holder extends RecyclerView.ViewHolder {
         final MaterialTextView name, value, attributes;
-        final MaterialButton more;
 
         Holder() {
             super(new LinearLayout(getContext()));
             LinearLayout row = (LinearLayout) itemView;
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(16), dp(12), dp(4), dp(12));
+            row.setPadding(dp(16), dp(12), dp(16), dp(12));
             row.setBackground(ExpressiveUi.rowRipple(row));
             row.setClickable(true);
             row.setFocusable(true);
@@ -968,8 +932,6 @@ final class BrowserStorageView extends TabSwipeLayout {
             attributes.setMaxLines(2);
             attributes.setEllipsize(TextUtils.TruncateAt.END);
             text.addView(attributes);
-            more = icon(R.drawable.ic_more, R.string.storage_options, () -> {});
-            row.addView(more, new LayoutParams(dp(48), dp(48)));
         }
     }
 

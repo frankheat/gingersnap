@@ -7,7 +7,6 @@ import android.view.*;
 import android.webkit.*;
 import android.widget.*;
 import androidx.annotation.NonNull;
-import androidx.appcompat.widget.PopupMenu;
 import androidx.recyclerview.widget.*;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
@@ -37,7 +36,7 @@ final class NotesView extends LinearLayout {
     private Snackbar retryNotice;
     private final MessageFindBar findBar;
     private final FrameLayout content;
-    private final MaterialButton options, previewAction;
+    private final MaterialButton previewAction;
     private WebView preview;
     private BottomSheetDialog sheet;
     private androidx.appcompat.app.AlertDialog deleteDialog;
@@ -90,9 +89,9 @@ final class NotesView extends LinearLayout {
         previewAction.setEnabled(false);
         previewAction.setTooltipText("Preview");
         bar.addView(previewAction, new LayoutParams(dp(48), dp(48)));
-        options = icon(R.drawable.ic_more, "Note options", v -> menu());
-        options.setId(R.id.notes_options);
-        bar.addView(options, new LayoutParams(dp(48), dp(48)));
+        var search = icon(R.drawable.ic_search, "Find in note", v -> findInNote());
+        search.setId(R.id.notes_find);
+        bar.addView(search, new LayoutParams(dp(48), dp(48)));
         content = new FrameLayout(context);
         addView(content, new LayoutParams(-1, 0, 1));
         editor = new EditText(context);
@@ -318,38 +317,23 @@ final class NotesView extends LinearLayout {
         bar.setVisibility(compact && !title.hasFocus() ? GONE : VISIBLE);
     }
 
-    private void menu() {
+    private void findInNote() {
         if (loading) return;
         if (note == null) {
             refresh();
             return;
         }
-        PopupMenu menu = EditorMenu.popup(options);
-        menu.getMenu().add(0, 2, 1, "Find in note");
-        menu.setOnMenuItemClickListener(
-                item -> {
-                    if (item.getItemId() == 2) {
-                        setPreview(false);
-                        EditorMenu.afterPopup(this, findBar::open);
-                    }
-                    return true;
-                });
-        menu.show();
+        setPreview(false);
+        findBar.open();
     }
 
-    private void confirmDelete(String project, java.util.Set<String> ids, String name) {
+    private void confirmDelete(String project, java.util.Set<String> ids) {
         if (disposed || loading || !project.equals(owner) || deleteDialog != null) return;
         long activation = session.projectVersion();
         var opened =
                 new MaterialAlertDialogBuilder(getContext())
-                        .setTitle(
-                                name == null
-                                        ? "Delete selected notes (" + ids.size() + ")?"
-                                        : "Delete note?")
-                        .setMessage(
-                                name == null
-                                        ? "This cannot be undone."
-                                        : "Delete “" + name + "”? This cannot be undone.")
+                        .setTitle("Delete selected notes (" + ids.size() + ")?")
+                        .setMessage("This cannot be undone.")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton(
                                 "Delete",
@@ -361,7 +345,7 @@ final class NotesView extends LinearLayout {
                                             || activation != session.projectVersion()
                                             || deleteDialog != d
                                             || !deleteDialog.isShowing()) return;
-                                    if (name == null && sheet != null) sheet.dismiss();
+                                    if (sheet != null) sheet.dismiss();
                                     boolean current = note != null && ids.contains(note.id());
                                     loading = true;
                                     previewAction.setEnabled(false);
@@ -732,7 +716,7 @@ final class NotesView extends LinearLayout {
                         () -> entries.stream().map(e -> e.id()).toList(),
                         ids -> {
                             if (valid.getAsBoolean() && !ordering.moving && !ordering.saving)
-                                confirmDelete(project, ids, null);
+                                confirmDelete(project, ids);
                         },
                         () -> MultiSelection.rebind(list),
                         false);
@@ -751,7 +735,7 @@ final class NotesView extends LinearLayout {
 
                     @NonNull
                     public NoteHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
-                        var row = new OrderedSheetRow(getContext());
+                        var row = new OrderedSheetRow(getContext(), false);
                         row.handle.setId(R.id.notes_drag);
                         return new NoteHolder(row);
                     }
@@ -779,7 +763,6 @@ final class NotesView extends LinearLayout {
                                     if (note == null || !note.id().equals(item.id()))
                                         load(item.id(), false);
                                 },
-                                holder.more,
                                 holder.handle,
                                 holder.row.radio);
                         holder.row.bindDrag(
@@ -825,29 +808,6 @@ final class NotesView extends LinearLayout {
                                         }
                                         return false;
                                     });
-                        holder.more.setContentDescription(
-                                getContext().getString(R.string.notes_options, item.title()));
-                        holder.more.setTooltipText(holder.more.getContentDescription());
-                        holder.more.setOnClickListener(
-                                v -> {
-                                    if (!valid.getAsBoolean()
-                                            || loading
-                                            || ordering.moving
-                                            || ordering.saving) return;
-                                    PopupMenu popup = EditorMenu.popup(holder.more);
-                                    popup.getMenu()
-                                            .add("Delete note")
-                                            .setOnMenuItemClickListener(
-                                                    action -> {
-                                                        if (valid.getAsBoolean())
-                                                            confirmDelete(
-                                                                    project,
-                                                                    java.util.Set.of(item.id()),
-                                                                    item.title());
-                                                        return true;
-                                                    });
-                                    popup.show();
-                                });
                     }
                 };
         list.setAdapter(adapter);
@@ -906,12 +866,11 @@ final class NotesView extends LinearLayout {
 
     private static final class NoteHolder extends RecyclerView.ViewHolder {
         final OrderedSheetRow row;
-        final MaterialButton more, handle;
+        final MaterialButton handle;
 
         NoteHolder(OrderedSheetRow row) {
             super(row);
             this.row = row;
-            more = row.more;
             handle = row.handle;
         }
     }

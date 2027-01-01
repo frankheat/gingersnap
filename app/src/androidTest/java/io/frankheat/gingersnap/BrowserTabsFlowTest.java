@@ -2186,6 +2186,25 @@ public class BrowserTabsFlowTest {
     }
 
     @Test
+    public void standaloneImageHasOnlyOneAddressCommand() throws Exception {
+        navigate("/context-image");
+        var original = clipboard();
+        try {
+            touchLink(true);
+            var automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+            await(
+                    () ->
+                            node(automation.getRootInActiveWindow(), null, "Copy image address")
+                                    != null);
+            assertNull(node(automation.getRootInActiveWindow(), null, "Copy link"));
+            click(null, "Copy image address");
+            assertEquals(url("/favicon.png"), clipboard().getItemAt(0).getText().toString());
+        } finally {
+            restoreClipboard(original);
+        }
+    }
+
+    @Test
     public void linkedImageKeepsImageAndLinkAddressesSeparate() throws Exception {
         navigate("/context-linked-image");
         ClipData original = clipboard();

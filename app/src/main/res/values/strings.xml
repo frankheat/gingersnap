@@ -321,13 +321,10 @@
     <string name="storage_search_cookies">Search cookies</string>
     <string name="storage_add">Add item</string>
     <string name="storage_edit">Edit item</string>
-    <string name="storage_delete">Delete item</string>
     <string name="storage_options">Storage options</string>
-    <string name="storage_item_options">Options for %1$s</string>
     <string name="storage_refresh">Refresh</string>
     <string name="storage_clear">Clear this storage</string>
     <string name="storage_clear_message">Clear %1$s for %2$s? All items in this category will be removed, including filtered items.</string>
-    <string name="storage_delete_message">Delete “%1$s”?</string>
     <string name="storage_loading">Reading storage…</string>
     <string name="storage_empty">No items in this storage.</string>
     <string name="storage_cookie_read_only">Cookie attributes are unavailable in this WebView version. Update Android System WebView to edit or delete cookies safely.</string>
@@ -603,7 +600,6 @@
     <string name="notes_move_down">Move note down</string>
     <string name="notes_title_description">Note: %1$s</string>
     <string name="notes_reorder">Reorder note: %1$s</string>
-    <string name="notes_options">Note options: %1$s</string>
     <string name="intruder_sessions">Intruder sessions</string>
     <string name="intruder_reorder">Drag to reorder session</string>
     <string name="intruder_move_up">Move session up</string>

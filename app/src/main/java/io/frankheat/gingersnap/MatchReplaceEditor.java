@@ -1,6 +1,7 @@
 package io.frankheat.gingersnap;
 
 import android.content.Context;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.os.Bundle;
 import android.view.*;
 import android.widget.*;
@@ -208,6 +209,7 @@ final class MatchReplaceEditor {
                             adapter.notifyItemRemoved(i);
                         }
                     }
+                    if (rules.size() == 1) adapter.notifyItemChanged(0);
                     save();
                 });
     }
@@ -787,18 +789,16 @@ final class MatchReplaceEditor {
     private final class Holder extends RecyclerView.ViewHolder {
         final MaterialTextView title;
         final MaterialSwitch toggle;
-        final MaterialButton menu, handle;
+        final MaterialButton handle;
 
         Holder(
                 LinearLayout row,
                 MaterialTextView title,
                 MaterialSwitch toggle,
-                MaterialButton menu,
                 MaterialButton handle) {
             super(row);
             this.title = title;
             this.toggle = toggle;
-            this.menu = menu;
             this.handle = handle;
         }
     }
@@ -837,11 +837,50 @@ final class MatchReplaceEditor {
             title.setMinHeight(dp(48));
             title.setGravity(Gravity.CENTER_VERTICAL);
             row.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-            var menu = icon(R.drawable.ic_more, "Rule options");
-            row.addView(menu, new LinearLayout.LayoutParams(dp(48), dp(48)));
             var handle = icon(R.drawable.ic_drag_handle, "Reorder rule");
             row.addView(handle, new LinearLayout.LayoutParams(dp(48), dp(48)));
-            return new Holder(row, title, toggle, menu, handle);
+            handle.setFocusable(false);
+            handle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            var holder = new Holder(row, title, toggle, handle);
+            title.setAccessibilityDelegate(
+                    new View.AccessibilityDelegate() {
+                        @Override
+                        public void onInitializeAccessibilityNodeInfo(
+                                View host, AccessibilityNodeInfo info) {
+                            super.onInitializeAccessibilityNodeInfo(host, info);
+                            int index = holder.getBindingAdapterPosition();
+                            if (index < 0 || selection.active()) return;
+                            if (index > 0)
+                                info.addAction(
+                                        new AccessibilityNodeInfo.AccessibilityAction(
+                                                R.id.rule_move_up,
+                                                context.getString(R.string.tool_tabs_move_up)));
+                            if (index + 1 < rules.size())
+                                info.addAction(
+                                        new AccessibilityNodeInfo.AccessibilityAction(
+                                                R.id.rule_move_down,
+                                                context.getString(R.string.tool_tabs_move_down)));
+                        }
+
+                        @Override
+                        public boolean performAccessibilityAction(
+                                View host, int action, android.os.Bundle args) {
+                            if (action != R.id.rule_move_up && action != R.id.rule_move_down)
+                                return super.performAccessibilityAction(host, action, args);
+                            int from = holder.getBindingAdapterPosition();
+                            int to = from + (action == R.id.rule_move_up ? -1 : 1);
+                            if (saving
+                                    || selection.active()
+                                    || from < 0
+                                    || to < 0
+                                    || to >= rules.size()) return false;
+                            rules.add(to, rules.remove(from));
+                            notifyItemMoved(from, to);
+                            save();
+                            return true;
+                        }
+                    });
+            return holder;
         }
 
         public void onBindViewHolder(Holder h, int position) {
@@ -864,12 +903,12 @@ final class MatchReplaceEditor {
                         if (!saving && p >= 0) edit(p);
                     },
                     h.toggle,
-                    h.menu,
                     h.handle);
             h.toggle.setOnCheckedChangeListener(null);
             h.toggle.setChecked(r.enabled());
             h.toggle.setTag("mr_enabled:" + r.id());
-            h.menu.setTag("mr_options:" + r.id());
+            h.title.setTag("mr_rule:" + r.id());
+            if (rules.size() == 1) h.handle.setVisibility(View.GONE);
             h.toggle.setOnCheckedChangeListener(
                     (v, on) -> {
                         int p = h.getBindingAdapterPosition();
@@ -882,60 +921,6 @@ final class MatchReplaceEditor {
                             rules.set(p, rules.get(p).enabled(on));
                             save();
                         }
-                    });
-            h.menu.setOnClickListener(
-                    v -> {
-                        int p = h.getBindingAdapterPosition();
-                        if (saving || p < 0) return;
-                        var popup = new androidx.appcompat.widget.PopupMenu(context, h.menu);
-                        androidx.core.view.MenuCompat.setGroupDividerEnabled(popup.getMenu(), true);
-                        popup.getMenu()
-                                .add("Edit")
-                                .setOnMenuItemClickListener(
-                                        item -> {
-                                            edit(p);
-                                            return true;
-                                        });
-                        popup.getMenu()
-                                .add("Move up")
-                                .setEnabled(p > 0)
-                                .setOnMenuItemClickListener(
-                                        item -> {
-                                            rules.add(p - 1, rules.remove(p));
-                                            notifyItemMoved(p, p - 1);
-                                            save();
-                                            return true;
-                                        });
-                        popup.getMenu()
-                                .add("Move down")
-                                .setEnabled(p < rules.size() - 1)
-                                .setOnMenuItemClickListener(
-                                        item -> {
-                                            rules.add(p + 1, rules.remove(p));
-                                            notifyItemMoved(p, p + 1);
-                                            save();
-                                            return true;
-                                        });
-                        popup.getMenu()
-                                .add(1, 4, 4, "Delete")
-                                .setOnMenuItemClickListener(
-                                        item -> {
-                                            new MaterialAlertDialogBuilder(context)
-                                                    .setMessage("Delete this rule?")
-                                                    .setNegativeButton(R.string.ui_cancel, null)
-                                                    .setPositiveButton(
-                                                            "Delete",
-                                                            (d, w) -> {
-                                                                if (!saving) {
-                                                                    rules.remove(p);
-                                                                    notifyItemRemoved(p);
-                                                                    save();
-                                                                }
-                                                            })
-                                                    .show();
-                                            return true;
-                                        });
-                        popup.show();
                     });
             h.handle.setOnTouchListener(
                     (v, event) -> {

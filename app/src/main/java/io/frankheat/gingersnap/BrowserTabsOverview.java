@@ -34,6 +34,7 @@ final class BrowserTabsOverview {
         final Set<PopupMenu> menus = new HashSet<>();
         AppCompatDialog dialog;
         AlertDialog confirmation;
+        MenuItem more;
         RecyclerView list;
         BrowserTabCardsAdapter adapter;
 
@@ -93,6 +94,7 @@ final class BrowserTabsOverview {
     }
 
     private void update(OverviewWindow opening) {
+        opening.more.setVisible(browserTabs.tabs().size() > 1);
         opening.adapter.update(browserTabs.tabs(), browserTabs.active());
         if (opening.adapter.selection.active())
             opening.adapter.selection.retain(browserTabs.tabs().stream().map(t -> t.id).toList());
@@ -166,6 +168,7 @@ final class BrowserTabsOverview {
         add.setIcon(R.drawable.ic_add);
         add.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         var more = heading.getMenu().add(0, R.id.tabs_options, 1, R.string.tabs_options);
+        opening.more = more;
         more.setIcon(R.drawable.ic_more);
         more.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         for (var item : new MenuItem[] {add, more})

@@ -380,19 +380,19 @@ public class MatchReplaceFlowTest {
         await(() -> !session.matchReplace().rules.get(0).enabled());
         awaitReady();
         scenario.onActivity(
-                a ->
-                        window("mr_options:second")
-                                .findViewWithTag("mr_options:second")
-                                .performClick());
-        RepeaterUi.clickPrefix("Move up");
+                a -> {
+                    View title = window("mr_rule:second").findViewWithTag("mr_rule:second");
+                    assertTrue(title.performAccessibilityAction(R.id.rule_move_up, null));
+                });
         await(() -> session.matchReplace().rules.get(0).id().equals("second"));
         awaitReady();
         scenario.onActivity(
-                a ->
-                        window("mr_options:second")
-                                .findViewWithTag("mr_options:second")
-                                .performClick());
-        RepeaterUi.click("Delete");
+                a -> {
+                    View title = window("mr_rule:second").findViewWithTag("mr_rule:second");
+                    assertFalse(title.performAccessibilityAction(R.id.rule_move_up, null));
+                    assertTrue(title.performLongClick());
+                });
+        RepeaterUi.options(scenario, R.id.selection_delete);
         RepeaterUi.click("Delete");
         await(() -> session.matchReplace().rules.size() == 1);
         assertEquals("test-rule", session.matchReplace().rules.get(0).id());
@@ -811,10 +811,9 @@ public class MatchReplaceFlowTest {
         open();
         scenario.onActivity(
                 a ->
-                        window("mr_options:privacy-requested-with")
-                                .findViewWithTag("mr_options:privacy-requested-with")
+                        window("mr_rule:privacy-requested-with")
+                                .findViewWithTag("mr_rule:privacy-requested-with")
                                 .performClick());
-        RepeaterUi.click("Edit");
         scenario.onActivity(
                 a -> {
                     var toggle =

@@ -33,6 +33,38 @@ public class BrowserTabsOverviewLifecycleTest {
     }
 
     @Test
+    public void closeAllMenuDisappearsWhenOnlyOneCardRemains() throws Exception {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(
+                    a -> {
+                        a.browserTabs.newTab("", true);
+                        a.findViewById(R.id.browser_tabs).performClick();
+                    });
+            await(
+                    () ->
+                            read(
+                                    scenario,
+                                    a ->
+                                            a.tabOverviewDialog().findViewById(R.id.tabs_options)
+                                                    != null));
+            scenario.onActivity(a -> a.browserTabs.close(a.browserTabs.active().id));
+            await(
+                    () ->
+                            read(
+                                    scenario,
+                                    a -> {
+                                        var dialog = a.tabOverviewDialog();
+                                        if (dialog == null || a.browserTabs.tabs().size() != 1)
+                                            return false;
+                                        View more = dialog.findViewById(R.id.tabs_options);
+                                        return (more == null || !more.isShown())
+                                                && dialog.findViewById(R.id.tabs_overview_new)
+                                                        .isShown();
+                                    }));
+        }
+    }
+
+    @Test
     public void closingAllSelectedCardsCreatesOneBlankTab() throws Exception {
         try (var scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(

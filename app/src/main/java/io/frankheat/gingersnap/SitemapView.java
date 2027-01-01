@@ -116,18 +116,20 @@ final class SitemapView extends LinearLayout {
                         | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         searchRow.addView(searchBox, new LayoutParams(0, -2, 1));
         MaterialButton menu = icon(R.drawable.ic_more, R.string.sitemap_options, () -> {});
+        menu.setId(R.id.sitemap_options);
         menu.setOnClickListener(
                 v -> {
                     var popup = new androidx.appcompat.widget.PopupMenu(context, menu);
-                    popup.getMenu()
-                            .add(R.string.sitemap_collapse)
-                            .setOnMenuItemClickListener(
-                                    item -> {
-                                        expanded.clear();
-                                        clearSelection();
-                                        invalidateTree(true);
-                                        return true;
-                                    });
+                    if (treeAdapter.getCurrentList().stream().anyMatch(Row::expanded))
+                        popup.getMenu()
+                                .add(R.string.sitemap_collapse)
+                                .setOnMenuItemClickListener(
+                                        item -> {
+                                            expanded.clear();
+                                            clearSelection();
+                                            invalidateTree(true);
+                                            return true;
+                                        });
                     popup.getMenu()
                             .add(R.string.sitemap_refresh)
                             .setOnMenuItemClickListener(
