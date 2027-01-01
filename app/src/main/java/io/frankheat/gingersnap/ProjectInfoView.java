@@ -77,7 +77,7 @@ final class ProjectInfoView extends LinearLayout {
         LinearLayout traffic = section(R.string.project_info_traffic);
         requests = stat(traffic, R.string.project_info_requests, R.id.project_info_requests);
         hosts = stat(traffic, R.string.project_info_hosts, R.id.project_info_hosts);
-        tabs = stat(traffic, R.string.project_info_tabs, R.id.project_info_tabs);
+        tabs = stat(traffic, R.string.repeater_requests, R.id.project_info_tabs);
         LinearLayout files = section(R.string.project_info_storage);
         storage = stat(files, R.string.project_info_files, R.id.project_info_storage);
         bodies = stat(files, R.string.project_info_bodies, R.id.project_info_bodies);

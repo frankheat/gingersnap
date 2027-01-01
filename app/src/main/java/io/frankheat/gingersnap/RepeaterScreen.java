@@ -410,7 +410,7 @@ final class RepeaterScreen {
                 EditorMenu.popup(
                         anchor == null ? view.findViewById(R.id.repeater_tab_options) : anchor);
         androidx.core.view.MenuCompat.setGroupDividerEnabled(menu.getMenu(), true);
-        if (id.equals(repeaterTabs.selected().id))
+        if (anchor == null)
             EditorMenu.reading(
                     context,
                     menu,
@@ -427,18 +427,19 @@ final class RepeaterScreen {
                     true);
         menu.getMenu().add(1, R.id.repeater_tab_duplicate, 10, R.string.ui_send_to_repeater);
         menu.getMenu().add(1, R.id.request_send_intruder, 11, R.string.ui_send_to_intruder);
-        menu.getMenu().add(2, R.id.repeater_tab_new, 20, R.string.repeater_new_tab);
-        menu.getMenu().add(2, R.id.repeater_rename_tab, 21, R.string.repeater_rename_tab);
-        menu.getMenu().add(2, R.id.repeater_close_tab, 22, R.string.repeater_close_tab);
-        menu.getMenu()
-                .add(2, R.id.repeater_close_left, 23, R.string.repeater_close_left)
-                .setEnabled(index > 0);
-        menu.getMenu()
-                .add(2, R.id.repeater_close_right, 24, R.string.repeater_close_right)
-                .setEnabled(index < count - 1);
-        menu.getMenu()
-                .add(2, R.id.repeater_close_others, 25, R.string.repeater_close_others)
-                .setEnabled(count > 1);
+        if (anchor == null) {
+            menu.getMenu().add(2, R.id.repeater_tab_new, 20, R.string.repeater_new_tab);
+        } else {
+            menu.getMenu().add(2, R.id.repeater_rename_tab, 21, R.string.repeater_save_name);
+            menu.getMenu().add(2, R.id.repeater_close_tab, 22, R.string.repeater_close_tab);
+            if (index > 0)
+                menu.getMenu().add(2, R.id.repeater_close_left, 23, R.string.repeater_close_left);
+            if (index < count - 1)
+                menu.getMenu().add(2, R.id.repeater_close_right, 24, R.string.repeater_close_right);
+            if (count > 1)
+                menu.getMenu()
+                        .add(2, R.id.repeater_close_others, 25, R.string.repeater_close_others);
+        }
         menu.setOnMenuItemClickListener(
                 item -> {
                     if (!active() || bound != repeaterTabs || bound.find(id) != entry) return true;
@@ -470,20 +471,18 @@ final class RepeaterScreen {
                         renameRepeaterTab(id);
                         return true;
                     }
-                    captureRepeaterTab();
-                    var action =
-                            item.getItemId() == R.id.repeater_close_left
-                                    ? RepeaterTabs.Close.LEFT
-                                    : item.getItemId() == R.id.repeater_close_right
-                                            ? RepeaterTabs.Close.RIGHT
-                                            : item.getItemId() == R.id.repeater_close_others
-                                                    ? RepeaterTabs.Close.OTHERS
-                                                    : RepeaterTabs.Close.CURRENT;
-                    repeaterTabs.close(id, action);
-                    if (!shownRepeaterId.equals(repeaterTabs.selected().id))
-                        loadRepeaterTab(repeaterTabs.selected());
-                    renderRepeaterTabs();
-                    actions.persistWorkspace();
+                    if (anchor == null || repeaterSessions == null || !anchor.isAttachedToWindow())
+                        return false;
+                    int command = item.getItemId();
+                    RepeaterTabs.Close action;
+                    if (command == R.id.repeater_close_tab) action = RepeaterTabs.Close.CURRENT;
+                    else if (command == R.id.repeater_close_left) action = RepeaterTabs.Close.LEFT;
+                    else if (command == R.id.repeater_close_right)
+                        action = RepeaterTabs.Close.RIGHT;
+                    else if (command == R.id.repeater_close_others)
+                        action = RepeaterTabs.Close.OTHERS;
+                    else return false;
+                    repeaterSessions.closeRequests(id, action);
                     return true;
                 });
         showMenu(menu);

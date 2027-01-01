@@ -970,7 +970,8 @@ final class IntruderView extends LinearLayout {
                             var menu = EditorMenu.popup(anchor);
                             androidx.core.view.MenuCompat.setGroupDividerEnabled(
                                     menu.getMenu(), true);
-                            addSessionActions(menu.getMenu(), target);
+                            addDuplicateSession(menu.getMenu(), target);
+                            addSessionManagement(menu.getMenu(), target);
                             menu.show();
                         },
                         ids -> {
@@ -1037,7 +1038,7 @@ final class IntruderView extends LinearLayout {
             tabs.stream()
                     .filter(t -> t.id().equals(tab))
                     .findFirst()
-                    .ifPresent(target -> addSessionActions(menu, target));
+                    .ifPresent(target -> addDuplicateSession(menu, target));
     }
 
     private boolean available(IntruderStore.Tab target) {
@@ -1048,7 +1049,7 @@ final class IntruderView extends LinearLayout {
                 && tabs.contains(target);
     }
 
-    private void addSessionActions(Menu menu, IntruderStore.Tab target) {
+    private void addDuplicateSession(Menu menu, IntruderStore.Tab target) {
         menu.add(2, View.generateViewId(), 21, "Duplicate session")
                 .setOnMenuItemClickListener(
                         item -> {
@@ -1068,7 +1069,10 @@ final class IntruderView extends LinearLayout {
                             }
                             return true;
                         });
-        menu.add(2, View.generateViewId(), 22, "Rename session")
+    }
+
+    private void addSessionManagement(Menu menu, IntruderStore.Tab target) {
+        menu.add(2, View.generateViewId(), 22, "Rename")
                 .setOnMenuItemClickListener(
                         item -> {
                             if (available(target)) renameSession(target);
@@ -1094,9 +1098,9 @@ final class IntruderView extends LinearLayout {
             String label,
             IntruderStore.Tab target,
             List<IntruderStore.Tab> affected) {
+        if (affected.isEmpty()) return;
         var snapshot = tabs;
         menu.add(3, View.generateViewId(), order, label)
-                .setEnabled(!affected.isEmpty())
                 .setOnMenuItemClickListener(
                         item -> {
                             if (tabs == snapshot && available(target))

@@ -673,6 +673,13 @@ public class IntruderFlowTest {
                             .get(0)
                             .performAction(
                                     android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK));
+            var rowActions = RepeaterUi.menuLabels(scenario);
+            assertTrue(rowActions.contains("Rename"));
+            assertTrue(rowActions.contains("Delete session"));
+            assertTrue(rowActions.contains("Delete other sessions"));
+            assertTrue(
+                    rowActions.contains("Delete sessions above")
+                            != rowActions.contains("Delete sessions below"));
             screenshot("intruder-session-actions.png");
             RepeaterUi.click("Duplicate session");
             await(
@@ -832,6 +839,11 @@ public class IntruderFlowTest {
                                 a.findViewById(R.id.intruder_run).getParent());
                     });
             RepeaterUi.options(scenario, R.id.intruder_editor_options);
+            var editorActions = RepeaterUi.menuLabels(scenario);
+            assertTrue(editorActions.contains("New session"));
+            assertTrue(editorActions.contains("Duplicate session"));
+            assertFalse(editorActions.contains("Rename"));
+            assertFalse(editorActions.stream().anyMatch(label -> label.startsWith("Delete")));
             screenshot("intruder-qa-menu.png");
             RepeaterUi.click("Find in message");
             scenario.onActivity(

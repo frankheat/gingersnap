@@ -32,6 +32,37 @@ final class RepeaterUi {
                 });
     }
 
+    static Set<String> menuLabels(ActivityScenario<MainActivity> scenario) throws Exception {
+        Set<String> labels = new HashSet<>();
+        UiWait.until(
+                scenario,
+                "visible popup menu",
+                a -> {
+                    for (View root :
+                            android.view.inspector.WindowInspector.getGlobalWindowViews()) {
+                        if (!root.hasWindowFocus()) continue;
+                        ListView list = menuList(root);
+                        if (list == null) continue;
+                        for (int i = 0; i < list.getCount(); i++) {
+                            if (list.getItemAtPosition(i) instanceof MenuItem item)
+                                labels.add(item.getTitle().toString());
+                        }
+                    }
+                    return !labels.isEmpty();
+                });
+        return labels;
+    }
+
+    private static ListView menuList(View v) {
+        if (v instanceof ListView list && list.isShown()) return list;
+        if (v instanceof ViewGroup group)
+            for (int i = 0; i < group.getChildCount(); i++) {
+                var list = menuList(group.getChildAt(i));
+                if (list != null) return list;
+            }
+        return null;
+    }
+
     static void clickPrefix(String prefix) throws Exception {
         long end = System.currentTimeMillis() + 5000;
         while (System.currentTimeMillis() < end) {
@@ -235,6 +266,18 @@ final class RepeaterUi {
             Thread.sleep(40);
         } while (System.currentTimeMillis() < end);
         throw new AssertionError("Missing request: " + id);
+    }
+
+    static void requestOptions(ActivityScenario<MainActivity> scenario, String id)
+            throws Exception {
+        openSessions(scenario);
+        var target = (OrderedSheetRow) row(scenario, id);
+        scenario.onActivity(a -> assertTrue(target.more.performClick()));
+    }
+
+    static void currentRequestOptions(ActivityScenario<MainActivity> scenario) throws Exception {
+        var ctx = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        requestOptions(scenario, Session.get(ctx).repeaterTabs().selected().id);
     }
 
     static void select(ActivityScenario<MainActivity> scenario, String id) throws Exception {

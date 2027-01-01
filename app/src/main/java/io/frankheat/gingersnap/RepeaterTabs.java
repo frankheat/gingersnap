@@ -349,7 +349,7 @@ final class RepeaterTabs {
 
     Entry duplicate(String id) {
         Entry source = find(id);
-        if (source == null) throw new IllegalArgumentException("Tab no longer exists");
+        if (source == null) throw new IllegalArgumentException("Request no longer exists");
         Request original = source.original;
         if (original != null)
             original =
@@ -411,22 +411,23 @@ final class RepeaterTabs {
         if (e != null) e.name = name.trim();
     }
 
-    void close(String id, Close action) {
+    Set<String> closingIds(String id, Close action) {
         Entry target = find(id);
-        if (target == null) return;
-        int index = entries.indexOf(target), selectedIndex = entries.indexOf(selected());
-        List<Entry> remove = new ArrayList<>();
+        if (target == null) return Set.of();
+        int index = entries.indexOf(target);
+        Set<String> remove = new HashSet<>();
         for (int i = 0; i < entries.size(); i++)
             if (switch (action) {
                 case CURRENT -> i == index;
                 case LEFT -> i < index;
                 case RIGHT -> i > index;
                 case OTHERS -> i != index;
-            }) remove.add(entries.get(i));
-        entries.removeAll(remove);
-        if (entries.isEmpty()) add(null);
-        else if (find(selected) == null)
-            selected = entries.get(Math.min(Math.max(0, selectedIndex), entries.size() - 1)).id;
+            }) remove.add(entries.get(i).id);
+        return Set.copyOf(remove);
+    }
+
+    void close(String id, Close action) {
+        closeSelected(closingIds(id, action));
     }
 
     void closeSelected(java.util.Set<String> ids) {

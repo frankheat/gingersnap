@@ -132,7 +132,7 @@ public class RepeaterTabsFlowTest {
                         assertFalse(list.findViewWithTag(keep).isSelected());
                         list.getRootView().findViewById(R.id.selection_delete).performClick();
                     });
-            RepeaterUi.click("Delete selected");
+            RepeaterUi.click("Close selected");
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             scenario.onActivity(
                     a -> {
@@ -462,8 +462,8 @@ public class RepeaterTabsFlowTest {
                     });
             String[] labels = {"Authentication checks", "X", "Repeated request check"};
             for (int i = 0; i < labels.length; i++) {
-                scenario.onActivity(a -> a.findViewById(R.id.repeater_tab_options).performClick());
-                click("Rename tab");
+                RepeaterUi.currentRequestOptions(scenario);
+                click("Rename");
                 Bundle args = new Bundle();
                 args.putCharSequence(
                         AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, labels[i]);
@@ -471,6 +471,7 @@ public class RepeaterTabsFlowTest {
                         node("repeater_tab_name")
                                 .performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args));
                 click("Rename");
+                RepeaterUi.closeSessions(scenario);
                 InstrumentationRegistry.getInstrumentation().waitForIdleSync();
                 Thread.sleep(350);
                 final int index = i;
@@ -509,14 +510,8 @@ public class RepeaterTabsFlowTest {
                     });
             newTab(scenario);
             scenario.onActivity(a -> ids[1] = session().repeaterTabs().selected().id);
-            RepeaterUi.openSessions(scenario);
-            View row = RepeaterUi.row(scenario, ids[0]);
-            scenario.onActivity(
-                    a -> {
-                        ViewGroup group = (ViewGroup) row;
-                        group.getChildAt(2).performClick();
-                    });
-            click("Rename tab");
+            RepeaterUi.requestOptions(scenario, ids[0]);
+            click("Rename");
             var field = node("repeater_tab_name");
             assertTrue(field.isFocused());
             Bundle args = new Bundle();
@@ -557,6 +552,10 @@ public class RepeaterTabsFlowTest {
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             assertTrue(
                     node("repeater_tab_options").performAction(AccessibilityNodeInfo.ACTION_CLICK));
+            var editor = RepeaterUi.menuLabels(scenario);
+            assertTrue(editor.contains("New request"));
+            assertFalse(editor.contains("Rename"));
+            assertFalse(editor.stream().anyMatch(label -> label.startsWith("Close")));
             click("Send to Repeater");
             scenario.onActivity(
                     a -> {
@@ -630,8 +629,8 @@ public class RepeaterTabsFlowTest {
             for (int i = 0; i < 7; i++) newTab(scenario);
             scenario.onActivity(a -> assertEquals(8, session().repeaterTabs().entries().size()));
             screenshot("repeater-tabs-many.png");
-            scenario.onActivity(a -> a.findViewById(R.id.repeater_tab_options).performClick());
-            click("Rename tab");
+            RepeaterUi.currentRequestOptions(scenario);
+            click("Rename");
             var name = node("repeater_tab_name");
             Bundle args = new Bundle();
             args.putCharSequence(
@@ -639,6 +638,7 @@ public class RepeaterTabsFlowTest {
             assertTrue(name.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args));
             click("Rename");
             screenshot("repeater-tabs-renamed.png");
+            RepeaterUi.closeSessions(scenario);
             RepeaterUi.select(scenario, session().repeaterTabs().entries().get(0).id);
             scenario.onActivity(
                     a ->
@@ -659,34 +659,52 @@ public class RepeaterTabsFlowTest {
                                 session().repeaterTabs().entries().stream()
                                         .map(e -> e.number)
                                         .toList());
-                        a.findViewById(R.id.repeater_tab_options).performClick();
                     });
+            RepeaterUi.currentRequestOptions(scenario);
+            var middle = RepeaterUi.menuLabels(scenario);
+            assertTrue(
+                    middle.containsAll(
+                            List.of("Close above", "Close below", "Close others", "Rename")));
+            assertFalse(middle.contains("New request"));
             screenshot("repeater-tabs-menu.png");
-            click("Close tabs above");
+            click("Close above");
+            click("Cancel");
+            scenario.onActivity(a -> assertEquals(8, session().repeaterTabs().entries().size()));
+            RepeaterUi.currentRequestOptions(scenario);
+            click("Close above");
+            click("Close");
             scenario.onActivity(
                     a -> {
                         assertEquals(5, session().repeaterTabs().entries().size());
                         assertEquals(4, session().repeaterTabs().entries().get(0).number);
-                        a.findViewById(R.id.repeater_tab_options).performClick();
                     });
-            click("Close tabs below");
+            RepeaterUi.currentRequestOptions(scenario);
+            assertFalse(RepeaterUi.menuLabels(scenario).contains("Close above"));
+            click("Close below");
+            click("Close");
+            RepeaterUi.closeSessions(scenario);
             scenario.onActivity(a -> assertEquals(1, session().repeaterTabs().entries().size()));
             newTab(scenario);
             scenario.onActivity(
                     a -> {
                         assertEquals(9, session().repeaterTabs().selected().number);
-                        a.findViewById(R.id.repeater_tab_options).performClick();
                     });
-            click("Close other tabs");
+            RepeaterUi.currentRequestOptions(scenario);
+            assertFalse(RepeaterUi.menuLabels(scenario).contains("Close below"));
+            click("Close others");
             scenario.recreate();
             scenario.onActivity(
                     a -> {
                         tool(a);
                         assertEquals(1, session().repeaterTabs().entries().size());
                         assertEquals(9, session().repeaterTabs().selected().number);
-                        a.findViewById(R.id.repeater_tab_options).performClick();
                     });
-            click("Close tab");
+            RepeaterUi.currentRequestOptions(scenario);
+            var single = RepeaterUi.menuLabels(scenario);
+            assertEquals(
+                    java.util.Set.of("Send to Repeater", "Send to Intruder", "Rename", "Close"),
+                    single);
+            click("Close");
             scenario.onActivity(a -> assertEquals(10, session().repeaterTabs().selected().number));
         }
         session().flush().get(10, TimeUnit.SECONDS);

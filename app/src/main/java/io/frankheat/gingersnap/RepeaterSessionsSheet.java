@@ -35,11 +35,50 @@ final class RepeaterSessionsSheet extends BottomSheetDialog {
     private final Consumer<java.util.Set<String>> closeSelected;
     private final MultiSelection<String> selection;
 
+    private androidx.appcompat.app.AlertDialog confirmation;
+
+    void closeRequests(String id, RepeaterTabs.Close action) {
+        if (!isShowing() || confirmation != null) return;
+        var bound = model.get();
+        var ids = bound.closingIds(id, action);
+        if (ids.isEmpty()) return;
+        if (ids.size() == 1) {
+            closeSelected.accept(ids);
+            return;
+        }
+        confirmation =
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(getContext())
+                        .setTitle(getContext().getString(R.string.repeater_close_many, ids.size()))
+                        .setMessage(R.string.repeater_close_warning)
+                        .setNegativeButton(R.string.ui_cancel, null)
+                        .setPositiveButton(
+                                R.string.ui_close,
+                                (d, w) -> {
+                                    if (d == confirmation
+                                            && isShowing()
+                                            && bound == model.get()
+                                            && ids.equals(bound.closingIds(id, action)))
+                                        closeSelected.accept(ids);
+                                })
+                        .show();
+        confirmation.setOnDismissListener(
+                d -> {
+                    if (d == confirmation) confirmation = null;
+                });
+    }
+
+    @Override
+    public void onDetachedFromWindow() {
+        if (confirmation != null) confirmation.dismiss();
+        confirmation = null;
+        super.onDetachedFromWindow();
+    }
+
     private void confirmClose(java.util.Set<String> ids) {
         selection.confirm(
                 ids,
-                "Delete the selected requests? Their drafts will be lost.",
-                R.string.selection_delete,
+                getContext().getString(R.string.repeater_close_warning),
+                R.string.selection_close,
                 () -> {
                     dismiss();
                     closeSelected.accept(ids);
@@ -80,7 +119,7 @@ final class RepeaterSessionsSheet extends BottomSheetDialog {
                         () -> entries.stream().map(e -> e.id).toList(),
                         this::confirmClose,
                         () -> MultiSelection.rebind(list),
-                        false);
+                        true);
         drag =
                 new ItemTouchHelper(
                         new ItemTouchHelper.SimpleCallback(
@@ -188,8 +227,6 @@ final class RepeaterSessionsSheet extends BottomSheetDialog {
 
         public Holder onCreateViewHolder(ViewGroup parent, int type) {
             var row = new OrderedSheetRow(getContext());
-            row.more.setContentDescription(getContext().getString(R.string.repeater_tab_options));
-            row.more.setTooltipText(row.more.getContentDescription());
             var holder = new Holder(row);
             row.bindDrag(
                     list,
@@ -226,6 +263,9 @@ final class RepeaterSessionsSheet extends BottomSheetDialog {
                     row.more,
                     row.handle,
                     row.radio);
+            holder.more.setContentDescription(
+                    getContext().getString(R.string.repeater_request_options, entry.label()));
+            holder.more.setTooltipText(holder.more.getContentDescription());
             holder.more.setOnClickListener(v -> options.accept(entry.id, holder.more));
             androidx.core.view.ViewCompat.removeAccessibilityAction(
                     holder.itemView, R.id.repeater_move_before);

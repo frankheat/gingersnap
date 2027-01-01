@@ -131,8 +131,8 @@ public class ProjectRoundTripFlowTest {
                             if (tabs.getTabAt(i).getTag() == ToolLayout.Tool.REPEATER)
                                 tabs.getTabAt(i).select();
                     });
-            RepeaterUi.options(scenario, R.id.repeater_tab_options);
-            RepeaterUi.click("Rename tab");
+            RepeaterUi.currentRequestOptions(scenario);
+            RepeaterUi.click("Rename");
             var save = new java.util.concurrent.atomic.AtomicReference<android.view.View>();
             var field = new java.util.concurrent.atomic.AtomicReference<android.widget.EditText>();
             scenario.onActivity(
