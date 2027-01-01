@@ -1,13 +1,11 @@
 package io.frankheat.gingersnap;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.text.InputFilter;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.widget.LinearLayout;
 import androidx.appcompat.app.AlertDialog;
-import com.google.android.material.button.MaterialButton;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
@@ -20,7 +18,7 @@ import java.net.URI;
 /** Connection destination only. The HTTP editor owns the request path and query. */
 final class RequestDestinationView extends LinearLayout {
     private final MaterialTextView authority;
-    private final MaterialButton edit;
+    private boolean editable = true;
     private String url = "";
     private Runnable changed = () -> {};
     private AlertDialog dialog;
@@ -34,32 +32,38 @@ final class RequestDestinationView extends LinearLayout {
         authority.setTextSize(14);
         authority.setSingleLine(true);
         authority.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        authority.setId(R.id.destination_edit);
+        authority.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        authority.setOnClickListener(v -> edit());
+        setPaddingRelative(0, 0, dp(6), 0);
+        addView(authority, new LayoutParams(-1, -1));
+        updateAction();
+    }
+
+    private void updateAction() {
+        boolean active = editable && !TextUtils.isEmpty(authority.getText());
+        authority.setClickable(active);
+        authority.setFocusable(active);
         authority.setTextColor(
                 MaterialColors.getColor(
-                        this, com.google.android.material.R.attr.colorOnSurfaceVariant));
-        addView(authority, new LayoutParams(0, -2, 1));
-        edit =
-                new MaterialButton(
-                        new androidx.appcompat.view.ContextThemeWrapper(
-                                context, R.style.ThemeOverlay_Gingersnap_TextButton));
-        edit.setId(R.id.destination_edit);
-        edit.setIconResource(R.drawable.ic_edit);
-        edit.setText("");
-        edit.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
-        edit.setIconPadding(0);
-        edit.setIconSize(dp(20));
-        edit.setMinWidth(0);
-        edit.setMinimumWidth(0);
-        edit.setPadding(dp(12), 0, dp(12), 0);
-        edit.setInsetTop(0);
-        edit.setInsetBottom(0);
-        edit.setIconTint(
-                ColorStateList.valueOf(
-                        MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary)));
-        edit.setContentDescription(context.getString(R.string.destination_edit));
-        edit.setTooltipText(context.getString(R.string.destination_edit));
-        edit.setOnClickListener(v -> edit());
-        addView(edit, new LayoutParams(dp(48), dp(48)));
+                        this,
+                        active
+                                ? androidx.appcompat.R.attr.colorPrimary
+                                : com.google.android.material.R.attr.colorOnSurfaceVariant));
+        authority.setContentDescription(
+                active
+                        ? getContext()
+                                .getString(R.string.destination_edit_label, authority.getText())
+                        : null);
+        if (active) {
+            var ripple = new android.util.TypedValue();
+            getContext()
+                    .getTheme()
+                    .resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
+            authority.setBackgroundResource(ripple.resourceId);
+        } else {
+            authority.setBackground(null);
+        }
     }
 
     /** Stable message identity, independent of host/path: queued messages may share a URL. */
@@ -78,7 +82,8 @@ final class RequestDestinationView extends LinearLayout {
     }
 
     void editingAllowed(boolean value) {
-        edit.setVisibility(value ? VISIBLE : GONE);
+        editable = value;
+        updateAction();
         if (!value) invalidateEditor();
     }
 
@@ -102,19 +107,20 @@ final class RequestDestinationView extends LinearLayout {
             authority.setText("");
             authority.setTooltipText(null);
         }
+        updateAction();
         changed.run();
     }
 
     @Override
     public void setEnabled(boolean enabled) {
         super.setEnabled(enabled);
-        edit.setEnabled(enabled);
+        authority.setEnabled(enabled);
         authority.setAlpha(enabled ? 1f : .38f);
         if (!enabled) invalidateEditor();
     }
 
     private void edit() {
-        if (dialog != null || !isEnabled() || edit.getVisibility() != VISIBLE) return;
+        if (dialog != null || !isEnabled() || !editable) return;
         long revision = editRevision;
         URI current;
         try {

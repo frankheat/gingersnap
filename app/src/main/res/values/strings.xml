@@ -19,6 +19,7 @@
     <string name="proxy_port_unavailable">Cannot use port %1$d: %2$s</string>
     <string name="proxy_port_updating">Updating proxy settings. Try again in a moment.</string>
     <string name="destination_edit">Edit destination</string>
+    <string name="destination_edit_label">Edit destination, %1$s</string>
     <string name="destination_host">Host</string>
     <string name="destination_port">Port</string>
     <string name="destination_https">Use HTTPS</string>

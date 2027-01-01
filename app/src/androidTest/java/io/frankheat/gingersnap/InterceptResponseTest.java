@@ -206,7 +206,7 @@ public class InterceptResponseTest {
         assertEquals(beforeFind, editor());
         scenario.onActivity(
                 a -> {
-                    assertFalse(a.findViewById(R.id.destination_edit).isShown());
+                    assertFalse(a.findViewById(R.id.destination_edit).isClickable());
                     EditText raw = a.findViewById(R.id.intercept_raw);
                     raw.setText(
                             raw.getText()

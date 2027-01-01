@@ -165,7 +165,7 @@ public class ToolMessageWorkspaceTest {
                         ((TabLayout) a.findViewById(R.id.tool_tabs)).getTabAt(1).select();
                         var w = workspace(a.findViewById(R.id.intercept_raw));
                         assertNull(w.responseView);
-                        assertFalse(a.findViewById(R.id.destination_edit).isShown());
+                        assertFalse(a.findViewById(R.id.destination_edit).isClickable());
                         assertFalse(a.findViewById(R.id.intercept_raw).isShown());
                         assertFalse(w.requestView.isShown());
                         assertTrue(a.findViewById(R.id.intercept_editor_options).isShown());

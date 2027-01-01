@@ -302,7 +302,8 @@ public class RepeaterTabsFlowTest {
                         destination.setText("https://example.test/old");
                         assertEquals(
                                 "example.test",
-                                ((android.widget.TextView) destination.getChildAt(0))
+                                ((android.widget.TextView)
+                                                destination.findViewById(R.id.destination_edit))
                                         .getText()
                                         .toString());
                         ((EditText) a.findViewById(R.id.repeater_raw))
@@ -452,7 +453,13 @@ public class RepeaterTabsFlowTest {
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             Thread.sleep(350);
             scenario.onActivity(
-                    a -> widths[0] = a.findViewById(R.id.repeater_session_picker).getWidth());
+                    a -> {
+                        var picker = a.findViewById(R.id.repeater_session_picker);
+                        float density = a.getResources().getDisplayMetrics().density;
+                        widths[0] = picker.getWidth();
+                        assertTrue(widths[0] >= Math.round(80 * density));
+                        assertTrue(picker.getHeight() >= Math.round(48 * density));
+                    });
             String[] labels = {"Authentication checks", "X", "Repeated request check"};
             for (int i = 0; i < labels.length; i++) {
                 scenario.onActivity(a -> a.findViewById(R.id.repeater_tab_options).performClick());

@@ -1,6 +1,7 @@
 package io.frankheat.gingersnap;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.view.Gravity;
 import android.widget.LinearLayout;
 import com.google.android.material.button.MaterialButton;
@@ -27,10 +28,31 @@ final class EditorContextBar extends LinearLayout {
         button.setIconSize(Math.round(20 * context.getResources().getDisplayMetrics().density));
         button.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
         button.setIconPadding(0);
-        button.setBackgroundTintList(
-                android.content.res.ColorStateList.valueOf(android.graphics.Color.TRANSPARENT));
+        button.setBackgroundTintList(ColorStateList.valueOf(android.graphics.Color.TRANSPARENT));
         button.setContentDescription(context.getString(description));
         button.setTooltipText(context.getString(description));
+        return button;
+    }
+
+    static MaterialButton sessionPicker(Context context, int id, Runnable choose) {
+        float density = context.getResources().getDisplayMetrics().density;
+        var button = picker(context, id, choose);
+        int width = Math.round(80 * density);
+        int padding = Math.round(12 * density);
+        button.setMinWidth(width);
+        button.setMinimumWidth(width);
+        button.setPadding(padding, 0, padding, 0);
+        button.setGravity(Gravity.CENTER);
+        button.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_END);
+        button.setIconPadding(Math.round(5 * density));
+        button.setInsetTop(Math.round(6 * density));
+        button.setInsetBottom(Math.round(6 * density));
+        button.setCornerRadius(Math.round(18 * density));
+        button.setBackgroundTintList(
+                ColorStateList.valueOf(
+                        MaterialColors.getColor(
+                                button,
+                                com.google.android.material.R.attr.colorSurfaceContainerHigh)));
         return button;
     }
 

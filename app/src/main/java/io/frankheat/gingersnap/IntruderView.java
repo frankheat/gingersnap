@@ -139,7 +139,7 @@ final class IntruderView extends LinearLayout {
         destination.setId(R.id.intruder_destination);
         contextBar.addView(destination, new LayoutParams(0, dp(48), 1));
         sessionPicker =
-                EditorContextBar.picker(
+                EditorContextBar.sessionPicker(
                         activity, R.id.intruder_session_options, this::showSessions);
         contextBar.addView(sessionPicker, new LayoutParams(-2, dp(48)));
         workspace.addView(contextBar, new LayoutParams(-1, dp(48)));

@@ -329,7 +329,7 @@ final class ToolMessageWorkspace extends LinearLayout {
         rawBottom = raw.getPaddingBottom();
         chunkBottom = chunked.getPaddingBottom();
         contextPicker =
-                EditorContextBar.picker(
+                EditorContextBar.sessionPicker(
                         getContext(),
                         responseView == null
                                 ? R.id.intercept_queue_picker
