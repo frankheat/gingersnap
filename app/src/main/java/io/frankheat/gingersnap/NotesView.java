@@ -763,8 +763,8 @@ final class NotesView extends LinearLayout {
                                     if (note == null || !note.id().equals(item.id()))
                                         load(item.id(), false);
                                 },
-                                holder.handle,
                                 holder.row.radio);
+                        holder.row.showActions(!selection.active());
                         holder.row.bindDrag(
                                 list,
                                 holder,
@@ -866,12 +866,10 @@ final class NotesView extends LinearLayout {
 
     private static final class NoteHolder extends RecyclerView.ViewHolder {
         final OrderedSheetRow row;
-        final MaterialButton handle;
 
         NoteHolder(OrderedSheetRow row) {
             super(row);
             this.row = row;
-            handle = row.handle;
         }
     }
 

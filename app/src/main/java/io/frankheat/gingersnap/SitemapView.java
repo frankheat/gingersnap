@@ -160,6 +160,7 @@ final class SitemapView extends LinearLayout {
         tree.setAdapter(treeAdapter);
         treeBody.addView(tree, new FrameLayout.LayoutParams(-1, -1));
         treeEmpty = empty(R.string.sitemap_empty);
+        treeEmpty.setLineSpacing(dp(4), 1);
         treeEmpty.setVisibility(GONE);
         treeBody.addView(treeEmpty, new FrameLayout.LayoutParams(-1, -1));
         search.addTextChangedListener(

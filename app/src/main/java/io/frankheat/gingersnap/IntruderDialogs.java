@@ -441,8 +441,15 @@ final class IntruderDialogs {
                                         R.drawable.ic_close,
                                         "Remove preprocessor",
                                         () -> {
-                                            steps.remove(index);
+                                            var removed = steps.remove(index);
                                             publish.run();
+                                            form.undo.show(
+                                                    form.root,
+                                                    "Preprocessor removed",
+                                                    () -> {
+                                                        steps.add(index, removed);
+                                                        publish.run();
+                                                    });
                                         }),
                                 new LinearLayout.LayoutParams(dp(48), dp(48)));
                         active.addView(row);

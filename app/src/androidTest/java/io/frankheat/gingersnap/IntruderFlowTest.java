@@ -111,6 +111,44 @@ public class IntruderFlowTest {
         }
     }
 
+    @Test
+    @androidx.test.filters.SdkSuppress(minSdkVersion = 29)
+    public void undoRestoresProcessorInOriginalPosition() {
+        var original =
+                List.of(
+                        new Processor(Operation.LOWERCASE, "", false),
+                        new Processor(Operation.UPPERCASE, "", false));
+        var steps = new AtomicReference<>(original);
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            var dialogs = new AtomicReference<IntruderDialogs>();
+            scenario.onActivity(
+                    a -> {
+                        dialogs.set(new IntruderDialogs(a, session.intruder));
+                        dialogs.get().processors(original, steps::set);
+                    });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(
+                    a -> {
+                        var buttons = new ArrayList<android.view.View>();
+                        pageWith("Preprocessors")
+                                .findViewsWithText(
+                                        buttons,
+                                        "Remove preprocessor",
+                                        android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+                        buttons.get(0).performClick();
+                        assertEquals(List.of(original.get(1)), steps.get());
+                    });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(
+                    a -> {
+                        text(pageWith("Preprocessors"), a.getString(R.string.ui_undo))
+                                .performClick();
+                        assertEquals(original, steps.get());
+                        dialogs.get().dismiss();
+                    });
+        }
+    }
+
     @android.annotation.TargetApi(29)
     private android.view.View pageWith(String label) {
         return android.view.inspector.WindowInspector.getGlobalWindowViews().stream()

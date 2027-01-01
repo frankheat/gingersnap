@@ -58,7 +58,10 @@ final class DownloadsView extends LinearLayout {
         selection.hideDuringSelection(list, help);
         list.setItemAnimator(null);
         frame.addView(list);
-        empty = text("No downloads yet", 18);
+        empty = text("", 15);
+        empty.setText(R.string.downloads_empty);
+        empty.setLineSpacing(dp(4), 1);
+        empty.setPadding(dp(24), dp(20), dp(24), dp(20));
         empty.setGravity(Gravity.CENTER);
         frame.addView(empty, new FrameLayout.LayoutParams(-1, -1));
         empty.setVisibility(VISIBLE);
@@ -250,7 +253,7 @@ final class DownloadsView extends LinearLayout {
             h.more.setContentDescription("Download options: " + item.name());
             h.more.setTag("download:" + item.id());
             h.more.setOnClickListener(v -> options(h.more, item));
-            selection.bind(
+            selection.bindExpanded(
                     h.itemView,
                     item.id(),
                     v -> {

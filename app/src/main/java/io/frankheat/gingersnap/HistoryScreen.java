@@ -1,6 +1,5 @@
 package io.frankheat.gingersnap;
 
-import android.content.res.ColorStateList;
 import android.view.*;
 import android.view.inputmethod.EditorInfo;
 import android.widget.*;
@@ -60,7 +59,7 @@ final class HistoryScreen {
     private TextInputEditText filter;
     private MaterialTextView historyClearStatus;
     private EmptyStateView historyEmpty;
-    private MaterialButton historySearchClear, historyFilterAction;
+    private MaterialButton historyFilterAction;
     private HistoryQueryBar historyQueryBar;
     private LinearLayout historySearchRow;
     private ToolSelectionBar historySelectionBar;
@@ -197,15 +196,7 @@ final class HistoryScreen {
                     }
                     return false;
                 });
-        historySearchClear =
-                widgets.iconButton(
-                        getString(R.string.ux_clear_search),
-                        R.drawable.ic_close,
-                        () -> filter.setText(""));
-        historySearchClear.setId(R.id.history_search_clear);
-        historySearchClear.setVisibility(View.GONE);
-        search.addView(
-                historySearchClear, new LinearLayout.LayoutParams(widgets.dp(48), widgets.dp(48)));
+        search.clear.setId(R.id.history_search_clear);
         widgets.watch(filter, this::render);
         searchRow.addView(search, new LinearLayout.LayoutParams(0, -2, 1));
         MaterialButton filters =
@@ -582,7 +573,6 @@ final class HistoryScreen {
             historySelectionBar.setRemovalEnabled(session.historyClearProgress() == null);
         if (historyAdapter == null || !actions.active() || session.projectId().isEmpty()) return;
         String query = filter.getText().toString();
-        historySearchClear.setVisibility(query.isEmpty() ? View.GONE : View.VISIBLE);
         historyQueryBar.render(historyQuery);
         int activeFilters = HistoryQueryPresentation.active(historyQuery).size();
         String filterLabel =
@@ -593,19 +583,7 @@ final class HistoryScreen {
                                         R.plurals.ux_active_filters, activeFilters, activeFilters);
         historyFilterAction.setContentDescription(filterLabel);
         historyFilterAction.setTooltipText(filterLabel);
-        historyFilterAction.setBackgroundTintList(
-                ColorStateList.valueOf(
-                        activeFilters == 0
-                                ? android.graphics.Color.TRANSPARENT
-                                : widgets.color(
-                                        com.google.android.material.R.attr.colorPrimaryContainer)));
-        historyFilterAction.setIconTint(
-                ColorStateList.valueOf(
-                        widgets.color(
-                                activeFilters == 0
-                                        ? androidx.appcompat.R.attr.colorPrimary
-                                        : com.google.android.material.R.attr
-                                                .colorOnPrimaryContainer)));
+        ScreenWidgets.filterStyle(historyFilterAction, activeFilters != 0);
         if (!session.projectId().equals(displayedHistoryOwner))
             session.queryHistory(historyQuery.withText(query));
         else session.searchHistory(query);

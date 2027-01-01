@@ -156,6 +156,23 @@ public class BrowserLibraryTest {
     }
 
     @Test
+    public void bookmarkUndoPreservesOrderAndDoesNotReplaceNewerEdits() throws Exception {
+        var kind = BrowserLibrary.Kind.BOOKMARKS;
+        for (String name : List.of("one", "two", "three"))
+            library.bookmark("https://example.org/" + name, name).get();
+        var original = library.page(kind, "", 10).get();
+        var middle = original.entries().get(1);
+        library.delete(kind, middle.id()).get();
+        library.restoreBookmark(middle).get();
+        assertEquals(original, library.page(kind, "", 10).get());
+        library.delete(kind, middle.id()).get();
+        library.bookmark(middle.url(), "New title").get();
+        library.restoreBookmark(middle).get();
+        assertEquals("New title", library.bookmark(middle.url()).get().title());
+        assertEquals(3, library.page(kind, "", 10).get().total());
+    }
+
+    @Test
     public void bookmarksUpsertPersistAndTreatSearchWildcardsLiterally() throws Exception {
         library.bookmark("https://example.org/bookmark", "Unicode café 100%_done").get();
         library.bookmark("https://example.org/bookmark", "Updated café 100%_done").get();

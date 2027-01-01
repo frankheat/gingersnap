@@ -27,6 +27,12 @@ final class OrderedSheetRow extends SheetChoiceRow {
         handle.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
+    // Keep the leading radio space for alignment, but release the trailing action slots.
+    void showActions(boolean show) {
+        handle.setVisibility(show ? VISIBLE : GONE);
+        if (more != null) more.setVisibility(show ? VISIBLE : GONE);
+    }
+
     void bindDrag(
             RecyclerView list,
             RecyclerView.ViewHolder holder,

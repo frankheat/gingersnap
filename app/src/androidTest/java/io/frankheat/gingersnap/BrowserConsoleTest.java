@@ -90,7 +90,14 @@ public class BrowserConsoleTest {
                         assertEquals(
                                 Set.of("WARNING", "LOG"),
                                 new BrowserPreferences(a).consoleLevels());
+                        var filter = screen.findViewById(R.id.console_filter);
+                        assertEquals(
+                                a.getString(R.string.console_filters_active),
+                                filter.getContentDescription());
                         picker.getButton(-3).performClick();
+                        assertEquals(
+                                a.getString(R.string.console_filters),
+                                filter.getContentDescription());
                         assertEquals(Set.of("ERROR", "WARNING", "LOG"), prefs.consoleLevels());
                         assertTrue(picker.isShowing());
                         picker.dismiss();

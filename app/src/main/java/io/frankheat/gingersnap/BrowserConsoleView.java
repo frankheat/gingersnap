@@ -35,7 +35,7 @@ final class BrowserConsoleView extends LinearLayout {
     private final RecyclerView list, suggestions;
     private final MaterialCardView suggestionBox;
     private final MaterialTextView status, empty;
-    private final MaterialButton run;
+    private final MaterialButton run, filter;
     private final TextInputEditText search;
     private final ConsoleInput input;
     private final LinearLayout searchRow, entry;
@@ -43,7 +43,8 @@ final class BrowserConsoleView extends LinearLayout {
     private final SuggestionAdapter suggestionAdapter = new SuggestionAdapter();
     private androidx.appcompat.app.AlertDialog auxiliary;
     private androidx.appcompat.widget.PopupMenu popup;
-    private final Set<Level> levels = EnumSet.of(Level.ERROR, Level.WARNING, Level.LOG);
+    private static final Level[] FILTER_LEVELS = {Level.ERROR, Level.WARNING, Level.LOG};
+    private final Set<Level> levels = EnumSet.copyOf(List.of(FILTER_LEVELS));
     private boolean disposed, ready, renderQueued, forceBottom;
     private long completionTicket;
     private int chosen = -1;
@@ -80,8 +81,9 @@ final class BrowserConsoleView extends LinearLayout {
         search = searchBox.input;
         search.setFilters(new InputFilter[] {new InputFilter.LengthFilter(512)});
         searchRow.addView(searchBox, new LayoutParams(0, -2, 1));
-        MaterialButton filter = icon(R.drawable.ic_filter, R.string.console_filters, this::filters);
+        filter = icon(R.drawable.ic_filter, R.string.console_filters, this::filters);
         filter.setId(R.id.console_filter);
+        updateFilterStyle();
         searchRow.addView(filter, new LayoutParams(dp(48), dp(48)));
         MaterialButton menu = icon(R.drawable.ic_more, R.string.console_options, () -> {});
         menu.setId(R.id.console_options);
@@ -108,7 +110,7 @@ final class BrowserConsoleView extends LinearLayout {
             animator.setSupportsChangeAnimations(false);
         body.addView(list, new FrameLayout.LayoutParams(-1, -1));
         empty = text(15, false);
-        empty.setText(R.string.console_empty);
+        empty.setLineSpacing(dp(4), 1);
         empty.setGravity(Gravity.CENTER);
         empty.setPadding(dp(24), dp(20), dp(24), dp(20));
         body.addView(empty, new FrameLayout.LayoutParams(-1, -1));
@@ -257,10 +259,9 @@ final class BrowserConsoleView extends LinearLayout {
     private void render() {
         if (disposed) return;
         String term = search.getText().toString();
+        var entries = store.entries(key);
         List<BrowserConsoleStore.Entry> rows =
-                store.entries(key).stream()
-                        .filter(e -> BrowserConsoleStore.matches(e, term, levels))
-                        .toList();
+                entries.stream().filter(e -> BrowserConsoleStore.matches(e, term, levels)).toList();
         boolean follow = forceBottom || !list.canScrollVertically(1);
         forceBottom = false;
         adapter.submitList(
@@ -270,7 +271,13 @@ final class BrowserConsoleView extends LinearLayout {
                         list.scrollToPosition(rows.size() - 1);
                 });
         empty.setVisibility(rows.isEmpty() ? VISIBLE : GONE);
-        empty.setText(term.isEmpty() ? R.string.console_empty : R.string.console_no_matches);
+        if (rows.isEmpty())
+            empty.setText(
+                    !term.isBlank()
+                            ? R.string.console_no_matches
+                            : entries.isEmpty()
+                                    ? R.string.console_empty
+                                    : R.string.console_filtered_empty);
         boolean available = page != null && page.available();
         if (!available) hideSuggestions();
         status.setText(
@@ -383,7 +390,7 @@ final class BrowserConsoleView extends LinearLayout {
     }
 
     private void filters() {
-        Level[] values = {Level.ERROR, Level.WARNING, Level.LOG};
+        Level[] values = FILTER_LEVELS;
         String[] labels = {
             getContext().getString(R.string.console_errors),
             getContext().getString(R.string.console_warnings),
@@ -430,7 +437,19 @@ final class BrowserConsoleView extends LinearLayout {
                         });
     }
 
+    private void updateFilterStyle() {
+        boolean active = levels.size() != FILTER_LEVELS.length;
+        ScreenWidgets.filterStyle(filter, active);
+        filter.setContentDescription(
+                getContext()
+                        .getString(
+                                active
+                                        ? R.string.console_filters_active
+                                        : R.string.console_filters));
+    }
+
     private void saveLevels() {
+        updateFilterStyle();
         prefs.setConsoleLevels(
                 levels.stream().map(Level::name).collect(java.util.stream.Collectors.toSet()));
         render();

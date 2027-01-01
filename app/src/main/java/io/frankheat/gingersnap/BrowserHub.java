@@ -87,6 +87,7 @@ final class BrowserHub {
     private LinearLayout root;
     private Screen screen;
     private long generation, queryGeneration;
+    private final SettingsUndo bookmarkUndo = new SettingsUndo();
     private MenuTile back, forward, reload;
     private MaterialButton bookmark, findInPage, more;
     private String bookmarkUrl;
@@ -109,6 +110,7 @@ final class BrowserHub {
 
     private void releaseScreen() {
         generation++;
+        bookmarkUndo.dismiss();
         if (pendingSearch != null) handler.removeCallbacks(pendingSearch);
         pendingSearch = null;
         if (adapter != null) adapter.selectionBack.remove();
@@ -622,13 +624,8 @@ final class BrowserHub {
         list.setLayoutManager(new LinearLayoutManager(activity));
         list.setAdapter(adapter);
         listBody.addView(list, new FrameLayout.LayoutParams(-1, -1));
-        empty =
-                text(
-                        s(
-                                screen == Screen.HISTORY
-                                        ? R.string.browser_history_empty
-                                        : R.string.browser_bookmarks_empty),
-                        16);
+        empty = text("", 15);
+        empty.setLineSpacing(dp(4), 1);
         empty.setVisibility(View.GONE);
         empty.setGravity(Gravity.CENTER);
         empty.setPadding(dp(24), dp(24), dp(24), dp(24));
@@ -700,13 +697,13 @@ final class BrowserHub {
                                                     page.entries().size(),
                                                     page.total()));
                     }
-                    empty.setText(
-                            s(
-                                    !query.isEmpty()
-                                            ? R.string.browser_no_matches
-                                            : screen == Screen.HISTORY
-                                                    ? R.string.browser_history_empty
-                                                    : R.string.browser_bookmarks_empty));
+                    if (page.entries().isEmpty())
+                        empty.setText(
+                                !query.isEmpty()
+                                        ? R.string.browser_no_matches
+                                        : screen == Screen.HISTORY
+                                                ? R.string.browser_history_empty
+                                                : R.string.browser_bookmarks_empty);
                     empty.setVisibility(page.entries().isEmpty() ? View.VISIBLE : View.GONE);
                 });
     }
@@ -1042,6 +1039,7 @@ final class BrowserHub {
             selectionBack.setEnabled(active);
             if (contextual != active) {
                 contextual = active;
+                if (active) bookmarkUndo.dismiss();
                 heading.setVisibility(View.VISIBLE);
                 SelectionLayout.background(heading, active);
                 SelectionLayout.fadeIn(heading);
@@ -1248,7 +1246,20 @@ final class BrowserHub {
             holder.remove.setOnClickListener(
                     v -> {
                         if (adapter == this && selected.isEmpty())
-                            later(library.delete(type, entry.id()), ignored -> loadLibrary());
+                            later(
+                                    library.delete(type, entry.id()),
+                                    ignored -> {
+                                        loadLibrary();
+                                        if (type == BrowserLibrary.Kind.BOOKMARKS
+                                                && selected.isEmpty())
+                                            bookmarkUndo.show(
+                                                    root,
+                                                    s(R.string.bookmark_removed),
+                                                    () ->
+                                                            later(
+                                                                    library.restoreBookmark(entry),
+                                                                    restored -> loadLibrary()));
+                                    });
                     });
         }
 

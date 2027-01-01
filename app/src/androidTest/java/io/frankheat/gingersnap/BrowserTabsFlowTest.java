@@ -1443,6 +1443,8 @@ public class BrowserTabsFlowTest {
         assertLibraryFullscreen(historyBounds);
         setDialogText("browser_library_search", url("/library"));
         click(null, "Remove: Saved fixture");
+        click(null, "Undo");
+        click(null, "Remove: Saved fixture");
         await(
                 () -> {
                     try {
@@ -2419,6 +2421,19 @@ public class BrowserTabsFlowTest {
                 bar.left + bar.width() * .85f,
                 bar.exactCenterY());
         assertEquals(second, read(a -> a.browserTabs.active().id));
+    }
+
+    @Test
+    public void closeButtonAlsoOffersUndo() throws Exception {
+        navigate("/one");
+        String first = read(a -> a.browserTabs.active().id);
+        newTab();
+        scenario.onActivity(a -> a.findViewById(R.id.browser_tabs).performClick());
+        click(null, "Close tab: One");
+        await(() -> read(a -> a.browserTabs.find(first) == null));
+        click(null, "Undo");
+        await(() -> read(a -> a.browserTabs.tabs().size() == 2));
+        assertEquals(first, read(a -> a.browserTabs.tabs().get(0).id));
     }
 
     @Test

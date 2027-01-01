@@ -243,6 +243,24 @@ public final class BrowserLibrary extends SQLiteOpenHelper {
                 });
     }
 
+    CompletableFuture<Void> restoreBookmark(Entry entry) {
+        return submit(
+                () -> {
+                    StorageGuard.requireWritable();
+                    // Preserve the time and tie-breaker used by the library, without overwriting a
+                    // newer bookmark.
+                    ContentValues row = new ContentValues();
+                    row.put("id", entry.id());
+                    row.put("time", entry.time());
+                    row.put("title", entry.title());
+                    row.put("url", entry.url());
+                    getWritableDatabase()
+                            .insertWithOnConflict(
+                                    "bookmarks", null, row, SQLiteDatabase.CONFLICT_IGNORE);
+                    return null;
+                });
+    }
+
     public CompletableFuture<Entry> bookmark(String url) {
         return submit(
                 () -> {

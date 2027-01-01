@@ -260,9 +260,8 @@ final class RepeaterSessionsSheet extends BottomSheetDialog {
                         select.accept(entry.id);
                         dismiss();
                     },
-                    row.more,
-                    row.handle,
                     row.radio);
+            row.showActions(!selection.active());
             holder.more.setContentDescription(
                     getContext().getString(R.string.repeater_request_options, entry.label()));
             holder.more.setTooltipText(holder.more.getContentDescription());

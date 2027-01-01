@@ -193,9 +193,8 @@ final class IntruderSessionsSheet extends BottomSheetDialog {
                         dismiss();
                         select.accept(tab.id());
                     },
-                    row.more,
-                    row.handle,
                     row.radio);
+            row.showActions(!selection.active());
             if (checked && !selection.active()) row.setSelected(true);
             holder.cancel();
             if (checked) return;

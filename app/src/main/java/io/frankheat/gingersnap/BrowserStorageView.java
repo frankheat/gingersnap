@@ -44,7 +44,7 @@ final class BrowserStorageView extends TabSwipeLayout {
             int position,
             int offset,
             List<BrowserPageStorage.Entry> rows,
-            String message) {}
+            CharSequence message) {}
 
     private void remember() {
         if (busy || storage == null || !storage.available() || loadError != null) return;
@@ -68,7 +68,7 @@ final class BrowserStorageView extends TabSwipeLayout {
                         first,
                         row == null ? 0 : row.getTop(),
                         visible,
-                        state.getVisibility() == VISIBLE ? state.getText().toString() : null));
+                        state.getVisibility() == VISIBLE ? state.getText() : null));
     }
 
     private void previewTab(int index) {
@@ -232,6 +232,7 @@ final class BrowserStorageView extends TabSwipeLayout {
     private final class Panel {
         final LinearLayout body = column(0);
         final LinearLayout controls = new LinearLayout(getContext());
+        final ToolSearchBar box;
         final MaterialButton add, options;
         final TextInputEditText search;
         final RecyclerView list;
@@ -245,7 +246,7 @@ final class BrowserStorageView extends TabSwipeLayout {
 
             controls.setGravity(Gravity.CENTER_VERTICAL);
             body.addView(controls, new LayoutParams(-1, -2));
-            ToolSearchBar box =
+            box =
                     new ToolSearchBar(
                             context,
                             active ? R.id.browser_storage_search : View.NO_ID,
@@ -263,7 +264,9 @@ final class BrowserStorageView extends TabSwipeLayout {
             if (active) options.setId(R.id.browser_storage_options);
             controls.addView(options, new LayoutParams(dp(48), dp(48)));
             gap(body, 8);
-            state = text("", 14);
+            state = text("", 15);
+            state.setGravity(Gravity.CENTER);
+            state.setLineSpacing(dp(4), 1);
             if (active) state.setId(R.id.browser_storage_state);
             state.setPadding(0, dp(12), 0, dp(12));
             body.addView(state, new LayoutParams(-1, -2));
@@ -323,6 +326,7 @@ final class BrowserStorageView extends TabSwipeLayout {
             compactKeyboard(false);
         }
         search.setEnabled(!selection.active());
+        live.box.clear.setEnabled(!selection.active());
         add.setVisibility(selection.active() ? GONE : VISIBLE);
         options.setVisibility(selection.active() ? GONE : VISIBLE);
         contextPicker.lock(selection.active());
@@ -463,7 +467,13 @@ final class BrowserStorageView extends TabSwipeLayout {
             state.setText(R.string.storage_frame_cookies);
             state.setVisibility(VISIBLE);
         } else {
-            state.setText(empty ? R.string.storage_empty : R.string.browser_no_matches);
+            if (none)
+                state.setText(
+                        empty
+                                ? R.string.storage_empty
+                                : kind == BrowserPageStorage.Kind.COOKIES
+                                        ? R.string.storage_no_cookies
+                                        : R.string.storage_no_matches);
             state.setVisibility(none ? VISIBLE : GONE);
         }
     }

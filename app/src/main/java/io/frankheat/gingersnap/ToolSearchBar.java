@@ -13,6 +13,7 @@ import com.google.android.material.textfield.TextInputEditText;
 @android.annotation.SuppressLint("ViewConstructor")
 final class ToolSearchBar extends LinearLayout {
     final TextInputEditText input;
+    final com.google.android.material.button.MaterialButton clear;
 
     ToolSearchBar(Context context, @IdRes int id, @StringRes int hint) {
         super(context);
@@ -41,6 +42,24 @@ final class ToolSearchBar extends LinearLayout {
         input.setHintTextColor(
                 MaterialColors.getColor(
                         this, com.google.android.material.R.attr.colorOnSurfaceVariant));
-        addView(input, new LayoutParams(0, Math.round(48 * density), 1));
+        int size = Math.round(48 * density);
+        addView(input, new LayoutParams(0, size, 1));
+        var widgets = new ScreenWidgets(context);
+        clear =
+                widgets.iconButton(
+                        context.getString(R.string.ux_clear_search),
+                        R.drawable.ic_close,
+                        () -> input.setText(""));
+        clear.setVisibility(GONE);
+        addView(clear, new LayoutParams(size, size));
+        widgets.watch(input, () -> clear.setVisibility(input.length() == 0 ? GONE : VISIBLE));
+        input.setOnEditorActionListener(
+                (v, action, event) -> {
+                    if (action != EditorInfo.IME_ACTION_SEARCH) return false;
+                    context.getSystemService(android.view.inputmethod.InputMethodManager.class)
+                            .hideSoftInputFromWindow(v.getWindowToken(), 0);
+                    v.clearFocus();
+                    return true;
+                });
     }
 }

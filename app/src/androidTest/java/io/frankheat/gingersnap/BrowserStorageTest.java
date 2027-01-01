@@ -752,9 +752,21 @@ public class BrowserStorageTest {
                                                 .getAdapter()
                                                 .getItemCount()));
         scenario.onActivity(
-                a ->
-                        ((EditText) hubDialog(a).findViewById(R.id.browser_storage_search))
-                                .setText("edited value"));
+                a -> {
+                    EditText field = hubDialog(a).findViewById(R.id.browser_storage_search);
+                    TextView state = hubDialog(a).findViewById(R.id.browser_storage_state);
+                    assertEquals(
+                            a.getString(R.string.storage_no_matches), state.getText().toString());
+                    var box = (ToolSearchBar) field.getParent();
+                    assertTrue(box.clear.isShown());
+                    field.requestFocus();
+                    field.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+                    assertEquals("NO MATCH", field.getText().toString());
+                    box.clear.performClick();
+                    assertEquals(0, field.length());
+                    assertEquals(View.GONE, box.clear.getVisibility());
+                    field.setText("edited value");
+                });
         assertEquals(
                 1,
                 (int)

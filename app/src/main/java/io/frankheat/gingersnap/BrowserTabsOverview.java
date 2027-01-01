@@ -11,7 +11,6 @@ import androidx.appcompat.widget.PopupMenu;
 import androidx.recyclerview.widget.*;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.snackbar.Snackbar;
 import java.util.*;
 import java.util.function.Supplier;
 import java.util.function.LongSupplier;
@@ -29,6 +28,7 @@ final class BrowserTabsOverview {
     private boolean disposed;
 
     private static final class OverviewWindow {
+        final SettingsUndo undo = new SettingsUndo();
         final String owner;
         final long version;
         final Set<PopupMenu> menus = new HashSet<>();
@@ -115,10 +115,22 @@ final class BrowserTabsOverview {
 
     private void release(OverviewWindow closing) {
         if (current == closing) current = null;
+        closing.undo.dismiss();
         if (closing.confirmation != null) closing.confirmation.dismiss();
         for (var menu : List.copyOf(closing.menus)) menu.dismiss();
         closing.menus.clear();
         if (closing.list != null) closing.list.setAdapter(null);
+    }
+
+    private void closeWithUndo(OverviewWindow opening, View content, String id) {
+        var closed = browserTabs.closeForUndo(id);
+        if (closed == null) return;
+        opening.undo.show(
+                content,
+                context.getString(R.string.tabs_closed),
+                () -> {
+                    if (current(opening)) browserTabs.undoClose(closed);
+                });
     }
 
     void dispose() {
@@ -200,8 +212,10 @@ final class BrowserTabsOverview {
                                                 .setPositiveButton(
                                                         R.string.ui_close,
                                                         (d, w) -> {
-                                                            if (current(opening))
+                                                            if (current(opening)) {
+                                                                opening.undo.dismiss();
                                                                 browserTabs.closeAll();
+                                                            }
                                                         })
                                                 .show();
                                 return true;
@@ -230,7 +244,7 @@ final class BrowserTabsOverview {
                         },
                         tab -> {
                             if (current(opening) && browserTabs.find(tab.id) == tab)
-                                browserTabs.close(tab.id);
+                                closeWithUndo(opening, content, tab.id);
                         });
         list.setAdapter(opening.adapter);
         opening.adapter.selection =
@@ -244,7 +258,10 @@ final class BrowserTabsOverview {
                                         "Close the selected tabs?",
                                         R.string.ui_close,
                                         () -> {
-                                            if (current(opening)) browserTabs.closeSelected(ids);
+                                            if (current(opening)) {
+                                                opening.undo.dismiss();
+                                                browserTabs.closeSelected(ids);
+                                            }
                                         }),
                         () -> MultiSelection.rebind(list),
                         true);
@@ -275,17 +292,7 @@ final class BrowserTabsOverview {
                                 if (!(tag instanceof String key)
                                         || !key.startsWith("select:")
                                         || !current(opening)) return;
-                                BrowserTabs.ClosedTab closed =
-                                        browserTabs.closeForUndo(key.substring(7));
-                                if (closed == null) return;
-                                Snackbar.make(content, R.string.tabs_closed, Snackbar.LENGTH_LONG)
-                                        .setAction(
-                                                R.string.ui_undo,
-                                                v -> {
-                                                    if (current(opening))
-                                                        browserTabs.undoClose(closed);
-                                                })
-                                        .show();
+                                closeWithUndo(opening, content, key.substring(7));
                             }
 
                             @Override

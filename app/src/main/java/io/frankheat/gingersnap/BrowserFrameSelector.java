@@ -175,6 +175,11 @@ final class BrowserFrameSelector extends LinearLayout {
         LayoutParams listParams = new LayoutParams(-1, height, 1);
         listParams.topMargin = dp(8);
         body.addView(list, listParams);
+        var empty = text(15);
+        empty.setGravity(android.view.Gravity.CENTER);
+        empty.setText(R.string.frame_no_matches);
+        body.addView(empty, new LayoutParams(listParams));
+        list.setEmptyView(empty);
         list.setOnItemClickListener(
                 (parent, row, index, id) -> {
                     Choice choice = adapter.values.get(index);

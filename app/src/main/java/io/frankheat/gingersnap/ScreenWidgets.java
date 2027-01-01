@@ -179,6 +179,23 @@ final class ScreenWidgets {
                 });
     }
 
+    static void filterStyle(MaterialButton button, boolean active) {
+        button.setBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(
+                        active
+                                ? MaterialColors.getColor(
+                                        button,
+                                        com.google.android.material.R.attr.colorPrimaryContainer)
+                                : android.graphics.Color.TRANSPARENT));
+        button.setIconTint(
+                android.content.res.ColorStateList.valueOf(
+                        MaterialColors.getColor(
+                                button,
+                                active
+                                        ? com.google.android.material.R.attr.colorOnPrimaryContainer
+                                        : androidx.appcompat.R.attr.colorPrimary)));
+    }
+
     int color(int attr) {
         return MaterialColors.getColor(context, attr, "Material theme required");
     }
