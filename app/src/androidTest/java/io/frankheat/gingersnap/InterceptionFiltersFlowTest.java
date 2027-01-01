@@ -225,6 +225,12 @@ public class InterceptionFiltersFlowTest {
                             .select();
                     root().findViewById(R.id.intercept_filter_reset).performClick();
                     assertEquals("", input(false, "paths").getText().toString());
+                });
+        RepeaterUi.click("Undo");
+        scenario.onActivity(
+                a -> {
+                    assertEquals("/api/", input(false, "paths").getText().toString());
+                    root().findViewById(R.id.intercept_filter_reset).performClick();
                     assertEquals("301, 4xx", input(true, "statuses").getText().toString());
                     root().findViewById(R.id.intercept_filter_apply).performClick();
                 });

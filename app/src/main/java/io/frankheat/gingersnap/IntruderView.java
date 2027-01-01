@@ -43,6 +43,7 @@ final class IntruderView extends LinearLayout {
     private final IntruderManager manager;
     private final Actions actions;
     private final IntruderDialogs dialogs;
+    private final SettingsUndo positionUndo = new SettingsUndo();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable saveTask = this::persist, queryTask = this::query;
     private final LinearLayout empty, workspace, requestPage, configuration, resultPage;
@@ -257,6 +258,7 @@ final class IntruderView extends LinearLayout {
         watch(
                 raw,
                 () -> {
+                    positionUndo.dismiss();
                     if (requestFind.active()) requestFind.changed();
                 });
         raw.addOnLayoutChangeListener(
@@ -276,7 +278,7 @@ final class IntruderView extends LinearLayout {
                                             EditorMenu.afterPopup(requestPage, requestFind::open);
                                             return true;
                                         });
-                        addPositionActions(menu.getMenu(), raw);
+                        addPositionActions(menu.getMenu(), raw, positionUndo);
                     }
                     addSessionActions(menu.getMenu());
                     menu.show();
@@ -490,6 +492,7 @@ final class IntruderView extends LinearLayout {
         if (disposed) return;
         String current = session.projectId();
         if (!owner.equals(current)) {
+            positionUndo.dismiss();
             closeSessions();
             persist();
             owner = current;
@@ -558,6 +561,7 @@ final class IntruderView extends LinearLayout {
     }
 
     private void selectSession(String selected) {
+        positionUndo.dismiss();
         persist();
         tab = selected;
         spec = null;
@@ -631,6 +635,7 @@ final class IntruderView extends LinearLayout {
         markButton.setVisibility(page == 0 ? VISIBLE : GONE);
         requestDock.refresh();
         requestPage.setVisibility(page == 0 ? VISIBLE : GONE);
+        if (page != 0) positionUndo.dismiss();
         if (page != 0 && requestFind.active()) requestFind.close();
         pages.findViewWithTag("configuration").setVisibility(page == 1 ? VISIBLE : GONE);
         resultPage.setVisibility(page == 2 ? VISIBLE : GONE);
@@ -698,7 +703,8 @@ final class IntruderView extends LinearLayout {
         }
     }
 
-    static void addPositionActions(android.view.Menu menu, android.widget.EditText raw) {
+    static void addPositionActions(
+            android.view.Menu menu, android.widget.EditText raw, SettingsUndo undo) {
         String text = raw.getText().toString();
         if (text.indexOf(IntruderPlan.MARK) < 0) return;
         java.util.List<IntruderPlan.Position> positions;
@@ -732,8 +738,21 @@ final class IntruderView extends LinearLayout {
             menu.add(1, View.generateViewId(), 12, "Clear positions")
                     .setOnMenuItemClickListener(
                             item -> {
-                                if (text.contentEquals(raw.getText()))
-                                    raw.setText(IntruderPlan.strip(text));
+                                if (!text.contentEquals(raw.getText())) return true;
+                                int start = raw.getSelectionStart(), end = raw.getSelectionEnd();
+                                String stripped = IntruderPlan.strip(text);
+                                raw.setText(stripped);
+                                undo.show(
+                                        raw,
+                                        "Positions cleared",
+                                        () -> {
+                                            if (!stripped.contentEquals(raw.getText())) return;
+                                            raw.setText(text);
+                                            if (start >= 0
+                                                    && end >= 0
+                                                    && Math.max(start, end) <= raw.length())
+                                                raw.setSelection(start, end);
+                                        });
                                 return true;
                             });
     }
@@ -1449,7 +1468,12 @@ final class IntruderView extends LinearLayout {
         importPosition = state.getInt("intruder_import_position", -1);
     }
 
+    void dismissPositionUndo() {
+        positionUndo.dismiss();
+    }
+
     void dispose() {
+        positionUndo.dismiss();
         closeSessions();
         requestFind.dispose();
         persist();

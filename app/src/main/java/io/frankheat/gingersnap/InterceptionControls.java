@@ -31,6 +31,7 @@ final class InterceptionControls {
     private MaterialButton done, reset;
     private MaterialTextView error;
     private boolean saving;
+    private final SettingsUndo resetUndo = new SettingsUndo();
 
     InterceptionControls(
             Context context,
@@ -92,6 +93,7 @@ final class InterceptionControls {
     }
 
     void dismiss() {
+        resetUndo.dismiss();
         if (discard != null) discard.dismiss();
         dialog.dismiss();
     }
@@ -162,8 +164,19 @@ final class InterceptionControls {
         reset.setText(R.string.intercept_filter_reset);
         reset.setOnClickListener(
                 v -> {
-                    (tabs.getSelectedTabPosition() == 1 ? response : request).reset();
+                    Pane pane = tabs.getSelectedTabPosition() == 1 ? response : request;
+                    if (InterceptFilters.ALL.equals(pane.read())) return;
+                    var before = pane.state();
+                    pane.reset();
                     updateApply();
+                    resetUndo.showAbove(
+                            root,
+                            footer,
+                            "Filters reset",
+                            () -> {
+                                pane.restore(before);
+                                updateApply();
+                            });
                 });
         footer.addView(reset, new LinearLayout.LayoutParams(0, -2, 1));
         done = new MaterialButton(context);
@@ -223,11 +236,13 @@ final class InterceptionControls {
     }
 
     private void select(int stage) {
+        resetUndo.dismiss();
         request.scroll.setVisibility(stage == 1 ? View.GONE : View.VISIBLE);
         response.scroll.setVisibility(stage == 1 ? View.VISIBLE : View.GONE);
     }
 
     private void updateApply() {
+        resetUndo.dismiss();
         if (done == null || saving) return;
         error.setVisibility(View.GONE);
         var a = request.read();
@@ -266,6 +281,7 @@ final class InterceptionControls {
             return;
         }
         saving = true;
+        resetUndo.dismiss();
         done.setText(R.string.scope_saving);
         done.setEnabled(false);
         reset.setEnabled(false);

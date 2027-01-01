@@ -25,13 +25,14 @@ final class MatchReplaceEditor {
     private final AppCompatDialog dialog;
     private final List<MatchReplace.Rule> rules = new ArrayList<>();
     private final Bundle restored;
-    private LinearLayout root;
+    private LinearLayout root, footer;
     private RecyclerView list;
     private Adapter adapter;
     private ItemTouchHelper drag;
     private MaterialToolbar toolbar;
     private MultiSelection<String> selection;
     private boolean saving, editing, dragChanged;
+    private final SettingsUndo undo = new SettingsUndo();
     private int editIndex = -1;
     private MatchReplace.Rule base;
     private TextInputEditText name, header, match, replacement;
@@ -161,6 +162,7 @@ final class MatchReplaceEditor {
     }
 
     private void page(String title) {
+        undo.dismiss();
         root.removeAllViews();
         toolbar = new MaterialToolbar(context);
         toolbar.setTitle(title);
@@ -203,6 +205,7 @@ final class MatchReplaceEditor {
                 "Delete the selected rules?",
                 R.string.projects_delete,
                 () -> {
+                    var before = List.copyOf(rules);
                     for (int i = rules.size() - 1; i >= 0; i--) {
                         if (ids.contains(rules.get(i).id())) {
                             rules.remove(i);
@@ -210,16 +213,18 @@ final class MatchReplaceEditor {
                         }
                     }
                     if (rules.size() == 1) adapter.notifyItemChanged(0);
-                    save();
+                    save(before, ids.size() == 1 ? "Rule deleted" : "Rules deleted");
                 });
     }
 
     private void enableSelected(boolean enabled) {
         if (saving) return;
         var ids = selection.snapshot();
+        var before = List.copyOf(rules);
         rules.replaceAll(r -> ids.contains(r.id()) ? r.enabled(enabled) : r);
         selection.clear();
-        save();
+        if (!rules.equals(before))
+            save(before, enabled ? "Selection enabled" : "Selection disabled");
     }
 
     private void showList() {
@@ -278,6 +283,7 @@ final class MatchReplaceEditor {
                                 int from = a.getBindingAdapterPosition(),
                                         to = b.getBindingAdapterPosition();
                                 if (saving || from < 0 || to < 0) return false;
+                                undo.dismiss();
                                 rules.add(to, rules.remove(from));
                                 dragChanged = true;
                                 adapter.notifyItemMoved(from, to);
@@ -301,7 +307,7 @@ final class MatchReplaceEditor {
                         16);
         help.addView(emptyHint);
         emptyHint.setVisibility(rules.isEmpty() ? View.VISIBLE : View.GONE);
-        LinearLayout footer = column();
+        footer = column();
         footer.setPadding(dp(20), dp(8), dp(20), dp(12));
         var add =
                 button(
@@ -673,9 +679,32 @@ final class MatchReplaceEditor {
         error.setVisibility(View.VISIBLE);
     }
 
-    // A failed save restores the entire authoritative rule set, including order.
-    @android.annotation.SuppressLint("NotifyDataSetChanged")
     private void save() {
+        save(null, null);
+    }
+
+    private void restoreRules(List<MatchReplace.Rule> before) {
+        if (saving
+                || editing
+                || !showing()
+                || !owner.equals(session.projectId())
+                || session.changingProject
+                || !rules.equals(session.matchReplace().rules)) return;
+        selection.clear();
+        rules.clear();
+        rules.addAll(before);
+        refreshList();
+        save();
+    }
+
+    // Undo and failed saves restore the complete rule list, including its order.
+    @android.annotation.SuppressLint("NotifyDataSetChanged")
+    private void refreshList() {
+        adapter.notifyDataSetChanged();
+    }
+
+    private void save(List<MatchReplace.Rule> before, String message) {
+        undo.dismiss();
         if (saving) return;
         boolean fromList = !editing;
         saving = true;
@@ -698,6 +727,12 @@ final class MatchReplaceEditor {
                                                     dialog.setCancelable(true);
                                                     if (!fromList) interactive(root, true);
                                                     if (failure == null) {
+                                                        if (before != null)
+                                                            undo.showAbove(
+                                                                    root,
+                                                                    footer,
+                                                                    message,
+                                                                    () -> restoreRules(before));
                                                         if (fromList) {
                                                             emptyHint.setVisibility(
                                                                     rules.isEmpty()
@@ -710,7 +745,7 @@ final class MatchReplaceEditor {
                                                         rules.clear();
                                                         rules.addAll(session.matchReplace().rules);
                                                         if (fromList) {
-                                                            adapter.notifyDataSetChanged();
+                                                            refreshList();
                                                             emptyHint.setVisibility(
                                                                     rules.isEmpty()
                                                                             ? View.VISIBLE

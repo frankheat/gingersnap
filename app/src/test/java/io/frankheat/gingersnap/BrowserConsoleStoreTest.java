@@ -7,6 +7,45 @@ import static io.frankheat.gingersnap.BrowserConsoleStore.*;
 
 public class BrowserConsoleStoreTest {
     @Test
+    public void undoMergesNewMessagesAndCommandsWithoutDuplicates() {
+        var store = new BrowserConsoleStore();
+        var key = new Key("project", "tab");
+        store.command(key, "a");
+        store.command(key, "b");
+        var restore = store.clearForUndo(key, false);
+        store.command(key, "c");
+        restore.run();
+        restore.run();
+        assertEquals(List.of("a", "b", "c"), store.entries(key).stream().map(Entry::text).toList());
+        var commands = store.clearForUndo(key, true);
+        store.command(key, "b");
+        store.command(key, "d");
+        commands.run();
+        assertEquals(List.of("a", "c", "b", "d"), store.history(key));
+        var expired = store.clearForUndo(key, false);
+        store.clear(key);
+        expired.run();
+        assertTrue(store.entries(key).isEmpty());
+    }
+
+    @Test
+    public void undoPreservesBoundedLogsAndCannotCrossProjectRemoval() {
+        var store = new BrowserConsoleStore();
+        var key = new Key("project", "tab");
+        for (int i = 0; i < MAX_PER_TAB; i++) store.command(key, "cmd" + i);
+        var undo = store.clearForUndo(key, false);
+        store.command(key, "new");
+        undo.run();
+        assertEquals(MAX_PER_TAB, store.entries(key).size());
+        assertEquals("cmd1", store.entries(key).get(0).text());
+        var expired = store.clearForUndo(key, true);
+        store.clearProject("project");
+        store.command(key, "fresh");
+        expired.run();
+        assertEquals(List.of("fresh"), store.history(key));
+    }
+
+    @Test
     public void boundedBuffersKeepNewestMessagesAndSeparateProjectsAndTabs() {
         var store = new BrowserConsoleStore();
         var first = new Key("a", "tab");
@@ -40,7 +79,7 @@ public class BrowserConsoleStoreTest {
         assertTrue(store.entries(key).isEmpty());
         assertEquals(50, store.history(key).size());
         assertEquals("var kept = 1", store.draft(key));
-        store.clearHistory(key);
+        store.clearForUndo(key, true);
         assertTrue(store.history(key).isEmpty());
     }
 

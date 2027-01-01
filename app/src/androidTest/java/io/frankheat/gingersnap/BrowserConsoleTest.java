@@ -73,6 +73,26 @@ public class BrowserConsoleTest {
     }
 
     @Test
+    public void undoClearRestoresMessagesAndCommandsSeparately() throws Exception {
+        scenario.onActivity(a -> hub(a).show(BrowserHub.Screen.CONSOLE));
+        await(() -> contains("fixture-warning"));
+        page.store.command(page.key, "first");
+        scenario.onActivity(a -> dialog(a).findViewById(R.id.console_options).performClick());
+        RepeaterUi.click("Clear console");
+        await(() -> !contains("fixture-warning"));
+        page.store.command(page.key, "second");
+        RepeaterUi.click("Undo");
+        await(() -> contains("fixture-warning") && contains("second"));
+        scenario.onActivity(a -> dialog(a).findViewById(R.id.console_options).performClick());
+        RepeaterUi.click("Command history");
+        RepeaterUi.click("Clear history");
+        await(() -> page.store.history(page.key).isEmpty());
+        assertTrue(contains("second"));
+        RepeaterUi.click("Undo");
+        await(() -> page.store.history(page.key).contains("first"));
+    }
+
+    @Test
     public void consoleFiltersPersistImmediatelyAndReset() throws Exception {
         scenario.onActivity(a -> hub(a).show(BrowserHub.Screen.CONSOLE));
         await(() -> read(a -> dialog(a).findViewById(R.id.console_filter) != null));

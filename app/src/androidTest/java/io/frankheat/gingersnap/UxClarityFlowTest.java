@@ -145,6 +145,24 @@ public class UxClarityFlowTest {
         screenshot("ux-no-results.png");
         scenario.onActivity(a -> a.findViewById(R.id.ux_empty_action).performClick());
         await(a -> !session.loadingHistory && session.historySnapshot().total() == 4);
+        RepeaterUi.click("Undo");
+        await(
+                a ->
+                        !session.loadingHistory
+                                && session.historySnapshot().items().isEmpty()
+                                && a.findViewById(R.id.ux_empty_action).isShown());
+        scenario.onActivity(
+                a -> {
+                    assertEquals(
+                            "missing-needle",
+                            ((EditText) a.findViewById(R.id.history_filter)).getText().toString());
+                    assertEquals(
+                            2,
+                            HistoryQueryPresentation.active(session.historySnapshot().query())
+                                    .size());
+                });
+        scenario.onActivity(a -> a.findViewById(R.id.ux_empty_action).performClick());
+        await(a -> !session.loadingHistory && session.historySnapshot().total() == 4);
         scenario.onActivity(
                 a -> {
                     assertEquals(

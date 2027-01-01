@@ -36,6 +36,7 @@ final class BrowserConsoleView extends LinearLayout {
     private final MaterialCardView suggestionBox;
     private final MaterialTextView status, empty;
     private final MaterialButton run, filter;
+    private final SettingsUndo clearUndo = new SettingsUndo();
     private final TextInputEditText search;
     private final ConsoleInput input;
     private final LinearLayout searchRow, entry;
@@ -476,7 +477,7 @@ final class BrowserConsoleView extends LinearLayout {
         menu.setOnMenuItemClickListener(
                 item -> {
                     switch (item.getItemId()) {
-                        case 1 -> store.clear(key);
+                        case 1 -> clear(false);
                         case 2 -> prefs.setConsolePreserveLog(!prefs.consolePreserveLog());
                         case 3 -> {
                             prefs.setConsoleAutocomplete(!prefs.consoleAutocomplete());
@@ -496,6 +497,13 @@ final class BrowserConsoleView extends LinearLayout {
                     return true;
                 });
         menu.show();
+    }
+
+    private void clear(boolean commands) {
+        var restore = store.clearForUndo(key, commands);
+        if (restore != null)
+            clearUndo.showAbove(
+                    this, entry, commands ? "Command history cleared" : "Console cleared", restore);
     }
 
     private void history() {
@@ -531,7 +539,7 @@ final class BrowserConsoleView extends LinearLayout {
                                                     android.view.inputmethod.InputMethodManager
                                                             .SHOW_IMPLICIT);
                                 })
-                        .setNeutralButton(R.string.console_clear, (d, w) -> store.clearHistory(key))
+                        .setNeutralButton(R.string.ui_clear_history, (d, w) -> clear(true))
                         .setNegativeButton(R.string.ui_close, null));
     }
 
@@ -590,6 +598,7 @@ final class BrowserConsoleView extends LinearLayout {
     }
 
     void dispose() {
+        clearUndo.dismiss();
         disposed = true;
         contextPicker.dispose();
         if (auxiliary != null) auxiliary.dismiss();

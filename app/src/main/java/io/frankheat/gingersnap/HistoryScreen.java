@@ -39,6 +39,10 @@ final class HistoryScreen {
         return menu;
     }
 
+    void dismissQueryUndo() {
+        queryUndo.dismiss();
+    }
+
     void projectChanged() {
         selection.sync(session.projectId());
         closeWindows();
@@ -46,6 +50,7 @@ final class HistoryScreen {
     }
 
     private void closeWindows() {
+        queryUndo.dismiss();
         for (var dialog : List.copyOf(windows)) dialog.dismiss();
         windows.clear();
         for (var menu : List.copyOf(menus)) menu.dismiss();
@@ -56,6 +61,7 @@ final class HistoryScreen {
     private RecyclerView historyList;
     private HistoryCardsAdapter historyAdapter;
     private HistoryQuery historyQuery;
+    private final SettingsUndo queryUndo = new SettingsUndo();
     private TextInputEditText filter;
     private MaterialTextView historyClearStatus;
     private EmptyStateView historyEmpty;
@@ -197,7 +203,12 @@ final class HistoryScreen {
                     return false;
                 });
         search.clear.setId(R.id.history_search_clear);
-        widgets.watch(filter, this::render);
+        widgets.watch(
+                filter,
+                () -> {
+                    queryUndo.dismiss();
+                    render();
+                });
         searchRow.addView(search, new LinearLayout.LayoutParams(0, -2, 1));
         MaterialButton filters =
                 widgets.iconButton(
@@ -307,6 +318,7 @@ final class HistoryScreen {
     }
 
     private void toggleSelection(Exchange exchange) {
+        queryUndo.dismiss();
         if (!selection.contains(exchange.id())
                 && (exchange.state().equals("Pending") || exchange.state().equals("In progress"))) {
             message(getString(R.string.history_pending_selection));
@@ -413,6 +425,7 @@ final class HistoryScreen {
     }
 
     private void applyQuery(HistoryQuery query) {
+        queryUndo.dismiss();
         if (hasSelection()) clearSelection();
         historyQuery = query;
         preferences.setHistoryQuery(query);
@@ -666,8 +679,18 @@ final class HistoryScreen {
                     R.string.ux_clear_search_filters,
                     () -> {
                         actions.dismissInput();
+                        String text = filter.getText().toString();
+                        HistoryQuery previous = historyQuery;
                         filter.setText("");
-                        applyQuery(HistoryQueryPresentation.clear(historyQuery));
+                        applyQuery(HistoryQueryPresentation.clear(previous));
+                        queryUndo.show(
+                                historySearchRow,
+                                "Search and filters cleared",
+                                () -> {
+                                    filter.setText(text);
+                                    filter.setSelection(text.length());
+                                    applyQuery(previous);
+                                });
                     });
         else if (!session.proxyEnabled())
             historyEmpty.show(

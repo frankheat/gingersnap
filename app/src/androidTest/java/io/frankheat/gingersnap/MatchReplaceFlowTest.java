@@ -297,7 +297,7 @@ public class MatchReplaceFlowTest {
                                 new Rule(
                                         "other",
                                         "Other",
-                                        true,
+                                        false,
                                         first.tools(),
                                         first.direction(),
                                         first.location(),
@@ -312,7 +312,9 @@ public class MatchReplaceFlowTest {
         scenario = ActivityScenario.launch(MainActivity.class);
         open();
         awaitReady();
-        for (boolean deleting : new boolean[] {false, true}) {
+        var original = List.copyOf(session.matchReplace().rules);
+        for (String operation : List.of("Disable selected", "Enable selected", "Delete")) {
+            boolean deleting = operation.equals("Delete");
             scenario.onActivity(
                     a -> {
                         View toggle =
@@ -344,10 +346,17 @@ public class MatchReplaceFlowTest {
                 RepeaterUi.click("Delete");
                 await(() -> session.matchReplace().rules.isEmpty());
             } else {
-                RepeaterUi.click("Disable selected");
-                await(() -> session.matchReplace().rules.stream().noneMatch(r -> r.enabled()));
+                RepeaterUi.click(operation);
+                boolean enabled = operation.equals("Enable selected");
+                await(
+                        () ->
+                                session.matchReplace().rules.stream()
+                                        .allMatch(r -> r.enabled() == enabled));
                 awaitReady();
             }
+            RepeaterUi.click("Undo");
+            await(() -> session.matchReplace().rules.equals(original));
+            awaitReady();
         }
     }
 

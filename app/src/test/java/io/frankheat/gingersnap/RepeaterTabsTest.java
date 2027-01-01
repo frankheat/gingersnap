@@ -5,6 +5,36 @@ import java.util.List;
 import static org.junit.Assert.*;
 
 public class RepeaterTabsTest {
+    @Test
+    public void undoCloseRestoresSelectionPositionAndOriginalEntry() {
+        var t = tabs();
+        var first = t.selected();
+        var middle = t.add(null);
+        var last = t.add(null);
+        t.select(middle.id);
+        var closed = t.closeForUndo(middle.id);
+        assertSame(last, t.selected());
+        assertTrue(t.finishClose(closed, true));
+        assertEquals(List.of(first, middle, last), t.entries());
+        assertSame(middle, t.selected());
+        assertFalse(t.finishClose(closed, true));
+    }
+
+    @Test
+    public void undoOnlyReplacesUntouchedPlaceholder() {
+        var t = tabs();
+        var original = t.selected();
+        var closed = t.closeForUndo(original.id);
+        assertTrue(t.finishClose(closed, true));
+        assertEquals(List.of(original), t.entries());
+        closed = t.closeForUndo(original.id);
+        var next = t.selected();
+        next.raw = "edited";
+        assertTrue(t.finishClose(closed, true));
+        assertEquals(List.of(original, next), t.entries());
+        assertSame(next, t.selected());
+    }
+
     private RepeaterTabs tabs() {
         return new RepeaterTabs(new RepeaterTabs.State(List.of(), "", 1));
     }

@@ -36,6 +36,11 @@ final class RepeaterSessionsSheet extends BottomSheetDialog {
     private final MultiSelection<String> selection;
 
     private androidx.appcompat.app.AlertDialog confirmation;
+    final SettingsUndo undo = new SettingsUndo();
+
+    View undoAnchor() {
+        return panel;
+    }
 
     void closeRequests(String id, RepeaterTabs.Close action) {
         if (!isShowing() || confirmation != null) return;
@@ -69,6 +74,7 @@ final class RepeaterSessionsSheet extends BottomSheetDialog {
 
     @Override
     public void onDetachedFromWindow() {
+        undo.dismiss();
         if (confirmation != null) confirmation.dismiss();
         confirmation = null;
         super.onDetachedFromWindow();
@@ -80,7 +86,7 @@ final class RepeaterSessionsSheet extends BottomSheetDialog {
                 getContext().getString(R.string.repeater_close_warning),
                 R.string.selection_close,
                 () -> {
-                    dismiss();
+                    if (ids.size() > 1) dismiss();
                     closeSelected.accept(ids);
                 });
     }
@@ -131,6 +137,7 @@ final class RepeaterSessionsSheet extends BottomSheetDialog {
                             public void onSelectedChanged(
                                     RecyclerView.ViewHolder holder, int state) {
                                 if (state == ItemTouchHelper.ACTION_STATE_DRAG) {
+                                    undo.dismiss();
                                     dragging = true;
                                     holder.itemView.setPressed(false);
                                     cancelled = false;

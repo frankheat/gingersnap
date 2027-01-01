@@ -303,12 +303,7 @@ final class RepeaterScreen {
                         },
                         ids -> {
                             if (!active() || repeaterTabs != bound) return;
-                            captureRepeaterTab();
-                            bound.closeSelected(ids);
-                            if (!shownRepeaterId.equals(bound.selected().id))
-                                loadRepeaterTab(bound.selected());
-                            renderRepeaterTabs();
-                            actions.persistWorkspace();
+                            closeRequests(bound, ids);
                         });
         var opened = repeaterSessions;
         opened.setOnDismissListener(
@@ -316,6 +311,39 @@ final class RepeaterScreen {
                     if (repeaterSessions == opened) repeaterSessions = null;
                 });
         repeaterSessions.show();
+    }
+
+    private void closeRequests(RepeaterTabs bound, Set<String> ids) {
+        var sheet = repeaterSessions;
+        if (sheet != null) sheet.undo.dismiss();
+        captureRepeaterTab();
+        if (ids.size() == 1 && sheet != null && sheet.isShowing()) {
+            var closed = bound.closeForUndo(ids.iterator().next());
+            if (closed == null) return;
+            refreshAfterClose();
+            sheet.undo.show(
+                    sheet.undoAnchor(),
+                    "Request closed",
+                    () -> {
+                        if (!active() || repeaterTabs != bound || !sheet.isShowing()) return;
+                        captureRepeaterTab();
+                        if (bound.finishClose(closed, true)) refreshAfterClose();
+                    },
+                    () -> {
+                        if (bound.finishClose(closed, false) && active() && bound == repeaterTabs)
+                            actions.persistWorkspace();
+                    });
+        } else {
+            bound.closeSelected(ids);
+            refreshAfterClose();
+        }
+    }
+
+    private void refreshAfterClose() {
+        if (!shownRepeaterId.equals(repeaterTabs.selected().id))
+            loadRepeaterTab(repeaterTabs.selected());
+        renderRepeaterTabs();
+        actions.persistWorkspace();
     }
 
     private void captureRepeaterTab() {

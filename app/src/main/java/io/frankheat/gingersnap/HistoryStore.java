@@ -1160,6 +1160,10 @@ final class HistoryStore extends SQLiteOpenHelper {
     }
 
     void saveWorkspace(String project, Workspace workspace) throws Exception {
+        saveWorkspace(project, workspace, false);
+    }
+
+    void saveWorkspace(String project, Workspace workspace, boolean deferCleanup) throws Exception {
         if (!exists(project)) return;
         android.util.AtomicFile file =
                 new android.util.AtomicFile(new File(bodies, project + "-workspace"));
@@ -1183,6 +1187,9 @@ final class HistoryStore extends SQLiteOpenHelper {
                     saveRepeaterResponse(project, tab.id(), capture.response(), tab.responseId());
             }
         }
+        // The closed tab is not serialized. Its request bodies and versioned responses
+        // must remain readable until the sheet commits or restores the close.
+        if (deferCleanup) return;
         cleanupRepeaterResponses(project, retained);
         RequestFiles.cleanup(
                 bodies, project + "-workspace-body-", RequestFiles.references(encoded));

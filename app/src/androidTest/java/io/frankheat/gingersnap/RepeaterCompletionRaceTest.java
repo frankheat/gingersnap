@@ -54,6 +54,25 @@ public class RepeaterCompletionRaceTest {
     }
 
     @Test
+    public void replyDuringUndoWindowIsAttachedToTheRestoredRequest() throws Exception {
+        var model = session.repeaterTabs();
+        var entry = model.selected();
+        entry.busy = true;
+        String token = session.beginRepeaterSend(owner, entry.id);
+        var closed = model.closeForUndo(entry.id);
+        assertTrue(
+                session.completeRepeaterSend(
+                        owner, model, entry, reply("late", "body"), "preview", token));
+        assertTrue(model.finishClose(closed, true));
+        assertFalse(model.selected().busy);
+        assertEquals("late", model.selected().responseId);
+        session.flush().get(10, TimeUnit.SECONDS);
+        assertArrayEquals(
+                "body".getBytes(StandardCharsets.UTF_8),
+                session.repeaterResponse(owner, entry.id, "late").get().body());
+    }
+
+    @Test
     public void aLateReplyFromAnEarlierProjectSessionCannotReplaceANewerSend() throws Exception {
         var old = session.repeaterTabs();
         var previous = old.selected();

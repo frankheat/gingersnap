@@ -8,7 +8,8 @@ final class BrowserConsoleStore {
             MAX_TOTAL = 2000,
             MAX_BUFFERS = 32,
             MAX_TEXT = 8000,
-            MAX_COMMAND = 8192;
+            MAX_COMMAND = 8192,
+            MAX_HISTORY = 50;
 
     enum Level {
         LOG,
@@ -35,6 +36,7 @@ final class BrowserConsoleStore {
         final ArrayDeque<Entry> entries = new ArrayDeque<>();
         final ArrayList<String> history = new ArrayList<>();
         String draft = "";
+        long clearVersion;
     }
 
     private final LinkedHashMap<Key, Buffer> buffers = new LinkedHashMap<>(16, .75f, true);
@@ -99,7 +101,7 @@ final class BrowserConsoleStore {
             Buffer buffer = buffer(key);
             buffer.history.remove(command);
             buffer.history.add(clip(command, MAX_COMMAND));
-            while (buffer.history.size() > 50) buffer.history.remove(0);
+            while (buffer.history.size() > MAX_HISTORY) buffer.history.remove(0);
         }
         add(key, Level.INPUT, command, "", 0, true);
     }
@@ -110,17 +112,56 @@ final class BrowserConsoleStore {
             if (buffer != null) {
                 total -= buffer.entries.size();
                 buffer.entries.clear();
+                buffer.clearVersion++;
             }
         }
         changed();
     }
 
-    void clearHistory(Key key) {
+    // Keep the snapshot only for the lifetime of the action. Page navigation can clear
+    // the same tab again, and project changes can evict the entire buffer.
+    Runnable clearForUndo(Key key, boolean commands) {
+        Buffer buffer;
+        long version;
+        List<Entry> messages;
+        List<String> history;
         synchronized (this) {
-            Buffer buffer = buffers.get(key);
-            if (buffer != null) buffer.history.clear();
+            buffer = buffers.get(key);
+            if (buffer == null || (commands ? buffer.history.isEmpty() : buffer.entries.isEmpty()))
+                return null;
+            version = ++buffer.clearVersion;
+            history = commands ? List.copyOf(buffer.history) : List.of();
+            messages = commands ? List.of() : List.copyOf(buffer.entries);
+            if (commands) buffer.history.clear();
+            else {
+                total -= messages.size();
+                buffer.entries.clear();
+            }
         }
         changed();
+        return () -> {
+            synchronized (this) {
+                if (buffers.get(key) != buffer || buffer.clearVersion != version) return;
+                buffer.clearVersion++;
+                if (commands) {
+                    for (int i = history.size() - 1;
+                            i >= 0 && buffer.history.size() < MAX_HISTORY;
+                            i--) {
+                        String old = history.get(i);
+                        if (!buffer.history.contains(old)) buffer.history.add(0, old);
+                    }
+                } else {
+                    // Prefer new output. Restoring one tab must not evict other tabs' logs.
+                    for (int i = messages.size() - 1;
+                            i >= 0 && total < MAX_TOTAL && buffer.entries.size() < MAX_PER_TAB;
+                            i--) {
+                        buffer.entries.addFirst(messages.get(i));
+                        total++;
+                    }
+                }
+            }
+            changed();
+        };
     }
 
     void clearProject(String project) {

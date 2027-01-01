@@ -23,6 +23,47 @@ public class IntruderFlowTest {
     private final List<Echo> servers = new ArrayList<>();
 
     @Test
+    public void undoClearPositionsRestoresTemplateAndCaret() throws Exception {
+        session.intruder.create(owner, IntruderSpec.empty()).get();
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(
+                    a -> {
+                        ((BottomNavigationView) a.findViewById(R.id.navigation))
+                                .setSelectedItemId(R.id.nav_tools);
+                        TabLayout tools = a.findViewById(R.id.tool_tabs);
+                        for (int i = 0; i < tools.getTabCount(); i++)
+                            if (tools.getTabAt(i).getTag() == ToolLayout.Tool.INTRUDER)
+                                tools.getTabAt(i).select();
+                    });
+            UiWait.until(
+                    scenario, "Intruder editor", a -> a.findViewById(R.id.intruder_raw).isShown());
+            String template = "GET /§a§/§b§ HTTP/1.1\nHost: example.test\n\n";
+            scenario.onActivity(
+                    a -> {
+                        var raw = (android.widget.EditText) a.findViewById(R.id.intruder_raw);
+                        raw.setText(template);
+                        raw.setSelection(6);
+                        a.findViewById(R.id.intruder_editor_options).performClick();
+                    });
+            RepeaterUi.click("Clear positions");
+            scenario.onActivity(
+                    a ->
+                            assertEquals(
+                                    IntruderPlan.strip(template),
+                                    ((android.widget.EditText) a.findViewById(R.id.intruder_raw))
+                                            .getText()
+                                            .toString()));
+            RepeaterUi.click("Undo");
+            scenario.onActivity(
+                    a -> {
+                        var raw = (android.widget.EditText) a.findViewById(R.id.intruder_raw);
+                        assertEquals(template, raw.getText().toString());
+                        assertEquals(6, raw.getSelectionStart());
+                    });
+        }
+    }
+
+    @Test
     public void editorPositionMenuFollowsCountAndCaret() {
         try (var scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(
@@ -30,12 +71,12 @@ public class IntruderFlowTest {
                         var field = new android.widget.EditText(a);
                         var menu = new android.widget.PopupMenu(a, field).getMenu();
                         field.setText("abc");
-                        IntruderView.addPositionActions(menu, field);
+                        IntruderView.addPositionActions(menu, field, new SettingsUndo());
                         assertEquals(0, menu.size());
                         for (int caret : new int[] {0, 3}) {
                             field.setText("a §b§ c");
                             field.setSelection(caret);
-                            IntruderView.addPositionActions(menu, field);
+                            IntruderView.addPositionActions(menu, field, new SettingsUndo());
                             assertEquals(1, menu.size());
                             assertEquals("Remove position", menu.getItem(0).getTitle());
                             assertTrue(
@@ -45,18 +86,18 @@ public class IntruderFlowTest {
                         }
                         field.setText("a §b§ §c§");
                         field.setSelection(0);
-                        IntruderView.addPositionActions(menu, field);
+                        IntruderView.addPositionActions(menu, field, new SettingsUndo());
                         assertEquals(2, menu.size());
                         assertFalse(menu.getItem(0).isEnabled());
                         assertTrue(menu.getItem(1).isEnabled());
                         menu.clear();
                         field.setSelection(7);
-                        IntruderView.addPositionActions(menu, field);
+                        IntruderView.addPositionActions(menu, field, new SettingsUndo());
                         assertTrue(menu.performIdentifierAction(menu.getItem(0).getItemId(), 0));
                         assertEquals("a §b§ c", field.getText().toString());
                         menu.clear();
                         field.setText("a §b");
-                        IntruderView.addPositionActions(menu, field);
+                        IntruderView.addPositionActions(menu, field, new SettingsUndo());
                         assertEquals(1, menu.size());
                         assertEquals("Clear positions", menu.getItem(0).getTitle());
                         assertTrue(menu.performIdentifierAction(menu.getItem(0).getItemId(), 0));

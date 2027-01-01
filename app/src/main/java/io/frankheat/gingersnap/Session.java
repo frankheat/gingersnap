@@ -775,12 +775,14 @@ public final class Session implements ProxyEngine.Listener {
         if (owner.isEmpty()) return;
         if (owner.equals(projectId)) workspace = draft;
         unsavedWorkspaces.put(owner, draft);
+        // Capture on the UI side, before the queued disk write can outlive the undo window.
+        boolean deferCleanup = owner.equals(projectId) && repeaterTabs.pendingClose();
         if (StorageGuard.paused()) return;
         persistence.execute(
                 () -> {
                     try {
                         StorageGuard.requireWritable();
-                        store.saveWorkspace(owner, draft);
+                        store.saveWorkspace(owner, draft, deferCleanup);
                         unsavedWorkspaces.remove(owner, draft);
                     } catch (Exception e) {
                         if (!StorageGuard.report(e)) error("Saving project: " + e.getMessage());
@@ -820,7 +822,7 @@ public final class Session implements ProxyEngine.Listener {
         // A reopened project restores the same tab IDs into a new model. An older send must
         // never replace a newer response, clear its busy state, or overwrite its saved body.
         if (!repeaterSends.remove(new RepeaterSend(owner, entry.id), token)
-                || source.find(entry.id) == null) return false;
+                || !source.acceptsResult(entry)) return false;
         entry.busy = false;
         entry.error = result.error();
         entry.responseId = result.response() == null ? "" : result.id();

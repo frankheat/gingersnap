@@ -286,6 +286,54 @@ final class RepeaterTabs {
 
     private final List<Entry> entries = new ArrayList<>();
     private String selected;
+    private Closed pending;
+
+    record Closed(Entry entry, int index, boolean selected, String fallback, boolean placeholder) {}
+
+    Closed closeForUndo(String id) {
+        var entry = find(id);
+        if (entry == null) return null;
+        int index = entries.indexOf(entry);
+        boolean active = entry == selected();
+        boolean last = entries.size() == 1;
+        close(id, Close.CURRENT);
+        pending = new Closed(entry, index, active, selected, last);
+        return pending;
+    }
+
+    boolean pendingClose() {
+        return pending != null;
+    }
+
+    boolean acceptsResult(Entry entry) {
+        return find(entry.id) == entry || pending != null && pending.entry() == entry;
+    }
+
+    boolean finishClose(Closed closed, boolean restore) {
+        if (closed == null || pending != closed) return false;
+        pending = null;
+        if (restore) {
+            var placeholder = find(closed.fallback());
+            boolean untouched =
+                    placeholder != null
+                            && closed.placeholder()
+                            && !placeholder.busy
+                            && placeholder.revision == 0
+                            // Binding a blank editor parses its original request even without an
+                            // edit.
+                            && placeholder.name.isEmpty()
+                            && DEFAULT_URL.equals(placeholder.url)
+                            && DEFAULT_RAW.equals(placeholder.raw)
+                            && placeholder.draftMode == HttpMessageDocument.Mode.PRETTY;
+            if (untouched) entries.remove(placeholder);
+            entries.add(Math.min(closed.index(), entries.size()), closed.entry());
+            if (closed.selected()
+                    && selected.equals(closed.fallback())
+                    && (!closed.placeholder() || untouched)) selected = closed.entry().id;
+        }
+        return true;
+    }
+
     private long nextNumber;
 
     RepeaterTabs(State state) {

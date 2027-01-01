@@ -686,6 +686,10 @@ public final class MainActivity extends AppCompatActivity {
                     }
                     boolean destinationChanged = currentDestination != item.getItemId();
                     if (destinationChanged && toolSwipe != null) toolSwipe.cancel();
+                    if (destinationChanged && currentDestination == R.id.nav_tools) {
+                        historyScreen.dismissQueryUndo();
+                        intruderView.dismissPositionUndo();
+                    }
                     if (destinationChanged && scrollChrome != null) scrollChrome.reset();
                     currentDestination = item.getItemId();
                     browserVisible = currentDestination == R.id.nav_browser;
@@ -1008,7 +1012,11 @@ public final class MainActivity extends AppCompatActivity {
     private void displayTool(Tool tool, boolean animate) {
         if (toolSwipe != null) toolSwipe.cancel();
         if (notesView != null && tool != Tool.NOTES) notesView.flush();
-        if (tool != Tool.HISTORY) historyScreen.clearSelection();
+        if (tool != Tool.HISTORY) {
+            historyScreen.dismissQueryUndo();
+            historyScreen.clearSelection();
+        }
+        if (tool != Tool.INTRUDER) intruderView.dismissPositionUndo();
         if (scrollChrome != null) scrollChrome.reset();
         historyPage.setVisibility(tool == Tool.HISTORY ? View.VISIBLE : View.GONE);
         interceptPage.setVisibility(tool == Tool.INTERCEPT ? View.VISIBLE : View.GONE);

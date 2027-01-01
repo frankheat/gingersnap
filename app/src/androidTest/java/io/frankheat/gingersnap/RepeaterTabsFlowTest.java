@@ -106,6 +106,24 @@ public class RepeaterTabsFlowTest {
     }
 
     @Test
+    public void undoCloseRestoresTheLastRequestInThePicker() throws Exception {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(a -> tool(a));
+            var model = session().repeaterTabs();
+            var original = model.selected();
+            RepeaterUi.currentRequestOptions(scenario);
+            click("Close");
+            assertNull(model.find(original.id));
+            click("Undo");
+            scenario.onActivity(
+                    a -> {
+                        assertSame(original, model.selected());
+                        assertEquals(1, model.entries().size());
+                    });
+        }
+    }
+
+    @Test
     public void closeSelectionPreservesOnlyUnselectedRequest() throws Exception {
         try (var scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(a -> tool(a));
@@ -823,6 +841,14 @@ public class RepeaterTabsFlowTest {
             assertArrayEquals(binary, restored.body());
             assertEquals(response.trailers(), restored.trailers());
             assertEquals(Protocol.HTTP_2, restored.protocol());
+            var closed = tabs.closeForUndo(entry.id);
+            store.saveWorkspace(
+                    "default",
+                    Workspace.empty().withRepeater(tabs.snapshot()),
+                    tabs.pendingClose());
+            assertArrayEquals(binary, store.repeaterResponse("default", entry.id).body());
+            assertTrue(tabs.finishClose(closed, true));
+            assertSame(entry, tabs.selected());
             tabs.close(entry.id, RepeaterTabs.Close.CURRENT);
             store.saveWorkspace("default", Workspace.empty().withRepeater(tabs.snapshot()));
             assertNull(store.repeaterResponse("default", entry.id));
