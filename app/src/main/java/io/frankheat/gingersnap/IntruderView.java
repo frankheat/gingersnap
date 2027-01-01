@@ -879,7 +879,8 @@ final class IntruderView extends LinearLayout {
         sub.setTextColor(color(com.google.android.material.R.attr.colorOnSurfaceVariant));
         content.addView(sub);
         line.addView(content, new LayoutParams(0, -2, 1));
-        line.addView(icon(R.drawable.ic_forward, title, action), new LayoutParams(dp(48), dp(48)));
+        line.addView(
+                icon(R.drawable.ic_chevron_right, title, action), new LayoutParams(dp(48), dp(48)));
         box.addView(line);
         box.setOnClickListener(v -> action.run());
         LayoutParams params = new LayoutParams(-1, -2);

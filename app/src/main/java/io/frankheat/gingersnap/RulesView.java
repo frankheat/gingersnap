@@ -35,7 +35,7 @@ final class RulesView extends ScrollView {
                 R.id.rules_match_replace,
                 R.string.match_replace_title,
                 R.string.match_replace_summary,
-                R.drawable.ic_tools,
+                R.drawable.ic_find_replace,
                 matchReplace);
     }
 
@@ -88,7 +88,7 @@ final class RulesView extends ScrollView {
         detail.setPadding(0, dp(4), 0, 0);
         text.addView(detail);
         ImageView arrow = new ImageView(getContext());
-        arrow.setImageResource(R.drawable.ic_forward);
+        arrow.setImageResource(R.drawable.ic_chevron_right);
         arrow.setImageTintList(
                 android.content.res.ColorStateList.valueOf(
                         color(com.google.android.material.R.attr.colorOnSurfaceVariant)));

@@ -220,7 +220,7 @@ public final class SettingsView extends ScrollView {
                 R.id.settings_project_info,
                 R.string.project_info_title,
                 R.string.project_info_summary,
-                R.drawable.ic_folder,
+                R.drawable.ic_info,
                 this::showProjectInfo);
         gap(project, 4);
         entry(
@@ -228,7 +228,7 @@ public final class SettingsView extends ScrollView {
                 R.id.settings_capture,
                 R.string.settings_capture_title,
                 R.string.settings_capture_summary,
-                R.drawable.ic_folder,
+                R.drawable.ic_storage,
                 () -> showCategory(Category.CAPTURE));
         finishCategory(project);
         LinearLayout connections = homeGroup(content, R.string.settings_group_connections);
@@ -238,7 +238,7 @@ public final class SettingsView extends ScrollView {
                         R.id.settings_category_proxy,
                         R.string.settings_proxy_title,
                         proxyOverview(),
-                        R.drawable.ic_tools,
+                        R.drawable.ic_lan,
                         () -> showCategory(Category.PROXY));
         gap(connections, 4);
         entry(
@@ -258,7 +258,7 @@ public final class SettingsView extends ScrollView {
                                 R.string.settings_network_values,
                                 settings.networkTimeouts(false).connect(),
                                 settings.networkTimeouts(false).read()),
-                R.drawable.ic_tools,
+                R.drawable.ic_timer,
                 () -> showCategory(Category.NETWORK));
         finishCategory(connections);
         LinearLayout app = homeGroup(content, R.string.settings_group_application);
@@ -275,7 +275,7 @@ public final class SettingsView extends ScrollView {
                 R.id.settings_editor,
                 R.string.settings_editor_title,
                 R.string.settings_editor_summary,
-                R.drawable.ic_tools,
+                R.drawable.ic_code,
                 this::showEditor);
         gap(app, 4);
         entry(
@@ -283,7 +283,7 @@ public final class SettingsView extends ScrollView {
                 R.id.settings_tool_tabs,
                 R.string.settings_tool_tabs,
                 R.string.tool_tabs_summary,
-                R.drawable.ic_tools,
+                R.drawable.ic_tool_tabs,
                 this::showToolTabs);
         finishCategory(app);
         LinearLayout security = homeGroup(content, R.string.settings_group_security);
@@ -370,7 +370,7 @@ public final class SettingsView extends ScrollView {
                         R.id.settings_proxy_address,
                         R.string.proxy_listen_title,
                         listenDescription(),
-                        R.drawable.ic_tools,
+                        R.drawable.ic_settings_ethernet,
                         this::showProxyAddress);
         gap(group, 4);
         portSummary =
@@ -379,7 +379,7 @@ public final class SettingsView extends ScrollView {
                         R.id.settings_proxy_port,
                         R.string.proxy_port_title,
                         getContext().getString(R.string.proxy_port_summary, settings.proxyPort()),
-                        R.drawable.ic_tools,
+                        R.drawable.ic_tag,
                         this::showProxyPort);
         finishCategory(group);
     }
@@ -461,7 +461,7 @@ public final class SettingsView extends ScrollView {
                         R.id.settings_app_lock_timeout,
                         R.string.app_lock_timeout,
                         labels[selected],
-                        R.drawable.ic_history,
+                        R.drawable.ic_lock_clock,
                         () ->
                                 new com.google.android.material.dialog.MaterialAlertDialogBuilder(
                                                 getContext())
@@ -527,7 +527,7 @@ public final class SettingsView extends ScrollView {
                                         settings.proxyEnabled()
                                                 ? R.string.settings_proxy_on
                                                 : R.string.settings_proxy_off),
-                        R.drawable.ic_tools,
+                        R.drawable.ic_lan,
                         () -> {
                             if (!proxyChangePending) proxySwitch.toggle();
                         });
@@ -566,7 +566,7 @@ public final class SettingsView extends ScrollView {
                         R.id.settings_proxy_auto_start_entry,
                         R.string.settings_proxy_auto_start,
                         getContext().getString(R.string.settings_proxy_auto_start_summary),
-                        R.drawable.ic_tools,
+                        R.drawable.ic_autoplay,
                         toggle::toggle);
         LinearLayout row = (LinearLayout) summary.getParent().getParent();
         row.removeViewAt(row.getChildCount() - 1);
@@ -1295,7 +1295,7 @@ public final class SettingsView extends ScrollView {
         params.setMarginEnd(dp(12));
         row.addView(labels, params);
         ImageView next = new ImageView(getContext());
-        next.setImageResource(R.drawable.ic_forward);
+        next.setImageResource(R.drawable.ic_chevron_right);
         next.setImageTintList(
                 android.content.res.ColorStateList.valueOf(
                         color(com.google.android.material.R.attr.colorOnSurfaceVariant)));

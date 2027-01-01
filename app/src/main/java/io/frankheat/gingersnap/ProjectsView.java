@@ -156,7 +156,7 @@ final class ProjectsView extends ScrollView {
                             false);
             foot.addView(updated, new LinearLayout.LayoutParams(0, -2, 1));
             ImageView arrow = new ImageView(getContext());
-            arrow.setImageResource(R.drawable.ic_forward);
+            arrow.setImageResource(R.drawable.ic_chevron_right);
             arrow.setImageTintList(
                     android.content.res.ColorStateList.valueOf(
                             color(com.google.android.material.R.attr.colorOnSurfaceVariant)));

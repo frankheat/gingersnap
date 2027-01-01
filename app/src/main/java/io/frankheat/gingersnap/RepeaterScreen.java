@@ -261,7 +261,7 @@ final class RepeaterScreen {
                         context,
                         R.id.repeater_follow_redirect,
                         R.string.repeater_follow_redirect,
-                        R.drawable.ic_forward,
+                        R.drawable.ic_turn_right,
                         this::followRepeaterRedirect);
         repeaterFollow.setVisibility(View.GONE);
         repeaterWorkspace.floatingRepeater(

@@ -89,6 +89,7 @@ final class BrowserHub {
     private long generation, queryGeneration;
     private MenuTile back, forward, reload;
     private MaterialButton bookmark, findInPage, more;
+    private String bookmarkUrl;
     private MaterialTextView count, empty;
     private com.google.android.material.materialswitch.MaterialSwitch desktopSite;
     private TextInputEditText search;
@@ -115,6 +116,7 @@ final class BrowserHub {
         search = null;
         count = empty = null;
         bookmark = findInPage = more = null;
+        bookmarkUrl = null;
         back = forward = reload = null;
         desktopSite = null;
         root = null;
@@ -261,6 +263,7 @@ final class BrowserHub {
         dialog.setContentView(root);
         if (dialog instanceof BottomSheetDialog sheet) {
             dialog.show();
+            updateMenu();
             sheet.getBehavior().setDraggable(true);
             sheet.getBehavior().setHideable(true);
             sheet.getBehavior().setSkipCollapsed(true);
@@ -349,7 +352,7 @@ final class BrowserHub {
         bookmark =
                 button(
                         R.string.browser_bookmark_page,
-                        R.drawable.ic_bookmark,
+                        R.drawable.ic_bookmark_add,
                         () -> editBookmark(actions.page()));
         bookmark.setId(R.id.browser_bookmark_page);
         findInPage =
@@ -405,7 +408,7 @@ final class BrowserHub {
         MenuTile bookmarks =
                 new MenuTile(
                         R.string.browser_bookmarks,
-                        R.drawable.ic_bookmark,
+                        R.drawable.ic_bookmarks,
                         () -> show(Screen.BOOKMARKS));
         MenuTile downloads =
                 new MenuTile(
@@ -433,7 +436,6 @@ final class BrowserHub {
                         () -> show(Screen.SETTINGS));
         settings.setContentDescription(s(R.string.browser_settings));
         menuRows(content, settings);
-        updateMenu();
     }
 
     /** Separate icon and label views avoid compound-drawable offsets in icon-top buttons. */
@@ -564,9 +566,27 @@ final class BrowserHub {
         reload.setIconResource(page.loading ? R.drawable.ic_close : R.drawable.ic_refresh);
         View storageAction = root.findViewById(R.id.browser_storage_menu);
         if (storageAction != null) storageAction.setEnabled(actions.storage() != null);
-        bookmark.setEnabled(page.hasPage && BrowserAddress.valid(page.url));
+        updateBookmark(page.hasPage && BrowserAddress.valid(page.url) ? page.url : null);
         findInPage.setEnabled(page.hasPage);
         desktopSite.setEnabled(page.running && !page.loading);
+    }
+
+    private void updateBookmark(String url) {
+        bookmark.setEnabled(url != null);
+        if (Objects.equals(bookmarkUrl, url)) return;
+        bookmarkUrl = url;
+        showBookmarkState(false);
+        if (url == null) return;
+        later(
+                library.bookmark(url),
+                existing -> {
+                    if (url.equals(bookmarkUrl)) showBookmarkState(existing != null);
+                });
+    }
+
+    private void showBookmarkState(boolean saved) {
+        bookmark.setText(saved ? R.string.browser_edit_bookmark : R.string.browser_bookmark_page);
+        bookmark.setIconResource(saved ? R.drawable.ic_bookmark_added : R.drawable.ic_bookmark_add);
     }
 
     private void buildLibrary() {
@@ -737,11 +757,14 @@ final class BrowserHub {
                                                             library.bookmark(
                                                                     page.url,
                                                                     title.getText().toString()),
-                                                            v ->
-                                                                    notice(
-                                                                            s(
-                                                                                    R.string
-                                                                                            .browser_bookmark_saved))))
+                                                            v -> {
+                                                                if (page.url.equals(bookmarkUrl))
+                                                                    showBookmarkState(true);
+                                                                notice(
+                                                                        s(
+                                                                                R.string
+                                                                                        .browser_bookmark_saved));
+                                                            }))
                                     .create();
                     InputDialogs.show(bookmark);
                 });

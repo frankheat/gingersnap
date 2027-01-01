@@ -67,9 +67,9 @@ final class QuickToolsListView extends View {
                         case INTERCEPT -> R.drawable.ic_pause;
                         case REPEATER -> R.drawable.ic_send;
                         case INTRUDER -> R.drawable.ic_target;
-                        case SITEMAP -> R.drawable.ic_folder;
-                        case RULES -> R.drawable.ic_filter;
-                        case NOTES -> R.drawable.ic_document;
+                        case SITEMAP -> R.drawable.ic_account_tree;
+                        case RULES -> R.drawable.ic_rule;
+                        case NOTES -> R.drawable.ic_description;
                     };
             icons.put(tool, AppCompatResources.getDrawable(context, resource).mutate());
         }

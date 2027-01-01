@@ -143,7 +143,7 @@ final class ToolTabsSettingsView extends LinearLayout {
         reset.setId(R.id.tool_tabs_reset);
         reset.setText(R.string.history_reset_preferences);
         reset.setAllCaps(false);
-        reset.setIconResource(R.drawable.ic_refresh);
+        reset.setIconResource(R.drawable.ic_restart_alt);
         reset.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         reset.setIconGravity(MaterialButton.ICON_GRAVITY_START);
         reset.setOnClickListener(

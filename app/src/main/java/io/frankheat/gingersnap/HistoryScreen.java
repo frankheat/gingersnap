@@ -523,7 +523,7 @@ final class HistoryScreen {
                             render();
                         });
         reset.setId(R.id.history_layout_reset);
-        reset.setIconResource(R.drawable.ic_refresh);
+        reset.setIconResource(R.drawable.ic_restart_alt);
         reset.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         reset.setIconGravity(MaterialButton.ICON_GRAVITY_START);
         reset.setPadding(widgets.dp(20), 0, widgets.dp(20), 0);

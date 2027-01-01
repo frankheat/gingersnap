@@ -75,7 +75,7 @@ final class NotesView extends LinearLayout {
         title.setFilters(new InputFilter[] {new InputFilter.LengthFilter(80)});
         title.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         bar.addView(title, new LayoutParams(0, -1, 1));
-        MaterialButton picker = icon(R.drawable.ic_document, "Choose note", v -> showNotes());
+        MaterialButton picker = icon(R.drawable.ic_description, "Choose note", v -> showNotes());
         picker.setId(R.id.notes_picker);
         bar.addView(picker, new LayoutParams(dp(48), dp(48)));
         previewAction =

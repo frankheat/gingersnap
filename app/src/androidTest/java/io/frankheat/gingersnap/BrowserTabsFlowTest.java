@@ -1437,6 +1437,8 @@ public class BrowserTabsFlowTest {
                         return false;
                     }
                 });
+        click(null, "Edit bookmark");
+        click(null, "Cancel");
         click(null, "Bookmarks");
         assertLibraryFullscreen(historyBounds);
         setDialogText("browser_library_search", url("/library"));
@@ -1450,6 +1452,8 @@ public class BrowserTabsFlowTest {
                     }
                 });
         click(null, "Back");
+        click(null, "Bookmark page");
+        click(null, "Cancel");
         click(null, "Downloads");
         click(null, "Back");
         click(null, "Browser settings");
