@@ -162,6 +162,23 @@ final class ScreenWidgets {
         return view;
     }
 
+    void finishCategory(LinearLayout group) {
+        java.util.List<MaterialCardView> entries = new java.util.ArrayList<>();
+        for (int i = 0; i < group.getChildCount(); i++)
+            if (group.getChildAt(i) instanceof MaterialCardView card) entries.add(card);
+        for (int i = 0; i < entries.size(); i++) {
+            MaterialCardView card = entries.get(i);
+            float top = dp(i == 0 ? 28 : 4), bottom = dp(i == entries.size() - 1 ? 28 : 4);
+            card.setShapeAppearanceModel(
+                    card.getShapeAppearanceModel().toBuilder()
+                            .setTopLeftCornerSize(top)
+                            .setTopRightCornerSize(top)
+                            .setBottomLeftCornerSize(bottom)
+                            .setBottomRightCornerSize(bottom)
+                            .build());
+        }
+    }
+
     void gap(LinearLayout parent, int size) {
         parent.addView(new View(context), new LinearLayout.LayoutParams(1, dp(size)));
     }

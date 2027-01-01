@@ -67,7 +67,10 @@ public final class SettingsView extends ScrollView {
         SECURITY,
         CAPTURE,
         NETWORK,
-        EDITOR
+        EDITOR,
+        ABOUT,
+        LICENSE,
+        THIRD_PARTY
     }
 
     private Category category = Category.HOME;
@@ -177,6 +180,10 @@ public final class SettingsView extends ScrollView {
     }
 
     boolean goBack() {
+        if (category == Category.LICENSE || category == Category.THIRD_PARTY) {
+            showCategory(Category.ABOUT);
+            return true;
+        }
         if (appearance || projectInfo || toolTabs || category != Category.HOME) {
             showHome();
             return true;
@@ -230,7 +237,7 @@ public final class SettingsView extends ScrollView {
                 R.string.settings_capture_summary,
                 R.drawable.ic_storage,
                 () -> showCategory(Category.CAPTURE));
-        finishCategory(project);
+        widgets.finishCategory(project);
         LinearLayout connections = homeGroup(content, R.string.settings_group_connections);
         homeProxySummary =
                 entry(
@@ -260,7 +267,7 @@ public final class SettingsView extends ScrollView {
                                 settings.networkTimeouts(false).read()),
                 R.drawable.ic_timer,
                 () -> showCategory(Category.NETWORK));
-        finishCategory(connections);
+        widgets.finishCategory(connections);
         LinearLayout app = homeGroup(content, R.string.settings_group_application);
         entry(
                 app,
@@ -285,7 +292,15 @@ public final class SettingsView extends ScrollView {
                 R.string.tool_tabs_summary,
                 R.drawable.ic_tool_tabs,
                 this::showToolTabs);
-        finishCategory(app);
+        gap(app, 4);
+        entry(
+                app,
+                R.id.settings_about,
+                R.string.about_title,
+                getContext().getString(R.string.about_version_summary, BuildConfig.VERSION_NAME),
+                R.drawable.ic_info,
+                () -> showCategory(Category.ABOUT));
+        widgets.finishCategory(app);
         LinearLayout security = homeGroup(content, R.string.settings_group_security);
         homeLockSummary =
                 entry(
@@ -299,7 +314,7 @@ public final class SettingsView extends ScrollView {
                                                 : R.string.app_lock_off),
                         R.drawable.ic_lock,
                         this::showSecurity);
-        finishCategory(security);
+        widgets.finishCategory(security);
         View space = new View(getContext());
         content.addView(space, new LinearLayout.LayoutParams(1, 0, 1));
         gap(content, 32);
@@ -337,23 +352,45 @@ public final class SettingsView extends ScrollView {
             showSecurity();
             return;
         }
-        boolean returning = appearance || projectInfo || toolTabs;
+        boolean returning =
+                appearance
+                        || projectInfo
+                        || toolTabs
+                        || category == Category.LICENSE
+                        || category == Category.THIRD_PARTY;
         LinearLayout content = page(false);
         category = selected;
         ExpressiveUi.enter(this, !returning);
         MaterialToolbar toolbar = new MaterialToolbar(getContext());
         toolbar.setTitle(
-                selected == Category.HTTPS
-                        ? R.string.settings_https_certificates
-                        : R.string.settings_proxy_title);
+                switch (selected) {
+                    case ABOUT -> R.string.about_title;
+                    case LICENSE -> R.string.about_license;
+                    case THIRD_PARTY -> R.string.about_third_party;
+                    case HTTPS -> R.string.settings_https_certificates;
+                    default -> R.string.settings_proxy_title;
+                });
         toolbar.setTitleTextAppearance(
                 getContext(), R.style.TextAppearance_Gingersnap_TitleLarge_Emphasized);
         toolbar.setNavigationIcon(R.drawable.ic_back);
         toolbar.setNavigationIconTint(color(com.google.android.material.R.attr.colorOnSurface));
         toolbar.setNavigationContentDescription(R.string.ui_back);
-        toolbar.setNavigationOnClickListener(v -> showHome());
+        toolbar.setNavigationOnClickListener(v -> goBack());
         content.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(56)));
+        if (selected == Category.ABOUT) {
+            new AboutSettings(content, widgets)
+                    .overview(
+                            () -> showCategory(Category.LICENSE),
+                            () -> showCategory(Category.THIRD_PARTY));
+            return;
+        }
         gap(content, 16);
+        if (selected == Category.LICENSE || selected == Category.THIRD_PARTY) {
+            var about = new AboutSettings(content, widgets);
+            if (selected == Category.LICENSE) about.license();
+            else about.thirdParty();
+            return;
+        }
         if (selected == Category.HTTPS) {
             actions.populateHttpsSetup(content);
             return;
@@ -381,7 +418,7 @@ public final class SettingsView extends ScrollView {
                         getContext().getString(R.string.proxy_port_summary, settings.proxyPort()),
                         R.drawable.ic_tag,
                         this::showProxyPort);
-        finishCategory(group);
+        widgets.finishCategory(group);
     }
 
     private void showBehavior(Category selected) {
@@ -488,7 +525,7 @@ public final class SettingsView extends ScrollView {
         View timeoutRow = (View) timeoutSummary.getParent().getParent().getParent();
         timeoutRow.setEnabled(lock.enabled());
         timeoutRow.setAlpha(lock.enabled() ? 1f : .38f);
-        finishCategory(content);
+        widgets.finishCategory(content);
         gap(content, 20);
         content.addView(text(R.string.app_lock_scope, 14, false));
         gap(content, 12);
@@ -497,23 +534,6 @@ public final class SettingsView extends ScrollView {
 
     private void backToCategory() {
         showHome();
-    }
-
-    private void finishCategory(LinearLayout group) {
-        java.util.List<MaterialCardView> entries = new java.util.ArrayList<>();
-        for (int i = 0; i < group.getChildCount(); i++)
-            if (group.getChildAt(i) instanceof MaterialCardView card) entries.add(card);
-        for (int i = 0; i < entries.size(); i++) {
-            MaterialCardView card = entries.get(i);
-            float top = dp(i == 0 ? 28 : 4), bottom = dp(i == entries.size() - 1 ? 28 : 4);
-            card.setShapeAppearanceModel(
-                    card.getShapeAppearanceModel().toBuilder()
-                            .setTopLeftCornerSize(top)
-                            .setTopRightCornerSize(top)
-                            .setBottomLeftCornerSize(bottom)
-                            .setBottomRightCornerSize(bottom)
-                            .build());
-        }
     }
 
     private void proxyToggle(LinearLayout content) {

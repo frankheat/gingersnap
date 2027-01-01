@@ -1,0 +1,26 @@
+<resources>
+    <string name="about_title">About Gingersnap</string>
+    <string name="about_name">Gingersnap</string>
+    <string name="about_author">By frankheat</string>
+    <string name="about_version_summary">Version %1$s</string>
+    <string name="about_version">Version</string>
+    <string name="about_build">%1$s (Build %2$d)</string>
+    <string name="about_commit">Commit</string>
+    <string name="about_android">Android</string>
+    <string name="about_api">%1$s (API %2$d)</string>
+    <string name="about_webview">WebView</string>
+    <string name="about_copy">Copy version details</string>
+    <string name="about_copied">Version details copied</string>
+    <string name="about_changes">What\'s new</string>
+    <string name="about_source">Source code</string>
+    <string name="about_issue">Report an issue</string>
+    <string name="about_security">Report a vulnerability</string>
+    <string name="about_privacy">Privacy policy</string>
+    <string name="about_license">License</string>
+    <string name="about_third_party">Third-party software</string>
+    <string name="about_external">Opens externally</string>
+    <string name="about_open_failed">Could not open the link.</string>
+    <string name="about_read_failed">Could not load the license.</string>
+    <string name="about_libraries">AndroidX, Material Components, Kotlin and Material Symbols</string>
+    <string name="about_desugar">Android core library desugaring</string>
+</resources>

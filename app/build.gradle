@@ -1,10 +1,26 @@
 plugins { id 'com.android.application' }
+// Source archives can be built without Git or repository metadata.
+def revision = providers.gradleProperty('gingersnapCommit').orNull
+if (revision == null && rootProject.file('.git').exists()) {
+    try {
+        revision = providers.exec {
+            workingDir rootDir
+            commandLine 'git', 'rev-parse', '--short=7', 'HEAD'
+            ignoreExitValue = true
+        }.standardOutput.asText.get().trim()
+    } catch (GradleException ignored) {
+        logger.info('Git unavailable, omitting the commit from About.')
+    }
+}
+if (!(revision ==~ /[0-9a-f]{7,40}/)) revision = ''
+
 android {
     namespace 'io.frankheat.gingersnap'
     compileSdk 36
     defaultConfig {
         applicationId 'io.frankheat.gingersnap'
         buildConfigField 'int', 'PROXY_PORT', '8080'
+        buildConfigField 'String', 'GIT_COMMIT', '"' + revision + '"'
         minSdk 26
         targetSdk 36
         versionCode 35
