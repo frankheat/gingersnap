@@ -106,7 +106,8 @@ final class ToolTabsSettingsView extends LinearLayout {
                                 if (state == ItemTouchHelper.ACTION_STATE_DRAG && holder != null) {
                                     dragging = true;
                                     holder.itemView.setPressed(false);
-                                    if (holder instanceof Holder row) row.title.setPressed(false);
+                                    if (holder instanceof Holder row)
+                                        row.visibility.setPressed(false);
                                     ((MaterialCardView) holder.itemView).setStrokeWidth(dp(2));
                                 } else if (state == ItemTouchHelper.ACTION_STATE_IDLE
                                         && dragging
@@ -226,14 +227,19 @@ final class ToolTabsSettingsView extends LinearLayout {
             card.setLayoutParams(params);
             LinearLayout body = new LinearLayout(getContext());
             body.setGravity(Gravity.CENTER_VERTICAL);
-            body.setPadding(dp(8), dp(8), dp(8), dp(8));
-            body.setMinimumHeight(dp(72));
+            body.setPaddingRelative(0, 0, dp(8), 0);
+            LinearLayout visibility = new LinearLayout(getContext());
+            visibility.setGravity(Gravity.CENTER_VERTICAL);
+            visibility.setPaddingRelative(dp(8), dp(8), 0, dp(8));
+            visibility.setMinimumHeight(dp(72));
+            visibility.setBackground(ExpressiveUi.rowRipple(visibility));
+            body.addView(visibility, new LayoutParams(0, -2, 1));
             MaterialCheckBox check = new MaterialCheckBox(getContext());
-            body.addView(check, new LayoutParams(dp(48), dp(48)));
+            visibility.addView(check, new LayoutParams(dp(48), dp(48)));
             MaterialTextView title = new MaterialTextView(getContext());
             title.setTextSize(17);
             title.setTextColor(color(com.google.android.material.R.attr.colorOnSurface));
-            body.addView(title, new LayoutParams(0, -2, 1));
+            visibility.addView(title, new LayoutParams(0, -2, 1));
             MaterialButton handle =
                     new MaterialButton(
                             new androidx.appcompat.view.ContextThemeWrapper(
@@ -251,7 +257,7 @@ final class ToolTabsSettingsView extends LinearLayout {
             handle.setPadding(dp(12), 0, dp(12), 0);
             body.addView(handle, new LayoutParams(dp(48), dp(48)));
             card.addView(body);
-            return new Holder(card, check, title, handle);
+            return new Holder(card, visibility, check, title, handle);
         }
 
         @Override
@@ -279,22 +285,32 @@ final class ToolTabsSettingsView extends LinearLayout {
                         layout = new ToolLayout(rows, layout.visibility(tool, checked).visible());
                         changed.accept(layout);
                     });
-            holder.title.setOnClickListener(
-                    v -> {
-                        if (holder.check.isEnabled()) holder.check.toggle();
-                    });
+            holder.visibility.setClickable(!tool.required);
+            holder.visibility.setFocusable(false);
             holder.actions();
         }
     }
 
     private final class Holder extends RecyclerView.ViewHolder {
+        final View visibility;
         final MaterialCheckBox check;
         final MaterialTextView title;
         final MaterialButton handle;
         final List<Integer> actionIds = new ArrayList<>();
 
-        Holder(View root, MaterialCheckBox check, MaterialTextView title, MaterialButton handle) {
+        Holder(
+                View root,
+                View visibility,
+                MaterialCheckBox check,
+                MaterialTextView title,
+                MaterialButton handle) {
             super(root);
+            this.visibility = visibility;
+            visibility.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            visibility.setOnClickListener(
+                    v -> {
+                        if (check.isEnabled()) check.performClick();
+                    });
             this.check = check;
             this.title = title;
             this.handle = handle;

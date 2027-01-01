@@ -221,8 +221,7 @@ public class BrowserHistoryGroupsTest {
                                         list().getAdapter().getItemCount() == 100
                                                 && list().findViewHolderForAdapterPosition(0)
                                                         != null));
-        scenario.onActivity(
-                a -> assertTrue(((ViewGroup) visit(0)).getChildAt(1).performLongClick()));
+        scenario.onActivity(a -> assertTrue(visit(0).performLongClick()));
         await(() -> read(() -> dialog().findViewById(R.id.selection_all) != null));
         scenario.onActivity(a -> dialog().findViewById(R.id.selection_all).performClick());
         await(
@@ -251,8 +250,7 @@ public class BrowserHistoryGroupsTest {
                     all.performClick();
                 });
         await(() -> read(() -> !visit(0).isSelected()));
-        scenario.onActivity(
-                a -> assertTrue(((ViewGroup) visit(0)).getChildAt(1).performLongClick()));
+        scenario.onActivity(a -> assertTrue(visit(0).performLongClick()));
         await(() -> read(() -> dialog().findViewById(R.id.selection_all) != null));
         scenario.onActivity(a -> dialog().findViewById(R.id.selection_all).performClick());
         await(
@@ -288,8 +286,7 @@ public class BrowserHistoryGroupsTest {
         scenario.onActivity(a -> list().scrollToPosition(59));
         await(() -> read(() -> list().findViewHolderForAdapterPosition(59) != null));
         int top = read(() -> visit(59).getTop());
-        scenario.onActivity(
-                a -> assertTrue(((ViewGroup) visit(59)).getChildAt(1).performLongClick()));
+        scenario.onActivity(a -> assertTrue(visit(59).performLongClick()));
         await(() -> read(() -> !((View) field("search")).isShown() && visit(59).isSelected()));
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
         await(

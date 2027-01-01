@@ -131,6 +131,7 @@ final class BrowserScreen
 
     void configurationChanged() {
         toolbar.resizeActions();
+        addressBar.resizeActions();
         overview.configurationChanged();
     }
 

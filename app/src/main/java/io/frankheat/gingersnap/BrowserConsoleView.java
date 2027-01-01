@@ -138,7 +138,8 @@ final class BrowserConsoleView extends LinearLayout {
         input.setPadding(dp(14), dp(12), dp(14), dp(12));
         input.setMinLines(1);
         input.setMaxLines(4);
-        input.setGravity(Gravity.TOP | Gravity.START);
+        input.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        input.setMinimumHeight(dp(48));
         input.setInputType(
                 android.text.InputType.TYPE_CLASS_TEXT
                         | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE

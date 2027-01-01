@@ -180,7 +180,7 @@ public class ToolTabsSettingsFlowTest {
                     ViewGroup row =
                             a.findViewById(R.id.tool_tabs_settings)
                                     .findViewWithTag("tool-row:REPEATER");
-                    View label = ((ViewGroup) row.getChildAt(0)).getChildAt(1);
+                    View label = ((ViewGroup) row.getChildAt(0)).getChildAt(0);
                     label.performClick();
                     assertFalse(prefs.toolLayout().visible().contains(REPEATER));
                     label.performClick();
@@ -192,7 +192,7 @@ public class ToolTabsSettingsFlowTest {
                     ViewGroup first =
                             a.findViewById(R.id.tool_tabs_settings)
                                     .findViewWithTag("tool-row:HISTORY");
-                    View title = ((ViewGroup) first.getChildAt(0)).getChildAt(1);
+                    View title = ((ViewGroup) first.getChildAt(0)).getChildAt(0);
                     android.graphics.Rect from = new android.graphics.Rect(),
                             to = new android.graphics.Rect();
                     assertTrue(title.getGlobalVisibleRect(from));

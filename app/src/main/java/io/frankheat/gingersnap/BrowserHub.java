@@ -1135,13 +1135,11 @@ final class BrowserHub {
             boolean history = this.type == BrowserLibrary.Kind.HISTORY;
             int inset = history ? dp(16) : 0;
             line.setPadding(inset, dp(8), inset, dp(8));
-            if (history) {
-                var ripple = new android.util.TypedValue();
-                activity.getTheme()
-                        .resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
-                line.setBackgroundResource(ripple.resourceId);
-                line.setFocusable(true);
-            }
+            var ripple = new android.util.TypedValue();
+            activity.getTheme()
+                    .resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
+            line.setBackgroundResource(ripple.resourceId);
+            line.setFocusable(true);
             ImageView favicon = new ImageView(activity);
             favicon.setScaleType(ImageView.ScaleType.FIT_CENTER);
             favicon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -1159,10 +1157,6 @@ final class BrowserHub {
             labels.addView(title);
             labels.addView(url);
             labels.addView(date);
-            if (!history) {
-                labels.setBackground(ExpressiveUi.rowRipple(labels));
-                labels.setFocusable(true);
-            }
             MaterialButton remove = button(R.string.browser_remove, R.drawable.ic_close, () -> {});
             remove.setText("");
             remove.setContentDescription(s(R.string.browser_remove));
@@ -1176,7 +1170,7 @@ final class BrowserHub {
             remove.setInsetTop(0);
             remove.setInsetBottom(0);
             line.addView(remove, new LinearLayout.LayoutParams(dp(48), dp(48)));
-            return new LibraryHolder(line, labels, title, url, date, remove, favicon);
+            return new LibraryHolder(line, title, url, date, remove, favicon);
         }
 
         public void onBindViewHolder(LibraryHolder holder, int position) {
@@ -1217,7 +1211,7 @@ final class BrowserHub {
                         dismiss();
                         actions.open(entry.url());
                     };
-            View target = history ? holder.itemView : holder.labels;
+            View target = holder.itemView;
             target.setContentDescription(entry.title() + ", " + entry.url());
             target.setOnClickListener(open);
             target.setOnLongClickListener(
@@ -1226,10 +1220,6 @@ final class BrowserHub {
                         toggle(entry.id());
                         return true;
                     });
-            if (!history) {
-                holder.favicon.setOnClickListener(open);
-                holder.favicon.setOnLongClickListener(v -> target.performLongClick());
-            }
             holder.remove.setContentDescription(
                     activity.getString(R.string.browser_remove_named, entry.title()));
             holder.remove.setOnClickListener(
@@ -1245,14 +1235,12 @@ final class BrowserHub {
     }
 
     private static class LibraryHolder extends RecyclerView.ViewHolder {
-        final LinearLayout labels;
         final MaterialTextView title, url, date;
         final MaterialButton remove;
         final ImageView favicon;
 
         LibraryHolder(MaterialTextView heading) {
             super(heading);
-            labels = null;
             title = heading;
             url = null;
             date = null;
@@ -1262,7 +1250,6 @@ final class BrowserHub {
 
         LibraryHolder(
                 View item,
-                LinearLayout labels,
                 MaterialTextView title,
                 MaterialTextView url,
                 MaterialTextView date,
@@ -1270,7 +1257,6 @@ final class BrowserHub {
                 ImageView favicon) {
             super(item);
             this.favicon = favicon;
-            this.labels = labels;
             this.title = title;
             this.url = url;
             this.date = date;

@@ -341,4 +341,51 @@ public class HistoryControlsFlowTest {
         assertEquals("", session.historySnapshot().query().host);
         assertEquals(Set.of(4), session.historySnapshot().query().statusClasses);
     }
+
+    @Test
+    public void filterCloseHandlesVerticalInsetsWithoutStealingLabelTaps() {
+        for (boolean extension : new boolean[] {false, true}) {
+            int[] clicks = new int[2];
+            scenario.onActivity(
+                    a -> {
+                        var chip = new RemovableFilterChip(a, extension);
+                        chip.setTag("test-chip");
+                        chip.setText(extension ? "css" : "Browser");
+                        chip.setCheckable(false);
+                        chip.setCloseIconResource(R.drawable.ic_close);
+                        chip.setCloseIconVisible(true);
+                        chip.setOnClickListener(v -> clicks[0]++);
+                        chip.setOnCloseIconClickListener(v -> clicks[1]++);
+                        a.addContentView(chip, new FrameLayout.LayoutParams(-2, -2));
+                    });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(
+                    a -> {
+                        View chip = a.getWindow().getDecorView().findViewWithTag("test-chip");
+                        float dp = a.getResources().getDisplayMetrics().density;
+                        assertTrue(chip.getHeight() >= Math.round(48 * dp));
+                        float boundary = chip.getWidth() - (extension ? 40 : 32) * dp;
+                        tapChip(chip, boundary + dp, 1);
+                        tapChip(chip, boundary + dp, chip.getHeight() - 1);
+                        tapChip(chip, boundary - dp, 1);
+                    });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(
+                    a -> {
+                        View chip = a.getWindow().getDecorView().findViewWithTag("test-chip");
+                        ((ViewGroup) chip.getParent()).removeView(chip);
+                        assertEquals(2, clicks[1]);
+                        assertEquals(1, clicks[0]);
+                    });
+        }
+    }
+
+    private static void tapChip(View view, float x, float y) {
+        long now = android.os.SystemClock.uptimeMillis();
+        for (int action : new int[] {MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+            MotionEvent event = MotionEvent.obtain(now, now, action, x, y, 0);
+            view.dispatchTouchEvent(event);
+            event.recycle();
+        }
+    }
 }

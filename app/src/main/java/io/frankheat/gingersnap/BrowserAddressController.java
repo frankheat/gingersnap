@@ -186,6 +186,7 @@ final class BrowserAddressController {
         searchClear.setId(R.id.browser_search_clear);
         searchClear.setVisibility(View.GONE);
         addressContents.addView(searchClear);
+        resizeActions();
         address.setOnFocusChangeListener(
                 (v, focused) -> {
                     if (focused && !searching) setSearching(true);
@@ -220,6 +221,13 @@ final class BrowserAddressController {
 
     boolean searching() {
         return searching;
+    }
+
+    void resizeActions() {
+        boolean compact = activity.getResources().getConfiguration().screenWidthDp < 360;
+        searchBack.setLayoutParams(new LinearLayout.LayoutParams(dp(compact ? 40 : 44), dp(48)));
+        searchCopy.setLayoutParams(new LinearLayout.LayoutParams(dp(compact ? 40 : 48), dp(48)));
+        searchClear.setLayoutParams(new LinearLayout.LayoutParams(dp(compact ? 40 : 48), dp(48)));
     }
 
     void renderControls() {

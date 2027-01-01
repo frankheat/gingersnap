@@ -147,10 +147,7 @@ final class HistoryQueryBar extends HorizontalScrollView {
     }
 
     private void chip(String label, Runnable click, Runnable remove) {
-        Chip chip =
-                new Chip(
-                        new androidx.appcompat.view.ContextThemeWrapper(
-                                getContext(), R.style.ThemeOverlay_Gingersnap_FilterChip));
+        Chip chip = new RemovableFilterChip(getContext(), false);
         chip.setText(label);
         chip.setCheckable(false);
         chip.setChipStrokeWidth(0);
@@ -166,7 +163,6 @@ final class HistoryQueryBar extends HorizontalScrollView {
         chip.setTextColor(
                 com.google.android.material.color.MaterialColors.getColor(
                         this, com.google.android.material.R.attr.colorOnSurface));
-        chip.setEnsureMinTouchTargetSize(true);
         chip.setMaxWidth(Math.round(240 * getResources().getDisplayMetrics().density));
         chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
         chip.setCloseIconResource(R.drawable.ic_close);

@@ -125,13 +125,9 @@ final class ExtensionChips extends LinearLayout {
         chips.removeAllViews();
         chips.setVisibility(selected.isEmpty() ? View.GONE : View.VISIBLE);
         for (String value : selected) {
-            Chip chip =
-                    new Chip(
-                            new androidx.appcompat.view.ContextThemeWrapper(
-                                    getContext(), R.style.ThemeOverlay_Gingersnap_FilterChip));
+            Chip chip = new RemovableFilterChip(getContext(), true);
             chip.setText(value);
             chip.setCheckable(false);
-            chip.setEnsureMinTouchTargetSize(true);
             chip.setCloseIconResource(R.drawable.ic_close);
             chip.setCloseIconVisible(true);
             chip.setCloseIconContentDescription(
