@@ -13,6 +13,10 @@ import static org.junit.Assert.*;
 import static io.frankheat.gingersnap.HttpCodec.*;
 
 public class Http2TransportTest {
+    @org.junit.ClassRule
+    public static final org.junit.rules.TemporaryFolder temporary =
+            org.junit.rules.TemporaryFolder.builder().assureDeletion().build();
+
     private static CertificateAuthority ca;
     private static SSLContext trusted;
     private static TrustManager[] fixtureTrust;
@@ -20,7 +24,7 @@ public class Http2TransportTest {
 
     @BeforeClass
     public static void tls() throws Exception {
-        ca = new CertificateAuthority(Files.createTempDirectory("h2-ca").toFile());
+        ca = new CertificateAuthority(temporary.newFolder());
         KeyStore keys = KeyStore.getInstance(KeyStore.getDefaultType());
         keys.load(null);
         keys.setCertificateEntry(

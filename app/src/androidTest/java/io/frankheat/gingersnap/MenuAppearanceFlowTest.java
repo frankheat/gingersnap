@@ -8,29 +8,11 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.tabs.TabLayout;
 import org.junit.*;
 import org.junit.runner.RunWith;
-import java.io.*;
 import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class MenuAppearanceFlowTest {
     @Rule public final IsolatedProjectRule project = new IsolatedProjectRule();
-
-    private void capture(String file) throws Exception {
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-        Thread.sleep(500);
-        var image = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var output =
-                new FileOutputStream(
-                        new File(
-                                InstrumentationRegistry.getInstrumentation()
-                                        .getTargetContext()
-                                        .getCacheDir(),
-                                file))) {
-            image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output);
-        } finally {
-            image.recycle();
-        }
-    }
 
     @Test
     public void roundedMenusAndSubmenusRemainUsableInBothThemes() throws Exception {
@@ -55,15 +37,17 @@ public class MenuAppearanceFlowTest {
                             });
                     Thread.sleep(350);
                     RepeaterUi.options(scenario);
-                    capture(
+                    TestScreenshots.capture(
                             "menu-rounded-"
                                     + (mode == AppCompatDelegate.MODE_NIGHT_YES ? "dark" : "light")
-                                    + ".png");
+                                    + ".png",
+                            500);
                     RepeaterUi.clickPrefix("View mode: ");
-                    capture(
+                    TestScreenshots.capture(
                             "menu-rounded-submenu-"
                                     + (mode == AppCompatDelegate.MODE_NIGHT_YES ? "dark" : "light")
-                                    + ".png");
+                                    + ".png",
+                            500);
                     RepeaterUi.click("Hex");
                     scenario.onActivity(
                             a -> {

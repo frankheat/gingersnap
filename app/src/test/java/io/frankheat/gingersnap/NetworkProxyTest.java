@@ -15,6 +15,10 @@ import static org.junit.Assert.*;
 
 /** Real network sockets, listener transitions and a reference HTTP/2 client. */
 public class NetworkProxyTest {
+    @org.junit.ClassRule
+    public static final org.junit.rules.TemporaryFolder temporary =
+            org.junit.rules.TemporaryFolder.builder().assureDeletion().build();
+
     private static CertificateAuthority ca;
     private static SSLContext trusted;
     private static Path pem;
@@ -25,8 +29,8 @@ public class NetworkProxyTest {
 
     @BeforeClass
     public static void certificates() throws Exception {
-        ca = new CertificateAuthority(Files.createTempDirectory("network-proxy-ca").toFile());
-        pem = Files.createTempFile("network-proxy-ca", ".pem");
+        ca = new CertificateAuthority(temporary.newFolder());
+        pem = temporary.newFile("ca.pem").toPath();
         Files.write(
                 pem,
                 ("-----BEGIN CERTIFICATE-----\n"

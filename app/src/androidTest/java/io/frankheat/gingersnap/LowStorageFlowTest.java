@@ -150,7 +150,7 @@ public class LowStorageFlowTest {
                         });
         full();
         await(this::notice);
-        capture("storage-paused.png");
+        TestScreenshots.capture("storage-paused.png", 200);
         try {
             downloads.start(
                     new DownloadController.Info(
@@ -318,21 +318,5 @@ public class LowStorageFlowTest {
         assertEquals(0, session.projectInfo().get().project().count());
         assertTrue(StorageGuard.paused());
         assertTrue(notice());
-    }
-
-    private void capture(String name) throws Exception {
-        Thread.sleep(200);
-        var image = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var out =
-                new FileOutputStream(
-                        new File(
-                                InstrumentationRegistry.getInstrumentation()
-                                        .getTargetContext()
-                                        .getCacheDir(),
-                                name))) {
-            image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        } finally {
-            image.recycle();
-        }
     }
 }

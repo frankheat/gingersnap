@@ -14,7 +14,6 @@ import org.junit.runner.RunWith;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.*;
 import static io.frankheat.gingersnap.HttpCodec.*;
 import static org.junit.Assert.*;
@@ -36,9 +35,7 @@ public class ScrollChromeFlowTest {
     }
 
     private <T> T read(Function<MainActivity, T> action) {
-        var value = new AtomicReference<T>();
-        scenario.onActivity(a -> value.set(action.apply(a)));
-        return value.get();
+        return UiWait.read(scenario, action);
     }
 
     private void await(BooleanSupplier condition) throws Exception {
@@ -93,23 +90,6 @@ public class ScrollChromeFlowTest {
                 });
     }
 
-    private void screenshot(String file) throws Exception {
-        Thread.sleep(200);
-        var bitmap =
-                InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var output =
-                new java.io.FileOutputStream(
-                        new java.io.File(
-                                InstrumentationRegistry.getInstrumentation()
-                                        .getTargetContext()
-                                        .getCacheDir(),
-                                file))) {
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output);
-        } finally {
-            bitmap.recycle();
-        }
-    }
-
     private void drag(int id, boolean hide, boolean partial) throws Exception {
         Rect area = bounds(id);
         float density = read(a -> a.getResources().getDisplayMetrics().density),
@@ -145,7 +125,7 @@ public class ScrollChromeFlowTest {
                                         bottom(a).getHeight() > 0
                                                 && bottom(a).getHeight() < bottom(a).fullHeight());
                         });
-                screenshot("scroll-chrome-partial.png");
+                TestScreenshots.capture("scroll-chrome-partial.png", 200);
             }
             for (int i = 1; i <= 8; i++) {
                 touch(down, MotionEvent.ACTION_MOVE, x, y + sign * (24 + 14 * i) * density);
@@ -239,7 +219,7 @@ public class ScrollChromeFlowTest {
                     assertEquals(0, top(a).getHeight());
                     assertEquals(0, bottom(a).getHeight());
                 });
-        screenshot("scroll-chrome-history-hidden.png");
+        TestScreenshots.capture("scroll-chrome-history-hidden.png", 200);
         drag(R.id.history_list, false, true);
         scenario.onActivity(
                 a -> {
@@ -297,7 +277,7 @@ public class ScrollChromeFlowTest {
                             "Editor jumped back to the caret: " + raw.getScrollY(),
                             raw.getScrollY() > raw.getLineHeight() * 100);
                 });
-        screenshot("scroll-chrome-editor-hidden.png");
+        TestScreenshots.capture("scroll-chrome-editor-hidden.png", 200);
         Rect options = bounds(R.id.repeater_tab_options);
         long tap = android.os.SystemClock.uptimeMillis();
         touch(tap, MotionEvent.ACTION_DOWN, options.exactCenterX(), options.exactCenterY());
@@ -491,7 +471,7 @@ public class ScrollChromeFlowTest {
                 try {
                     await(() -> session.engine.pending().size() == count);
                 } catch (AssertionError failure) {
-                    screenshot("forward-tap-failed.png");
+                    TestScreenshots.capture("forward-tap-failed.png", 200);
                     throw new AssertionError(
                             "Expected "
                                     + count

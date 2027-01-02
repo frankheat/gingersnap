@@ -13,7 +13,6 @@ import org.junit.runner.RunWith;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.*;
 import static io.frankheat.gingersnap.HttpCodec.*;
 import static org.junit.Assert.*;
@@ -36,9 +35,7 @@ public class MessageFindFlowTest {
     }
 
     private <T> T read(Function<MainActivity, T> value) {
-        AtomicReference<T> result = new AtomicReference<>();
-        scenario.onActivity(a -> result.set(value.apply(a)));
-        return result.get();
+        return UiWait.read(scenario, value);
     }
 
     private void await(BooleanSupplier condition) throws Exception {
@@ -70,23 +67,6 @@ public class MessageFindFlowTest {
 
     private String counter(MessageFindBar bar) {
         return ((TextView) bar.findViewById(R.id.message_find_count)).getText().toString();
-    }
-
-    private void screenshot(String name) throws Exception {
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-        Thread.sleep(150);
-        var image = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var out =
-                new java.io.FileOutputStream(
-                        new java.io.File(
-                                InstrumentationRegistry.getInstrumentation()
-                                        .getTargetContext()
-                                        .getCacheDir(),
-                                name))) {
-            image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        } finally {
-            image.recycle();
-        }
     }
 
     @Test
@@ -211,7 +191,7 @@ public class MessageFindFlowTest {
                                                                         .getLayoutManager())
                                                         .findFirstVisibleItemPosition()
                                                 > 1));
-        screenshot("message-find-response.png");
+        TestScreenshots.capture("message-find-response.png", 150);
         scenario.onActivity(
                 a -> {
                     details.findViewById(R.id.exchange_response_pane)
@@ -269,7 +249,7 @@ public class MessageFindFlowTest {
                     raw.getText().append(" needle");
                 });
         await(() -> read(a -> counter(workspace(a).requestView.findBar()).equals("1/3")));
-        screenshot("message-find-draft.png");
+        TestScreenshots.capture("message-find-draft.png", 150);
         scenario.onActivity(
                 a -> {
                     var bar = workspace(a).requestView.findBar();

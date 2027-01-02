@@ -13,7 +13,6 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.tabs.TabLayout;
 import org.junit.*;
-import java.io.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -98,24 +97,6 @@ public class UxClarityFlowTest {
         fail("UX screen did not settle");
     }
 
-    private void screenshot(String name) throws Exception {
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-        Thread.sleep(200);
-        var bitmap =
-                InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var output =
-                new FileOutputStream(
-                        new File(
-                                InstrumentationRegistry.getInstrumentation()
-                                        .getTargetContext()
-                                        .getCacheDir(),
-                                name))) {
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output);
-        } finally {
-            bitmap.recycle();
-        }
-    }
-
     @Test
     public void criteriaAreVisibleRemovableAndNoResultsHasAWorkingRecoveryAction()
             throws Exception {
@@ -142,7 +123,7 @@ public class UxClarityFlowTest {
                         !session.loadingHistory
                                 && session.historySnapshot().items().isEmpty()
                                 && a.findViewById(R.id.ux_empty_action).isShown());
-        screenshot("ux-no-results.png");
+        TestScreenshots.capture("ux-no-results.png", 200);
         scenario.onActivity(a -> a.findViewById(R.id.ux_empty_action).performClick());
         await(a -> !session.loadingHistory && session.historySnapshot().total() == 4);
         RepeaterUi.click("Undo");
@@ -210,7 +191,7 @@ public class UxClarityFlowTest {
                                                 .getChildCount()
                                         > 0);
         checkCard();
-        screenshot("ux-history-light.png");
+        TestScreenshots.capture("ux-history-light.png", 200);
         settings.setThemeMode(AppCompatDelegate.MODE_NIGHT_YES);
         scenario.onActivity(
                 a -> AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES));
@@ -224,7 +205,7 @@ public class UxClarityFlowTest {
                                                 .getChildCount()
                                         > 0);
         checkCard();
-        screenshot("ux-history-dark.png");
+        TestScreenshots.capture("ux-history-dark.png", 200);
         scenario.onActivity(
                 a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
         await(
@@ -233,7 +214,7 @@ public class UxClarityFlowTest {
                                 == android.content.res.Configuration.ORIENTATION_LANDSCAPE);
         Thread.sleep(900);
         checkCard();
-        screenshot("ux-history-landscape.png");
+        TestScreenshots.capture("ux-history-landscape.png", 200);
         scenario.onActivity(
                 a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
     }

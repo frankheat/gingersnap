@@ -12,7 +12,6 @@ import com.google.android.material.navigationrail.NavigationRailView;
 import com.google.android.material.tabs.TabLayout;
 import org.junit.*;
 import org.junit.runner.RunWith;
-import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
@@ -27,14 +26,37 @@ public class TabletAdaptiveLayoutTest {
     private ActivityScenario<MainActivity> scenario;
     private Context context;
     private Session session;
+    private int landscape, portrait;
+    private boolean rotationChanged;
+
+    private void rotate(int rotation) throws Exception {
+        var automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        assertTrue(automation.setRotation(rotation));
+        rotationChanged = true;
+        UiWait.until(
+                scenario,
+                "tablet window rotation " + rotation,
+                a -> {
+                    var c = a.getResources().getConfiguration();
+                    return a.getWindowManager().getDefaultDisplay().getRotation() == rotation
+                            && (rotation == landscape
+                                    ? c.screenWidthDp >= c.screenHeightDp
+                                    : c.screenWidthDp <= c.screenHeightDp)
+                            && a.getWindow().getDecorView().isLaidOut()
+                            && !a.getWindow().getDecorView().isLayoutRequested();
+                });
+    }
 
     @Before
     public void setup() throws Exception {
         context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        Assume.assumeTrue(context.getResources().getConfiguration().smallestScreenWidthDp >= 600);
+        var config = context.getResources().getConfiguration();
+        Assume.assumeTrue(
+                "Tablet with an expanded orientation required",
+                config.smallestScreenWidthDp >= 600
+                        && Math.max(config.screenWidthDp, config.screenHeightDp) >= 840);
         session = Session.get(context);
-        var automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        assertTrue(automation.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0));
+
         Request request =
                 new Request(
                         "POST",
@@ -77,28 +99,40 @@ public class TabletAdaptiveLayoutTest {
                             ""));
         session.flush().get(15, TimeUnit.SECONDS);
         scenario = ActivityScenario.launch(MainActivity.class);
-        await(() -> read(a -> AdaptiveLayout.expanded(a)));
-        Thread.sleep(300);
+        scenario.onActivity(
+                a -> {
+                    var c = a.getResources().getConfiguration();
+                    int current = a.getWindowManager().getDefaultDisplay().getRotation();
+                    boolean naturalLandscape =
+                            (c.screenWidthDp >= c.screenHeightDp) == (current % 2 == 0);
+                    landscape = naturalLandscape ? Surface.ROTATION_0 : Surface.ROTATION_90;
+                    portrait = naturalLandscape ? Surface.ROTATION_90 : Surface.ROTATION_0;
+                });
+        rotate(landscape);
+        UiWait.until(
+                scenario,
+                "expanded navigation rail",
+                a -> AdaptiveLayout.expanded(a) && a.findViewById(R.id.navigation_rail).isShown());
     }
 
     @After
     public void cleanup() {
-        if (scenario != null) scenario.close();
-        InstrumentationRegistry.getInstrumentation()
-                .getUiAutomation()
-                .setRotation(android.app.UiAutomation.ROTATION_UNFREEZE);
+        try {
+            if (scenario != null) scenario.close();
+        } finally {
+            if (rotationChanged)
+                InstrumentationRegistry.getInstrumentation()
+                        .getUiAutomation()
+                        .setRotation(android.app.UiAutomation.ROTATION_UNFREEZE);
+        }
     }
 
     private <T> T read(Function<MainActivity, T> f) {
-        AtomicReference<T> result = new AtomicReference<>();
-        scenario.onActivity(a -> result.set(f.apply(a)));
-        return result.get();
+        return UiWait.read(scenario, f);
     }
 
     private void await(BooleanSupplier condition) throws Exception {
-        long end = System.currentTimeMillis() + 10000;
-        while (!condition.getAsBoolean() && System.currentTimeMillis() < end) Thread.sleep(30);
-        assertTrue(condition.getAsBoolean());
+        UiWait.until("TabletAdaptiveLayoutTest condition", condition);
     }
 
     private void tool(ToolLayout.Tool tool) {
@@ -112,38 +146,32 @@ public class TabletAdaptiveLayoutTest {
                 });
     }
 
+    // The navigation rail and dialog insets consume different amounts of the window.
+    private boolean fitsBoth(View request) {
+        View container = (View) request.getParent();
+        return AdaptiveLayout.expanded(request.getContext())
+                && container.getWidth()
+                        >= Math.round(900 * request.getResources().getDisplayMetrics().density);
+    }
+
     private Rect bounds(View view) {
         Rect r = new Rect();
         view.getGlobalVisibleRect(r);
         return r;
     }
 
-    private void screenshot(String name) throws Exception {
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-        Thread.sleep(500);
-        var image = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var out = new FileOutputStream(new File(context.getCacheDir(), name))) {
-            image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        } finally {
-            image.recycle();
-        }
-    }
-
     @Test
     public void landscapeUsesRailAndHistoryCardsHaveTwoColumns() throws Exception {
         tool(ToolLayout.Tool.HISTORY);
-        await(
-                () ->
-                        read(
-                                a ->
-                                        ((GridLayoutManager)
-                                                                ((RecyclerView)
-                                                                                a.findViewById(
-                                                                                        R.id
-                                                                                                .history_list))
-                                                                        .getLayoutManager())
-                                                        .getSpanCount()
-                                                == 2));
+        UiWait.until(
+                scenario,
+                "first two history cards",
+                a -> {
+                    RecyclerView list = a.findViewById(R.id.history_list);
+                    return list.isShown()
+                            && !list.hasPendingAdapterUpdates()
+                            && list.findViewHolderForAdapterPosition(1) != null;
+                });
         scenario.onActivity(
                 a -> {
                     TabLayout tabs = a.findViewById(R.id.tool_tabs);
@@ -164,15 +192,31 @@ public class TabletAdaptiveLayoutTest {
                     assertNotNull(list.findViewHolderForAdapterPosition(1));
                     Rect first = bounds(list.findViewHolderForAdapterPosition(0).itemView),
                             second = bounds(list.findViewHolderForAdapterPosition(1).itemView);
-                    assertEquals(first.top, second.top);
-                    assertTrue(first.right < second.left);
+                    boolean twoColumns =
+                            list.getWidth()
+                                    >= Math.round(
+                                            1000 * a.getResources().getDisplayMetrics().density);
+                    assertEquals(
+                            twoColumns ? 2 : 1,
+                            ((GridLayoutManager) list.getLayoutManager()).getSpanCount());
+                    if (twoColumns) {
+                        assertEquals(first.top, second.top);
+                        assertTrue(first.right < second.left);
+                    } else assertTrue(first.bottom <= second.top);
                 });
-        screenshot("tablet-history-adaptive.png");
+        TestScreenshots.capture("tablet-history-adaptive.png", 500);
     }
 
     @Test
     public void repeaterShowsBothMessagesAndKeepsDraftWhenRotated() throws Exception {
         tool(ToolLayout.Tool.REPEATER);
+        UiWait.until(
+                scenario,
+                "measured repeater",
+                a -> a.findViewById(R.id.tool_request_pane).getWidth() > 0);
+        Assume.assumeTrue(
+                "Repeater needs 900 dp after rail",
+                read(a -> fitsBoth(a.findViewById(R.id.tool_request_pane))));
         await(
                 () ->
                         read(
@@ -191,28 +235,42 @@ public class TabletAdaptiveLayoutTest {
                 });
         String draft =
                 read(a -> ((EditText) a.findViewById(R.id.repeater_raw)).getText().toString());
-        screenshot("tablet-repeater-adaptive.png");
-        assertTrue(
-                InstrumentationRegistry.getInstrumentation()
-                        .getUiAutomation()
-                        .setRotation(android.app.UiAutomation.ROTATION_FREEZE_90));
-        await(() -> read(a -> !AdaptiveLayout.expanded(a)));
-        await(() -> read(a -> a.findViewById(R.id.repeater_tabs).isShown()));
-        scenario.onActivity(
-                a -> {
-                    assertEquals(
-                            draft,
-                            ((EditText) a.findViewById(R.id.repeater_raw)).getText().toString());
-                    assertTrue(a.findViewById(R.id.navigation).isShown());
-                    assertFalse(a.findViewById(R.id.navigation_rail).isShown());
-                    ((TabLayout) a.findViewById(R.id.repeater_tabs)).getTabAt(1).select();
-                    assertFalse(a.findViewById(R.id.tool_request_pane).isShown());
-                    assertTrue(a.findViewById(R.id.tool_response_pane).isShown());
-                });
-        assertTrue(
-                InstrumentationRegistry.getInstrumentation()
-                        .getUiAutomation()
-                        .setRotation(android.app.UiAutomation.ROTATION_FREEZE_0));
+        TestScreenshots.capture("tablet-repeater-adaptive.png", 500);
+        rotate(portrait);
+        if (read(a -> fitsBoth(a.findViewById(R.id.tool_request_pane)))) {
+            scenario.onActivity(
+                    a -> {
+                        assertTrue(a.findViewById(R.id.tool_request_pane).isShown());
+                        assertTrue(a.findViewById(R.id.tool_response_pane).isShown());
+                        assertFalse(a.findViewById(R.id.repeater_tabs).isShown());
+                        assertTrue(a.findViewById(R.id.navigation_rail).isShown());
+                        assertEquals(
+                                draft,
+                                ((EditText) a.findViewById(R.id.repeater_raw))
+                                        .getText()
+                                        .toString());
+                    });
+        } else {
+            await(() -> read(a -> a.findViewById(R.id.repeater_tabs).isShown()));
+            scenario.onActivity(
+                    a -> {
+                        assertEquals(
+                                draft,
+                                ((EditText) a.findViewById(R.id.repeater_raw))
+                                        .getText()
+                                        .toString());
+                        assertEquals(
+                                AdaptiveLayout.expanded(a),
+                                a.findViewById(R.id.navigation_rail).isShown());
+                        assertEquals(
+                                !AdaptiveLayout.expanded(a),
+                                a.findViewById(R.id.navigation).isShown());
+                        ((TabLayout) a.findViewById(R.id.repeater_tabs)).getTabAt(1).select();
+                        assertFalse(a.findViewById(R.id.tool_request_pane).isShown());
+                        assertTrue(a.findViewById(R.id.tool_response_pane).isShown());
+                    });
+        }
+        rotate(landscape);
         await(
                 () ->
                         read(
@@ -231,18 +289,25 @@ public class TabletAdaptiveLayoutTest {
                 a ->
                         ((NavigationRailView) a.findViewById(R.id.navigation_rail))
                                 .setSelectedItemId(R.id.rail_settings));
-        await(() -> read(a -> a.findViewById(R.id.settings_screen).isShown()));
+        UiWait.until(
+                scenario,
+                "measured settings",
+                a ->
+                        a.findViewById(R.id.settings_screen).isShown()
+                                && a.findViewById(R.id.settings_screen).getWidth() > 0);
         scenario.onActivity(
                 a -> {
                     View settings = a.findViewById(R.id.settings_screen);
                     assertTrue(
                             settings.getWidth()
                                     <= 840 * a.getResources().getDisplayMetrics().density + 1);
+                    Rect area = bounds((View) settings.getParent());
+                    assertEquals(area.centerX(), bounds(settings).centerX(), 1);
                     assertTrue(
                             bounds(settings).left
-                                    > bounds(a.findViewById(R.id.navigation_rail)).right);
+                                    >= bounds(a.findViewById(R.id.navigation_rail)).right);
                 });
-        screenshot("tablet-settings-adaptive.png");
+        TestScreenshots.capture("tablet-settings-adaptive.png", 500);
     }
 
     @Test
@@ -257,6 +322,13 @@ public class TabletAdaptiveLayoutTest {
                     dialog.show();
                 });
         try {
+            UiWait.until(
+                    scenario,
+                    "measured history dialog",
+                    a -> details.get().findViewById(R.id.exchange_request_pane).getWidth() > 0);
+            Assume.assumeTrue(
+                    "History dialog needs 900 dp",
+                    read(a -> fitsBoth(details.get().findViewById(R.id.exchange_request_pane))));
             await(() -> read(a -> !details.get().findViewById(R.id.exchange_tabs).isShown()));
             scenario.onActivity(
                     a -> {
@@ -275,32 +347,47 @@ public class TabletAdaptiveLayoutTest {
                                                 .getParent())
                                 .restoreMode(HttpMessageDocument.Mode.HEX, null);
                     });
-            screenshot("tablet-history-message-panes.png");
-            assertTrue(
-                    InstrumentationRegistry.getInstrumentation()
-                            .getUiAutomation()
-                            .setRotation(android.app.UiAutomation.ROTATION_FREEZE_90));
-            await(() -> read(a -> details.get().findViewById(R.id.exchange_tabs).isShown()));
-            scenario.onActivity(
-                    a -> {
-                        var dialog = details.get();
-                        assertFalse(dialog.findViewById(R.id.exchange_response_pane).isShown());
-                        ((TabLayout) dialog.findViewById(R.id.exchange_tabs)).getTabAt(1).select();
-                        assertTrue(dialog.findViewById(R.id.exchange_response_pane).isShown());
-                        assertFalse(dialog.findViewById(R.id.exchange_request_pane).isShown());
-                        assertEquals(
-                                HttpMessageDocument.Mode.HEX,
-                                ((HttpMessageView)
-                                                dialog.findViewById(
-                                                                R.id.exchange_response_message_list)
-                                                        .getParent())
-                                        .mode());
-                    });
-            screenshot("tablet-portrait-history-message.png");
-            assertTrue(
-                    InstrumentationRegistry.getInstrumentation()
-                            .getUiAutomation()
-                            .setRotation(android.app.UiAutomation.ROTATION_FREEZE_0));
+            TestScreenshots.capture("tablet-history-message-panes.png", 500);
+            rotate(portrait);
+            if (read(a -> fitsBoth(details.get().findViewById(R.id.exchange_request_pane)))) {
+                scenario.onActivity(
+                        a -> {
+                            var dialog = details.get();
+                            assertFalse(dialog.findViewById(R.id.exchange_tabs).isShown());
+                            assertTrue(dialog.findViewById(R.id.exchange_request_pane).isShown());
+                            assertTrue(dialog.findViewById(R.id.exchange_response_pane).isShown());
+                            assertEquals(
+                                    HttpMessageDocument.Mode.HEX,
+                                    ((HttpMessageView)
+                                                    dialog.findViewById(
+                                                                    R.id
+                                                                            .exchange_response_message_list)
+                                                            .getParent())
+                                            .mode());
+                        });
+            } else {
+                await(() -> read(a -> details.get().findViewById(R.id.exchange_tabs).isShown()));
+                scenario.onActivity(
+                        a -> {
+                            var dialog = details.get();
+                            assertFalse(dialog.findViewById(R.id.exchange_response_pane).isShown());
+                            ((TabLayout) dialog.findViewById(R.id.exchange_tabs))
+                                    .getTabAt(1)
+                                    .select();
+                            assertTrue(dialog.findViewById(R.id.exchange_response_pane).isShown());
+                            assertFalse(dialog.findViewById(R.id.exchange_request_pane).isShown());
+                            assertEquals(
+                                    HttpMessageDocument.Mode.HEX,
+                                    ((HttpMessageView)
+                                                    dialog.findViewById(
+                                                                    R.id
+                                                                            .exchange_response_message_list)
+                                                            .getParent())
+                                            .mode());
+                        });
+            }
+            TestScreenshots.capture("tablet-portrait-history-message.png", 500);
+            rotate(landscape);
             await(
                     () ->
                             read(

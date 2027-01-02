@@ -32,17 +32,22 @@ public class AppFlowTest {
     @Before
     public void setup() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean("introduced", true)
-                .commit();
         session = Session.get(context);
         session.ready.get(20, TimeUnit.SECONDS);
         session.engine.setIntercept(false);
         session.engine.setInterceptionPolicy(InterceptPolicy.defaults());
         if (!session.engine.running()) session.engine.start(session.proxyPort());
         scenario = ActivityScenario.launch(MainActivity.class);
-        Thread.sleep(800); // Wait for asynchronous WebView proxy override to become effective.
+        UiWait.workspace(scenario);
+        UiWait.until(
+                scenario,
+                "WebView proxy active",
+                a -> {
+                    var status = a.browserRouteStatus();
+                    return status.ready()
+                            && status.enabled()
+                            && status.port() == session.proxyPort();
+                });
     }
 
     @After
@@ -159,6 +164,21 @@ public class AppFlowTest {
         assertTrue(text.get().contains(marker));
     }
 
+    // A pending engine entry can precede the UI binding that makes the draft editable.
+    private void awaitInterceptEditor(String content) throws InterruptedException {
+        UiWait.until(
+                scenario,
+                "intercept editor showing " + content,
+                a -> {
+                    EditText field = a.findViewById(R.id.intercept_raw);
+                    return field != null
+                            && field.isShown()
+                            && field.isEnabled()
+                            && field.getText().toString().contains(content)
+                            && a.findViewById(R.id.forward).isEnabled();
+                });
+    }
+
     @Test
     public void interceptControlEditsAndForwardsActualWebViewRequest() throws Exception {
         ServerSocket server = server();
@@ -170,7 +190,7 @@ public class AppFlowTest {
         navigate(base + "/before");
         await(() -> !session.engine.pending().isEmpty());
         tool(1);
-        Thread.sleep(200);
+        awaitInterceptEditor("/before");
         assertFalse(request.isDone());
         if (new AppSettings(InstrumentationRegistry.getInstrumentation().getTargetContext())
                         .messageTheme()
@@ -374,9 +394,11 @@ public class AppFlowTest {
                         });
         await(() -> !session.engine.pending().isEmpty());
         tool(1);
+        awaitInterceptEditor("/original");
         String raw = "POST /retained?q=%2B HTTP/1.1\nContent-Type: text/plain\n\nretained draft";
         scenario.onActivity(a -> ((EditText) a.findViewById(R.id.intercept_raw)).setText(raw));
         scenario.recreate();
+        awaitInterceptEditor("/retained");
         scenario.onActivity(
                 a -> {
                     assertEquals(

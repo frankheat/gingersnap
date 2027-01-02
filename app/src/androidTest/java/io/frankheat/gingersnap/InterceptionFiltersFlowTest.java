@@ -155,7 +155,7 @@ public class InterceptionFiltersFlowTest {
                             .getTabAt(0)
                             .select();
                 });
-        screenshot("intercept-filters-request.png");
+        TestScreenshots.capture("intercept-filters-request.png", 300);
         scenario.onActivity(
                 a -> {
                     ((TabLayout) root().findViewById(R.id.intercept_filter_tabs))
@@ -163,7 +163,7 @@ public class InterceptionFiltersFlowTest {
                             .select();
                     ((ScrollView) pane(true)).fullScroll(View.FOCUS_DOWN);
                 });
-        screenshot("intercept-filters-response.png");
+        TestScreenshots.capture("intercept-filters-response.png", 300);
         scenario.recreate();
         await(
                 () ->
@@ -293,19 +293,6 @@ public class InterceptionFiltersFlowTest {
                         java.nio.file.Files.deleteIfExists(path);
                 }
         }
-    }
-
-    private void screenshot(String name) throws Exception {
-        var instrumentation = InstrumentationRegistry.getInstrumentation();
-        instrumentation.waitForIdleSync();
-        Thread.sleep(300);
-        var bitmap = instrumentation.getUiAutomation().takeScreenshot();
-        try (OutputStream out =
-                new FileOutputStream(
-                        new File(instrumentation.getTargetContext().getCacheDir(), name))) {
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        }
-        bitmap.recycle();
     }
 
     private void origin() throws IOException {

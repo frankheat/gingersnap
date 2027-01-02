@@ -438,20 +438,7 @@ public class NotesFlowTest {
                                                 }
                                             }));
             await(painted::get);
-            Thread.sleep(250);
-            var bitmap =
-                    InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-            try (var output =
-                    new java.io.FileOutputStream(
-                            new java.io.File(
-                                    InstrumentationRegistry.getInstrumentation()
-                                            .getTargetContext()
-                                            .getCacheDir(),
-                                    "notes-preview-audit.png"))) {
-                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output);
-            } finally {
-                bitmap.recycle();
-            }
+            TestScreenshots.capture("notes-preview-audit.png", 250);
             try (var unexpected = server.accept()) {
                 fail("Preview fetched a remote resource");
             } catch (java.net.SocketTimeoutException expected) {
@@ -666,19 +653,7 @@ public class NotesFlowTest {
         touch(down, android.view.MotionEvent.ACTION_DOWN, point[0], point[1]);
         try {
             Thread.sleep(android.view.ViewConfiguration.getLongPressTimeout() + 300);
-            var bitmap =
-                    InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-            try (var out =
-                    new java.io.FileOutputStream(
-                            new java.io.File(
-                                    InstrumentationRegistry.getInstrumentation()
-                                            .getTargetContext()
-                                            .getCacheDir(),
-                                    "notes-hold-audit.png"))) {
-                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-            } finally {
-                bitmap.recycle();
-            }
+            TestScreenshots.capture("notes-hold-audit.png", 0);
             assertTrue(
                     read(
                             a -> {

@@ -51,7 +51,8 @@ public class BrowserFramesTest {
                             }
                     });
         scenario = ActivityScenario.launch(MainActivity.class);
-        Thread.sleep(500);
+        UiWait.workspace(scenario);
+        UiWait.until(scenario, "browser route applied", a -> a.browserRouteStatus().ready());
         scenario.onActivity(
                 a -> {
                     ((BottomNavigationView) a.findViewById(R.id.navigation))
@@ -170,9 +171,7 @@ public class BrowserFramesTest {
     }
 
     private <T> T read(Function<MainActivity, T> action) {
-        AtomicReference<T> result = new AtomicReference<>();
-        scenario.onActivity(a -> result.set(action.apply(a)));
-        return result.get();
+        return UiWait.read(scenario, action);
     }
 
     private <T> T operation(Supplier<CompletableFuture<T>> action) throws Exception {
@@ -361,7 +360,7 @@ public class BrowserFramesTest {
                 });
         assertSame(frame("/foreign"), read(a -> console.selectedFrame()));
         assertEquals("\"foreign\"", execute("frameName"));
-        screenshot("browser-console-frames.png");
+        TestScreenshots.capture("browser-console-frames.png", 200);
         scenario.onActivity(
                 a -> {
                     hub(a).show(BrowserHub.Screen.STORAGE);
@@ -376,7 +375,7 @@ public class BrowserFramesTest {
                                         .toString()
                                         .contains(url(second, "/foreign"))));
         assertTrue(read(a -> dialog(a).findViewById(R.id.browser_hub).getPaddingTop() > 0));
-        screenshot("browser-storage-frames.png");
+        TestScreenshots.capture("browser-storage-frames.png", 200);
         assertEquals("\"main\"", top("frameName"));
     }
 
@@ -613,7 +612,7 @@ public class BrowserFramesTest {
                     hub(a).show(BrowserHub.Screen.CONSOLE);
                     dialog(a).findViewById(R.id.browser_frame_selector).performClick();
                 });
-        screenshot("browser-frame-picker.png");
+        TestScreenshots.capture("browser-frame-picker.png", 200);
         final AtomicReference<AlertDialog> picker = new AtomicReference<>();
         scenario.onActivity(
                 a -> {
@@ -740,23 +739,5 @@ public class BrowserFramesTest {
         assertFalse(BrowserFrames.matchesOrigin("https://example.org/private", url(second, "")));
         assertFalse(BrowserFrames.matchesOrigin(url(first, "/same"), url(second, "")));
         assertFalse(BrowserFrames.matchesOrigin("javascript:alert(1)", url(second, "")));
-    }
-
-    private void screenshot(String name) throws Exception {
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-        Thread.sleep(200);
-        var bitmap =
-                InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var out =
-                new FileOutputStream(
-                        new File(
-                                InstrumentationRegistry.getInstrumentation()
-                                        .getTargetContext()
-                                        .getCacheDir(),
-                                name))) {
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        } finally {
-            bitmap.recycle();
-        }
     }
 }

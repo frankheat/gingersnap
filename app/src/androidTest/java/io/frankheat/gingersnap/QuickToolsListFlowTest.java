@@ -105,7 +105,7 @@ public class QuickToolsListFlowTest {
         try {
             await(() -> read(a -> list(a) != null && list(a).getWidth() > 0));
         } catch (AssertionError error) {
-            screenshot("tools-list-failed.png");
+            TestScreenshots.capture("tools-list-failed.png", 0);
             throw new AssertionError(
                     read(
                             a -> {
@@ -151,21 +151,6 @@ public class QuickToolsListFlowTest {
         }
     }
 
-    private void screenshot(String name) throws Exception {
-        var image = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var out =
-                new java.io.FileOutputStream(
-                        new java.io.File(
-                                InstrumentationRegistry.getInstrumentation()
-                                        .getTargetContext()
-                                        .getCacheDir(),
-                                name))) {
-            image.compress(Bitmap.CompressFormat.PNG, 100, out);
-        } finally {
-            image.recycle();
-        }
-    }
-
     @Test
     public void continuousDragHighlightsWithoutNavigatingAndReleaseOpensOnlyTheChosenTool()
             throws Exception {
@@ -188,7 +173,7 @@ public class QuickToolsListFlowTest {
                                 R.id.nav_browser,
                                 ((BottomNavigationView) a.findViewById(R.id.navigation))
                                         .getSelectedItemId()));
-        screenshot("tools-list-selected.png");
+        TestScreenshots.capture("tools-list-selected.png", 0);
         event(MotionEvent.ACTION_UP, intruder);
         await(() -> read(a -> list(a) == null && selected(a) == Tool.INTRUDER));
         activity.onActivity(
@@ -277,7 +262,7 @@ public class QuickToolsListFlowTest {
         activity.onActivity(a -> assertTrue(list(a).rail()));
         PointF target = target(Tool.REPEATER);
         move(target);
-        screenshot("tools-list-rail.png");
+        TestScreenshots.capture("tools-list-rail.png", 0);
         event(MotionEvent.ACTION_UP, target);
         await(() -> read(a -> list(a) == null && selected(a) == Tool.REPEATER));
     }
@@ -335,8 +320,7 @@ public class QuickToolsListFlowTest {
                                         list(a) != null
                                                 && list(a).selectedIndex()
                                                         == list(a).tools().indexOf(Tool.NOTES)));
-        Thread.sleep(350);
-        screenshot("tools-list-scrolled.png");
+        TestScreenshots.capture("tools-list-scrolled.png", 350);
         event(MotionEvent.ACTION_UP, edge);
         await(() -> read(a -> list(a) == null && selected(a) == Tool.NOTES));
     }

@@ -385,15 +385,7 @@ public class BrowserHistoryGroupsTest {
                                     list().findViewHolderForAdapterPosition(0).itemView));
                 });
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-        Thread.sleep(100);
-        var image = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var out =
-                new java.io.FileOutputStream(
-                        new java.io.File(context.getCacheDir(), "browser-history-days.png"))) {
-            image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        } finally {
-            image.recycle();
-        }
+        TestScreenshots.capture("browser-history-days.png", 100);
         scenario.onActivity(a -> list().scrollToPosition(4));
         await(() -> read(() -> list().findViewHolderForAdapterPosition(4) != null));
         scenario.onActivity(

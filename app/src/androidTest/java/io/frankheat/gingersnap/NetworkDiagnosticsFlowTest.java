@@ -27,10 +27,6 @@ public class NetworkDiagnosticsFlowTest {
     @Before
     public void setup() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        context.getSharedPreferences("MainActivity", 0)
-                .edit()
-                .putBoolean("introduced", true)
-                .commit();
         session = Session.get(context);
         session.ready.get(20, TimeUnit.SECONDS);
         session.engine.start(session.proxyPort());
@@ -73,17 +69,22 @@ public class NetworkDiagnosticsFlowTest {
 
     private void openHistoryResponse() throws Exception {
         scenario = ActivityScenario.launch(MainActivity.class);
-        Thread.sleep(400);
+        UiWait.workspace(scenario);
         scenario.onActivity(
                 a ->
                         ((BottomNavigationView) a.findViewById(R.id.navigation))
                                 .setSelectedItemId(R.id.nav_tools));
-        Thread.sleep(200);
-        scenario.onActivity(
-                a ->
-                        ((RecyclerView) a.findViewById(R.id.history_list))
-                                .getChildAt(0)
-                                .performClick());
+        UiWait.until(
+                scenario,
+                "first history exchange",
+                a -> {
+                    RecyclerView list = a.findViewById(R.id.history_list);
+                    var row = list.findViewHolderForAdapterPosition(0);
+                    if (!list.isShown() || list.hasPendingAdapterUpdates() || row == null)
+                        return false;
+                    assertTrue(row.itemView.performClick());
+                    return true;
+                });
         viewText("exchange_raw");
         AccessibilityNodeInfo root =
                 InstrumentationRegistry.getInstrumentation()

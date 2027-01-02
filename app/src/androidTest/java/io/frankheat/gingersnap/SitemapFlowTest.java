@@ -14,7 +14,6 @@ import org.junit.runner.RunWith;
 import java.net.URI;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.*;
 import static org.junit.Assert.*;
 import static io.frankheat.gingersnap.HttpCodec.*;
@@ -75,9 +74,7 @@ public class SitemapFlowTest {
     }
 
     private <T> T read(Function<MainActivity, T> action) {
-        AtomicReference<T> result = new AtomicReference<>();
-        scenario.onActivity(a -> result.set(action.apply(a)));
-        return result.get();
+        return UiWait.read(scenario, action);
     }
 
     private void await(BooleanSupplier condition) throws Exception {
@@ -296,10 +293,10 @@ public class SitemapFlowTest {
                             selected.getWidth(),
                             visible.width());
                 });
-        screenshot("sitemap-tree.png");
+        TestScreenshots.capture("sitemap-tree.png", 200);
         scenario.onActivity(a -> node(a, "/api/items").performClick());
         await(() -> count() == 2);
-        screenshot("sitemap-requests.png");
+        TestScreenshots.capture("sitemap-requests.png", 200);
         scenario.recreate();
         await(() -> read(a -> a.findViewById(R.id.sitemap_requests).isShown()) && count() == 2);
         scenario.onActivity(
@@ -513,7 +510,7 @@ public class SitemapFlowTest {
                                                 && node(a, "/").isSelected()
                                                 && node(a, "/api/") != null
                                                 && node(a, "/api/").isSelected()));
-        screenshot("sitemap-multi-selection.png");
+        TestScreenshots.capture("sitemap-multi-selection.png", 200);
         scenario.onActivity(
                 a -> {
                     assertFalse(node(a, "/keep").isSelected());
@@ -552,7 +549,7 @@ public class SitemapFlowTest {
         scenario.recreate();
         await(() -> read(a -> a.findViewById(R.id.sitemap_remove).isShown()));
         await(() -> read(a -> node(a, "/api/") != null));
-        screenshot("sitemap-selection.png");
+        TestScreenshots.capture("sitemap-selection.png", 200);
         scenario.onActivity(a -> a.getOnBackPressedDispatcher().onBackPressed());
         await(() -> read(a -> !a.findViewById(R.id.sitemap_remove).isShown()));
         scenario.onActivity(
@@ -607,18 +604,5 @@ public class SitemapFlowTest {
                                                             com.google.android.material.R.attr
                                                                     .colorSurfaceContainerLow);
                                 }));
-    }
-
-    private void screenshot(String name) throws Exception {
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-        Thread.sleep(200);
-        var bitmap =
-                InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var output =
-                new java.io.FileOutputStream(new java.io.File(context().getCacheDir(), name))) {
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output);
-        } finally {
-            bitmap.recycle();
-        }
     }
 }

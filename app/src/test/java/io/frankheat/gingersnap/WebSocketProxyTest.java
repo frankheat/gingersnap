@@ -14,6 +14,10 @@ import static io.frankheat.gingersnap.HttpCodec.*;
 import static io.frankheat.gingersnap.ProxyEngine.*;
 
 public class WebSocketProxyTest {
+    @org.junit.ClassRule
+    public static final org.junit.rules.TemporaryFolder temporary =
+            org.junit.rules.TemporaryFolder.builder().assureDeletion().build();
+
     private static CertificateAuthority ca;
     private static SSLContext trusted;
     private ProxyEngine proxy;
@@ -22,7 +26,7 @@ public class WebSocketProxyTest {
 
     @BeforeClass
     public static void certificates() throws Exception {
-        ca = new CertificateAuthority(Files.createTempDirectory("ws-test-ca-").toFile());
+        ca = new CertificateAuthority(temporary.newFolder());
         KeyStore keys = KeyStore.getInstance(KeyStore.getDefaultType());
         keys.load(null);
         keys.setCertificateEntry(

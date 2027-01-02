@@ -28,10 +28,6 @@ public class Http2FlowTest {
     @Before
     public void setup() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        context.getSharedPreferences("MainActivity", 0)
-                .edit()
-                .putBoolean("introduced", true)
-                .commit();
         session = Session.get(context);
         session.ready.get(20, TimeUnit.SECONDS);
         origin =
@@ -51,31 +47,20 @@ public class Http2FlowTest {
                             ctx.writeAndFlush(response);
                         });
         scenario = ActivityScenario.launch(MainActivity.class);
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        UiWait.workspace(scenario);
+        UiWait.until(
+                scenario,
+                "HTTP/2 test proxy applied",
+                a -> {
+                    var route = a.browserRouteStatus();
+                    return route.ready() && route.enabled() && route.port() == session.proxyPort();
+                });
     }
 
     @After
     public void cleanup() {
         if (scenario != null) scenario.close();
         if (origin != null) origin.close();
-    }
-
-    private void screenshot(String name) throws Exception {
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-        Thread.sleep(200);
-        android.graphics.Bitmap bitmap =
-                InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var stream =
-                new FileOutputStream(
-                        new File(
-                                InstrumentationRegistry.getInstrumentation()
-                                        .getTargetContext()
-                                        .getCacheDir(),
-                                name))) {
-            assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream));
-        } finally {
-            bitmap.recycle();
-        }
     }
 
     private String url(String path) {
@@ -118,7 +103,15 @@ public class Http2FlowTest {
                 }
             Thread.sleep(50);
         }
-        assertNotNull("WebView did not reach interception", waiting);
+        if (waiting == null) {
+            var trust = java.security.KeyStore.getInstance("AndroidCAStore");
+            trust.load(null);
+            fail(
+                    "WebView did not reach interception. Test CA installed: "
+                            + session.ca.installedIn(trust)
+                            + ". "
+                            + session.error);
+        }
         assertEquals(Protocol.HTTP_2, waiting.exchange().request().protocol());
         scenario.onActivity(
                 a -> {
@@ -126,15 +119,14 @@ public class Http2FlowTest {
                             .setSelectedItemId(R.id.nav_tools);
                     ((TabLayout) a.findViewById(R.id.tool_tabs)).getTabAt(1).select();
                 });
-        Thread.sleep(300);
-        scenario.onActivity(
-                a ->
-                        assertTrue(
-                                ((EditText) a.findViewById(R.id.intercept_raw))
-                                        .getText()
-                                        .toString()
-                                        .contains("HTTP/2")));
-        screenshot("http2-intercept.png");
+        UiWait.until(
+                scenario,
+                "intercepted HTTP/2 request",
+                a -> {
+                    EditText field = a.findViewById(R.id.intercept_raw);
+                    return field.isShown() && field.getText().toString().contains("HTTP/2");
+                });
+        TestScreenshots.capture("http2-intercept.png", 200);
         session.engine.setIntercept(false);
         Exchange captured = awaitCapture("/browser", "Browser");
         assertEquals(Protocol.HTTP_2, captured.request().protocol());
@@ -168,7 +160,7 @@ public class Http2FlowTest {
             if (ready[0]) break;
             Thread.sleep(50);
         }
-        screenshot("http2-repeater.png");
+        TestScreenshots.capture("http2-repeater.png", 200);
         scenario.recreate();
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         scenario.onActivity(

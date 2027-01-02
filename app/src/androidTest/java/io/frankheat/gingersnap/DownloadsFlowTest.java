@@ -49,7 +49,8 @@ public class DownloadsFlowTest {
         info.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
         ui.setServiceInfo(info);
         scenario = ActivityScenario.launch(MainActivity.class);
-        Thread.sleep(500);
+        UiWait.workspace(scenario);
+        UiWait.until(scenario, "browser route applied", a -> a.browserRouteStatus().ready());
     }
 
     @After
@@ -306,18 +307,6 @@ public class DownloadsFlowTest {
                         + (active == null
                                 ? "none"
                                 : active.getPackageName() + " " + active.getClassName()));
-    }
-
-    private void screenshot(String name) throws Exception {
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-        Thread.sleep(250);
-        var bitmap =
-                InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var out = new FileOutputStream(new File(context.getCacheDir(), name))) {
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        } finally {
-            bitmap.recycle();
-        }
     }
 
     @Test
@@ -690,7 +679,7 @@ public class DownloadsFlowTest {
         assertArrayEquals(body, exported.toByteArray());
         click("browser_menu", null);
         click(null, "Downloads");
-        screenshot("downloads-completed.png");
+        TestScreenshots.capture("downloads-completed.png", 250);
         File savedCopy = downloads.file(UUID.randomUUID().toString());
         var outputUri =
                 androidx.core.content.FileProvider.getUriForFile(
@@ -946,7 +935,7 @@ public class DownloadsFlowTest {
         await(() -> downloads.store.get(id).received() > 0);
         click("browser_menu", null);
         click(null, "Downloads");
-        screenshot("downloads-progress.png");
+        TestScreenshots.capture("downloads-progress.png", 250);
         click(null, "Download options: slow.bin");
         click(null, "Cancel");
         assertEquals("Canceled", finished(id).state());
@@ -1053,7 +1042,7 @@ public class DownloadsFlowTest {
         assertEquals("putty-0.85.tar.gz", item.name());
         click("browser_menu", null);
         click(null, "Downloads");
-        screenshot("downloads-putty.png");
+        TestScreenshots.capture("downloads-putty.png", 250);
         session.flush().get(10, TimeUnit.SECONDS);
         assertTrue(
                 session.history().stream()

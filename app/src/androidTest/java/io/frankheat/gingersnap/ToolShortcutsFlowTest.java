@@ -76,9 +76,7 @@ public class ToolShortcutsFlowTest {
     }
 
     private void await(BooleanSupplier condition) throws Exception {
-        long end = System.currentTimeMillis() + 10000;
-        while (!condition.getAsBoolean() && System.currentTimeMillis() < end) Thread.sleep(30);
-        assertTrue(condition.getAsBoolean());
+        UiWait.until("ToolShortcutsFlowTest condition", condition);
     }
 
     private void tool(ToolLayout.Tool tool) {
@@ -150,18 +148,6 @@ public class ToolShortcutsFlowTest {
                 });
     }
 
-    private void screenshot(String name) throws Exception {
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-        var bitmap =
-                InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var out =
-                new java.io.FileOutputStream(new java.io.File(context.getCacheDir(), name))) {
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        } finally {
-            bitmap.recycle();
-        }
-    }
-
     @Test
     public void shortRevealSendsBinaryRequestOnceAndUndoPreservesHistoryAndPreviousDraft()
             throws Exception {
@@ -186,7 +172,7 @@ public class ToolShortcutsFlowTest {
                                                 .getChildAt(1)
                                                 .getTranslationX()
                                         > 100 * density));
-        screenshot("history-swipe-reveal.png");
+        TestScreenshots.capture("history-swipe-reveal.png", 0);
         tap(r.left + 60 * density, r.exactCenterY());
         await(() -> session.repeaterTabs().entries().size() == count + 1);
         assertArrayEquals(
@@ -391,7 +377,7 @@ public class ToolShortcutsFlowTest {
                                     .getSelectedItemId());
                 });
         Thread.sleep(300);
-        screenshot("tools-quick-menu.png");
+        TestScreenshots.capture("tools-quick-menu.png", 0);
         Rect r =
                 read(
                         a -> {

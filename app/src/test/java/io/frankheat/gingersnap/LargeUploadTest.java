@@ -12,6 +12,10 @@ import static io.frankheat.gingersnap.HttpCodec.*;
 import static io.frankheat.gingersnap.ProxyEngine.*;
 
 public class LargeUploadTest {
+    @org.junit.Rule
+    public final org.junit.rules.TemporaryFolder temporary =
+            org.junit.rules.TemporaryFolder.builder().assureDeletion().build();
+
     private ProxyEngine engine;
     private final BlockingQueue<Exchange> events = new LinkedBlockingQueue<>();
 
@@ -23,7 +27,7 @@ public class LargeUploadTest {
     private ProxyEngine proxy() throws Exception {
         engine =
                 new ProxyEngine(
-                        new CertificateAuthority(Files.createTempDirectory("upload-ca-").toFile()),
+                        new CertificateAuthority(temporary.newFolder()),
                         new Listener() {
                             public void exchange(Exchange value) {
                                 events.add(value);

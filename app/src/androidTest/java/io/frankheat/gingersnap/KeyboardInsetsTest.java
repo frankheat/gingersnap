@@ -87,22 +87,7 @@ public class KeyboardInsetsTest {
                                 assertTrue(
                                         "Raw editor fills available height",
                                         input.getHeight() > density * 100);
-                                var bitmap =
-                                        InstrumentationRegistry.getInstrumentation()
-                                                .getUiAutomation()
-                                                .takeScreenshot();
-                                try (var out =
-                                        new java.io.FileOutputStream(
-                                                new java.io.File(
-                                                        a.getCacheDir(),
-                                                        "tool-repeater-keyboard.png"))) {
-                                    bitmap.compress(
-                                            android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-                                } catch (Exception e) {
-                                    throw new RuntimeException(e);
-                                } finally {
-                                    bitmap.recycle();
-                                }
+                                TestScreenshots.captureNow("tool-repeater-keyboard.png");
                             }
                             ViewCompat.getWindowInsetsController(nav)
                                     .hide(WindowInsetsCompat.Type.ime());

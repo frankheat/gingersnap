@@ -29,17 +29,13 @@ public class SyntaxFlowTest {
     @Before
     public void setup() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean("introduced", true)
-                .commit();
         preferences = new AppSettings(context);
         originalTheme =
                 context.getSharedPreferences("settings", Context.MODE_PRIVATE)
                         .getString("message_theme", null);
         preferences.setMessageTheme(AppSettings.MessageTheme.GITHUB);
         scenario = ActivityScenario.launch(MainActivity.class);
-        Thread.sleep(500);
+        UiWait.workspace(scenario);
         scenario.onActivity(
                 a -> {
                     ((BottomNavigationView) a.findViewById(R.id.navigation))

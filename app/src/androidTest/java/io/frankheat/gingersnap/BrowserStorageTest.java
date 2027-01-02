@@ -14,7 +14,6 @@ import org.junit.*;
 import org.junit.runner.RunWith;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.*;
 import static org.junit.Assert.*;
 
@@ -31,14 +30,9 @@ public class BrowserStorageTest {
 
     @Before
     public void setup() throws Exception {
-        context()
-                .getSharedPreferences("MainActivity", 0)
-                .edit()
-                .putBoolean("introduced", true)
-                .commit();
         url = "https://storage-" + UUID.randomUUID() + ".example.test/folder/page";
         scenario = ActivityScenario.launch(MainActivity.class);
-        Thread.sleep(600);
+        UiWait.workspace(scenario);
         scenario.onActivity(
                 a ->
                         ((com.google.android.material.bottomnavigation.BottomNavigationView)
@@ -104,9 +98,7 @@ public class BrowserStorageTest {
     }
 
     private <T> T read(Function<MainActivity, T> action) {
-        AtomicReference<T> result = new AtomicReference<>();
-        scenario.onActivity(a -> result.set(action.apply(a)));
-        return result.get();
+        return UiWait.read(scenario, action);
     }
 
     private <T> T operation(Supplier<CompletableFuture<T>> action) throws Exception {
@@ -559,16 +551,7 @@ public class BrowserStorageTest {
                     assertTrue(tabs.isShown());
                     assertFalse(tabs.getTabAt(1).view.isEnabled());
                 });
-        var bitmap = instrumentation.getUiAutomation().takeScreenshot();
-        try (var out =
-                new java.io.FileOutputStream(
-                        new java.io.File(
-                                instrumentation.getTargetContext().getCacheDir(),
-                                "storage-selection.png"))) {
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        } finally {
-            bitmap.recycle();
-        }
+        TestScreenshots.capture("storage-selection.png", 0);
         scenario.onActivity(a -> hubDialog(a).findViewById(R.id.selection_all).performClick());
         await(
                 () ->
@@ -735,7 +718,7 @@ public class BrowserStorageTest {
                             .hide(androidx.core.view.WindowInsetsCompat.Type.ime());
                 });
         Thread.sleep(300);
-        screenshot("browser-storage-local.png");
+        TestScreenshots.capture("browser-storage-local.png", 0);
         scenario.onActivity(
                 a ->
                         ((EditText) hubDialog(a).findViewById(R.id.browser_storage_search))
@@ -795,7 +778,7 @@ public class BrowserStorageTest {
                                                                         R.id.browser_storage_list))
                                                 .getAdapter()
                                                 .getItemCount()));
-        screenshot("browser-storage-session.png");
+        TestScreenshots.capture("browser-storage-session.png", 0);
         scenario.onActivity(
                 a ->
                         ((TabLayout) hubDialog(a).findViewById(R.id.browser_storage_tabs))
@@ -809,7 +792,7 @@ public class BrowserStorageTest {
                                 ((EditText) hubDialog(a).findViewById(R.id.browser_storage_search))
                                         .getHint()
                                         .toString()));
-        screenshot("browser-storage-cookies.png");
+        TestScreenshots.capture("browser-storage-cookies.png", 0);
         scenario.onActivity(a -> hub(a).dismiss());
     }
 
@@ -1083,18 +1066,6 @@ public class BrowserStorageTest {
                 });
     }
 
-    private void screenshot(String name) throws Exception {
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-        var bitmap =
-                InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var output =
-                new java.io.FileOutputStream(new java.io.File(context().getCacheDir(), name))) {
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output);
-        } finally {
-            bitmap.recycle();
-        }
-    }
-
     private com.google.android.material.textfield.TextInputLayout box(android.view.View input) {
         android.view.View parent = input;
         while (!(parent instanceof com.google.android.material.textfield.TextInputLayout))
@@ -1148,7 +1119,7 @@ public class BrowserStorageTest {
                                             && error.isShown()
                                             && error.getAlpha() > .99f;
                                 }));
-        screenshot("browser-cookie-validation.png");
+        TestScreenshots.capture("browser-cookie-validation.png", 0);
         scenario.onActivity(
                 a -> {
                     var edit = editor(a);

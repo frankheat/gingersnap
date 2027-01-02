@@ -1,7 +1,6 @@
 package io.frankheat.gingersnap;
 
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.os.Bundle;
 import android.widget.EditText;
@@ -440,22 +439,6 @@ public class RepeaterTabsFlowTest {
         throw new AssertionError("Missing " + id);
     }
 
-    private void screenshot(String name) throws Exception {
-        Thread.sleep(350);
-        var b = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var out =
-                new FileOutputStream(
-                        new File(
-                                InstrumentationRegistry.getInstrumentation()
-                                        .getTargetContext()
-                                        .getCacheDir(),
-                                name))) {
-            b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        } finally {
-            b.recycle();
-        }
-    }
-
     @Test
     public void renameImmediatelyResizesTabsForLongerAndShorterLabels() throws Exception {
         try (var scenario = ActivityScenario.launch(MainActivity.class)) {
@@ -646,7 +629,7 @@ public class RepeaterTabsFlowTest {
                     });
             for (int i = 0; i < 7; i++) newTab(scenario);
             scenario.onActivity(a -> assertEquals(8, session().repeaterTabs().entries().size()));
-            screenshot("repeater-tabs-many.png");
+            TestScreenshots.capture("repeater-tabs-many.png", 350);
             RepeaterUi.currentRequestOptions(scenario);
             click("Rename");
             var name = node("repeater_tab_name");
@@ -655,7 +638,7 @@ public class RepeaterTabsFlowTest {
                     AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Login check");
             assertTrue(name.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args));
             click("Rename");
-            screenshot("repeater-tabs-renamed.png");
+            TestScreenshots.capture("repeater-tabs-renamed.png", 350);
             RepeaterUi.closeSessions(scenario);
             RepeaterUi.select(scenario, session().repeaterTabs().entries().get(0).id);
             scenario.onActivity(
@@ -684,7 +667,7 @@ public class RepeaterTabsFlowTest {
                     middle.containsAll(
                             List.of("Close above", "Close below", "Close others", "Rename")));
             assertFalse(middle.contains("New request"));
-            screenshot("repeater-tabs-menu.png");
+            TestScreenshots.capture("repeater-tabs-menu.png", 350);
             click("Close above");
             click("Cancel");
             scenario.onActivity(a -> assertEquals(8, session().repeaterTabs().entries().size()));
@@ -800,7 +783,7 @@ public class RepeaterTabsFlowTest {
                     });
             RepeaterUi.select(scenario, first[0]);
             Thread.sleep(350);
-            screenshot("repeater-tabs-response.png");
+            TestScreenshots.capture("repeater-tabs-response.png", 350);
             scenario.onActivity(
                     a -> {
                         var value =

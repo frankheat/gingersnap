@@ -43,7 +43,7 @@ public class InterceptResponseTest {
         io = Executors.newCachedThreadPool();
         origin = new ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"));
         scenario = ActivityScenario.launch(MainActivity.class);
-        Thread.sleep(400);
+        UiWait.workspace(scenario);
         session.engine.setInterceptionPolicy(new InterceptPolicy(false, true, ""));
         scenario.onActivity(
                 a -> {
@@ -66,9 +66,7 @@ public class InterceptResponseTest {
     }
 
     private <T> T read(Function<MainActivity, T> action) {
-        AtomicReference<T> result = new AtomicReference<>();
-        scenario.onActivity(a -> result.set(action.apply(a)));
-        return result.get();
+        return UiWait.read(scenario, action);
     }
 
     private void await(BooleanSupplier condition) throws Exception {
@@ -471,7 +469,8 @@ public class InterceptResponseTest {
                     list.clearFocus();
                     list.scrollToPosition(0);
                 });
-        capture("intercept-large-response.png");
+        await(() -> read(a -> a.hasWindowFocus()));
+        TestScreenshots.capture("intercept-large-response.png", 400);
         scenario.onActivity(a -> a.findViewById(R.id.forward).performClick());
         String received = result.get(10, TimeUnit.SECONDS);
         assertTrue(received.endsWith(expectedCss.get() + suffix));
@@ -660,7 +659,8 @@ public class InterceptResponseTest {
                     raw.scrollTo(0, raw.getLineHeight() * 50);
                 });
         await(() -> read(a -> a.findViewById(R.id.intercept_raw).getScrollY() > 0));
-        capture("intercept-edit-scroll.png");
+        await(() -> read(a -> a.hasWindowFocus()));
+        TestScreenshots.capture("intercept-edit-scroll.png", 400);
         assertPendingQueueVisible();
         RepeaterUi.pending(scenario, 2);
         await(
@@ -794,25 +794,7 @@ public class InterceptResponseTest {
     }
 
     private void screenshot() throws Exception {
-        capture("intercept-response.png");
-    }
-
-    private void capture(String filename) throws Exception {
         await(() -> read(a -> a.hasWindowFocus()));
-        Thread.sleep(400);
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-        var bitmap =
-                InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var output =
-                new FileOutputStream(
-                        new File(
-                                InstrumentationRegistry.getInstrumentation()
-                                        .getTargetContext()
-                                        .getCacheDir(),
-                                filename))) {
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output);
-        } finally {
-            bitmap.recycle();
-        }
+        TestScreenshots.capture("intercept-response.png", 400);
     }
 }

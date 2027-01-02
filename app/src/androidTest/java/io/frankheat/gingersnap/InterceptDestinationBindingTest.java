@@ -16,7 +16,6 @@ import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.*;
 import static org.junit.Assert.*;
 import static io.frankheat.gingersnap.HttpCodec.*;
@@ -57,9 +56,7 @@ public class InterceptDestinationBindingTest {
     }
 
     private <T> T read(Function<MainActivity, T> action) {
-        var value = new AtomicReference<T>();
-        scenario.onActivity(a -> value.set(action.apply(a)));
-        return value.get();
+        return UiWait.read(scenario, action);
     }
 
     private void await(BooleanSupplier predicate) throws Exception {

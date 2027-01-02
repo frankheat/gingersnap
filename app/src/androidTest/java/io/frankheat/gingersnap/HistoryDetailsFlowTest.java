@@ -13,7 +13,6 @@ import org.junit.runner.RunWith;
 import java.net.URI;
 import java.util.List;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.*;
 import static io.frankheat.gingersnap.HttpCodec.*;
 import static io.frankheat.gingersnap.ProxyEngine.Exchange;
@@ -70,9 +69,7 @@ public class HistoryDetailsFlowTest {
     }
 
     private <T> T read(Function<MainActivity, T> f) {
-        AtomicReference<T> result = new AtomicReference<>();
-        scenario.onActivity(a -> result.set(f.apply(a)));
-        return result.get();
+        return UiWait.read(scenario, f);
     }
 
     private ExchangeDetailsDialog details(MainActivity a) {

@@ -9,7 +9,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import org.junit.*;
 import org.junit.runner.RunWith;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.*;
 import static org.junit.Assert.*;
 
@@ -18,9 +17,7 @@ public class BrowserTabsOverviewLifecycleTest {
     @Rule public final IsolatedProjectRule project = new IsolatedProjectRule();
 
     private <T> T read(ActivityScenario<MainActivity> scenario, Function<MainActivity, T> action) {
-        var value = new AtomicReference<T>();
-        scenario.onActivity(a -> value.set(action.apply(a)));
-        return value.get();
+        return UiWait.read(scenario, action);
     }
 
     private void await(BooleanSupplier ready) throws Exception {

@@ -322,19 +322,7 @@ public class ScopeFlowTest {
                     text(prompt, "Add").performClick();
                 });
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-        Thread.sleep(300);
-        var bitmap =
-                InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (OutputStream out =
-                new FileOutputStream(
-                        new File(
-                                InstrumentationRegistry.getInstrumentation()
-                                        .getTargetContext()
-                                        .getCacheDir(),
-                                "scope-qa.png"))) {
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        }
-        bitmap.recycle();
+        TestScreenshots.capture("scope-qa.png", 300);
         scenario.onActivity(
                 a -> {
                     text(window(R.id.scope_screen), "private.example.com").performClick();

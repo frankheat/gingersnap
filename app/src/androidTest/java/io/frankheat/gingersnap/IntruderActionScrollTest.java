@@ -10,7 +10,6 @@ import com.google.android.material.tabs.TabLayout;
 import org.junit.*;
 import org.junit.runner.RunWith;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.*;
 import static org.junit.Assert.*;
 
@@ -62,9 +61,7 @@ public class IntruderActionScrollTest {
     }
 
     private <T> T read(Function<MainActivity, T> action) {
-        var result = new AtomicReference<T>();
-        scenario.onActivity(a -> result.set(action.apply(a)));
-        return result.get();
+        return UiWait.read(scenario, action);
     }
 
     private void await(BooleanSupplier ready) throws Exception {

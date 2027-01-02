@@ -11,7 +11,6 @@ import org.junit.*;
 import org.junit.runner.RunWith;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.zip.GZIPOutputStream;
@@ -100,24 +99,6 @@ public class InlineMessageFlowTest {
         raw();
     }
 
-    private void screenshot(String name) throws Exception {
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-        Thread.sleep(250);
-        var bitmap =
-                InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var out =
-                new FileOutputStream(
-                        new File(
-                                InstrumentationRegistry.getInstrumentation()
-                                        .getTargetContext()
-                                        .getCacheDir(),
-                                name))) {
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        } finally {
-            bitmap.recycle();
-        }
-    }
-
     private void open(Response response) throws Exception {
         var request =
                 new Request(
@@ -168,7 +149,7 @@ public class InlineMessageFlowTest {
                         "OK",
                         List.of(new Header("Content-Type", "text/plain; charset=utf-8")),
                         body.toString().getBytes(StandardCharsets.UTF_8)));
-        screenshot("exchange-details-response.png");
+        TestScreenshots.capture("exchange-details-response.png", 250);
         scenario.onActivity(
                 a -> {
                     try {
@@ -228,7 +209,7 @@ public class InlineMessageFlowTest {
                         .getRootInActiveWindow();
         assertFalse(menu.findAccessibilityNodeInfosByText("Intruder").isEmpty());
         assertTrue(menu.findAccessibilityNodeInfosByText("Organizer").isEmpty());
-        screenshot("exchange-send-destinations.png");
+        TestScreenshots.capture("exchange-send-destinations.png", 250);
         InstrumentationRegistry.getInstrumentation()
                 .getUiAutomation()
                 .performGlobalAction(
@@ -267,7 +248,7 @@ public class InlineMessageFlowTest {
         mode("Raw");
         assertTrue(raw().endsWith(html));
         assertTrue(raw().contains("Content-Encoding: gzip"));
-        screenshot("raw-decoded-html.png");
+        TestScreenshots.capture("raw-decoded-html.png", 250);
         mode("Pretty");
         assertTrue(raw().contains("\n    <main>\n      <p>Original spacing</p>"));
         mode("Hex");
@@ -289,7 +270,7 @@ public class InlineMessageFlowTest {
                         List.of(new Header("Content-Type", "application/xml; charset=utf-8")),
                         body));
         assertTrue(raw().contains("\n  <x:entry id='01'>\n    <name>Café &amp; tea</name>"));
-        screenshot("pretty-xml.png");
+        TestScreenshots.capture("pretty-xml.png", 250);
         mode("Raw");
         assertTrue(raw().endsWith(source));
         mode("Hex");
@@ -315,7 +296,7 @@ public class InlineMessageFlowTest {
                         body));
         assertTrue(raw().contains("\n    <main>\n      <p>Hello <strong>world</strong> !</p>"));
         assertTrue(raw().contains(script));
-        screenshot("pretty-html.png");
+        TestScreenshots.capture("pretty-html.png", 250);
         mode("Raw");
         assertTrue(raw().endsWith(source));
         assertArrayEquals(
@@ -348,7 +329,7 @@ public class InlineMessageFlowTest {
         assertTrue(
                 raw().contains("1F 8B 08 00 FF 41 42 43".substring(0, 11))
                         || raw().contains("1F 8B"));
-        screenshot("inline-binary-hex.png");
+        TestScreenshots.capture("inline-binary-hex.png", 250);
         mode("Pretty");
         assertEquals(pretty, raw());
         assertArrayEquals(
@@ -379,7 +360,7 @@ public class InlineMessageFlowTest {
                 session.exchange(session.projectId(), "inline-fixture").get().response().body());
         mode("Pretty");
         assertTrue(raw().contains("\"items\": [\n"));
-        screenshot("inline-pretty-json.png");
+        TestScreenshots.capture("inline-pretty-json.png", 250);
     }
 
     @Test
@@ -409,7 +390,7 @@ public class InlineMessageFlowTest {
                                 return null;
                             });
             scenario = ActivityScenario.launch(MainActivity.class);
-            Thread.sleep(400);
+            UiWait.workspace(scenario);
             scenario.onActivity(
                     a -> {
                         ((BottomNavigationView) a.findViewById(R.id.navigation))
@@ -423,11 +404,23 @@ public class InlineMessageFlowTest {
                         a.findViewById(R.id.replay_send).performClick();
                     });
             sent.get(10, TimeUnit.SECONDS);
-            Thread.sleep(500);
+            UiWait.until(
+                    scenario,
+                    "saved Repeater response",
+                    a -> !session.repeaterTabs().selected().responseId.isEmpty());
             scenario.recreate();
-            Thread.sleep(500);
+            UiWait.until(
+                    scenario,
+                    "restored Repeater",
+                    a -> a.findViewById(R.id.repeater_tab_options).isShown() && a.hasWindowFocus());
             RepeaterUi.mode(scenario, "Hex");
-            Thread.sleep(300);
+            UiWait.until(
+                    scenario,
+                    "rendered Hex chunks",
+                    a -> {
+                        var list = (RecyclerView) a.findViewById(R.id.repeater_message_list);
+                        return list.getAdapter() != null && list.getAdapter().getItemCount() > 10;
+                    });
             scenario.onActivity(
                     a -> {
                         var list = (RecyclerView) a.findViewById(R.id.repeater_message_list);
@@ -469,17 +462,14 @@ public class InlineMessageFlowTest {
     }
 
     @Test
-    public void puttyDownloadIsFullyScrollableInlineInPrettyRawAndHex() throws Exception {
-        File file =
-                new File(
-                        InstrumentationRegistry.getInstrumentation()
-                                .getTargetContext()
-                                .getExternalFilesDir(null),
-                        "gingersnap-inline-putty-fixture.tar.gz");
-        Assume.assumeTrue(
-                "External fixture is optional outside this verification run", file.isFile());
-        byte[] body = Files.readAllBytes(file.toPath());
-        assertEquals(3023114, body.length);
+    public void largeGzipIsFullyScrollableInlineInPrettyRawAndHex() throws Exception {
+        byte[] bytes = new byte[3_023_114];
+        new Random(482).nextBytes(bytes);
+        var buffer = new ByteArrayOutputStream(bytes.length);
+        try (var gzip = new GZIPOutputStream(buffer)) {
+            gzip.write(bytes);
+        }
+        byte[] body = buffer.toByteArray();
         var response =
                 new Response(
                         200,
@@ -492,14 +482,14 @@ public class InlineMessageFlowTest {
         String pretty = raw();
         assertTrue(pretty.contains("application/x-gzip"));
         assertFalse(pretty.contains("Hex preview"));
-        screenshot("inline-putty-pretty.png");
+        TestScreenshots.capture("inline-gzip-pretty.png", 250);
         mode("Raw");
         assertEquals(pretty, raw());
         var expected = HttpMessageDocument.response(response, HttpMessageDocument.Mode.RAW);
         assertLastChunk(expected);
         mode("Hex");
         assertTrue(raw().startsWith("00000000"));
-        screenshot("inline-putty-hex.png");
+        TestScreenshots.capture("inline-gzip-hex.png", 250);
         var expectedHex = HttpMessageDocument.response(response, HttpMessageDocument.Mode.HEX);
         assertLastChunk(expectedHex);
         assertArrayEquals(

@@ -15,6 +15,10 @@ import static io.frankheat.gingersnap.ProxyEngine.*;
 
 /** curl/nghttp2 is an independent HTTP/2 client, rather than our own transport in a loop. */
 public class Http2ProxyTest {
+    @org.junit.ClassRule
+    public static final org.junit.rules.TemporaryFolder temporary =
+            org.junit.rules.TemporaryFolder.builder().assureDeletion().build();
+
     private static CertificateAuthority ca;
     private static SSLContext trusted;
     private static Path pem;
@@ -26,8 +30,8 @@ public class Http2ProxyTest {
     public static void certificates() throws Exception {
         Assume.assumeTrue(
                 "curl reference client required", Files.isExecutable(Path.of("/usr/bin/curl")));
-        ca = new CertificateAuthority(Files.createTempDirectory("h2-proxy-ca").toFile());
-        pem = Files.createTempFile("h2-proxy-ca", ".pem");
+        ca = new CertificateAuthority(temporary.newFolder());
+        pem = temporary.newFile("ca.pem").toPath();
         Files.write(
                 pem,
                 ("-----BEGIN CERTIFICATE-----\n"

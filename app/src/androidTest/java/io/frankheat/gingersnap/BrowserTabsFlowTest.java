@@ -55,10 +55,6 @@ public class BrowserTabsFlowTest {
         hadAppLock = lock.contains("enabled");
         appLockWasEnabled = lock.getBoolean("enabled", false);
         lock.edit().putBoolean("enabled", false).commit();
-        context.getSharedPreferences("MainActivity", 0)
-                .edit()
-                .putBoolean("introduced", true)
-                .commit();
         session = Session.get(context);
         session.ready.get(20, TimeUnit.SECONDS);
         original = session.projectId();
@@ -100,7 +96,8 @@ public class BrowserTabsFlowTest {
         info.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
         automation.setServiceInfo(info);
         scenario = ActivityScenario.launch(MainActivity.class);
-        Thread.sleep(500);
+        UiWait.workspace(scenario);
+        UiWait.until(scenario, "browser route applied", a -> a.browserRouteStatus().ready());
     }
 
     @After
@@ -301,9 +298,7 @@ public class BrowserTabsFlowTest {
     }
 
     private <T> T read(Function<MainActivity, T> f) {
-        AtomicReference<T> result = new AtomicReference<>();
-        scenario.onActivity(a -> result.set(f.apply(a)));
-        return result.get();
+        return UiWait.read(scenario, f);
     }
 
     private void await(BooleanSupplier condition) throws Exception {
@@ -919,14 +914,8 @@ public class BrowserTabsFlowTest {
     @Test
     public void findInPageCountsNavigatesWrapsAndClearsOnCloseOrNavigation() throws Exception {
         navigate("/find");
-        scenario.onActivity(
-                a ->
-                        a.browserTabs
-                                .active()
-                                .view
-                                .evaluateJavascript(
-                                        "document.body.innerHTML='<p>Needle one</p><div style=\"height:1400px\"></div><p>needle two</p><p>NEEDLE three</p>'",
-                                        null));
+        js(
+                "document.body.innerHTML='<p>Needle one</p><div style=\"height:1400px\"></div><p>needle two</p><p>NEEDLE three</p>'");
         menu("Find in page");
         await(
                 () ->
@@ -941,63 +930,20 @@ public class BrowserTabsFlowTest {
                                                             .ime());
                                 }));
         setDialogText("browser_find_query", "needle");
-        awaitFind("1/3");
+        awaitVisibleMatch(1);
         assertTrue(read(a -> a.findViewById(R.id.webview).isShown()));
         assertEquals(View.GONE, (int) read(a -> a.findViewById(R.id.navigation).getVisibility()));
-        Thread.sleep(600);
-        var image = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var out =
-                new FileOutputStream(
-                        new File(context.getCacheDir(), "find-in-page-keyboard.png"))) {
-            image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        } finally {
-            image.recycle();
-        }
+        TestScreenshots.capture("find-in-page-keyboard.png", 600);
         click(BuildConfig.APPLICATION_ID + ":id/browser_find_next", null);
-        awaitFind("2/3");
+        awaitVisibleMatch(2);
         await(() -> read(a -> a.browserTabs.active().view.getScrollY() > 0));
         click(BuildConfig.APPLICATION_ID + ":id/browser_find_next", null);
-        awaitFind("3/3");
+        awaitVisibleMatch(3);
         click(BuildConfig.APPLICATION_ID + ":id/browser_find_next", null);
-        awaitFind("1/3");
+        awaitVisibleMatch(1);
         click(BuildConfig.APPLICATION_ID + ":id/browser_find_previous", null);
-        awaitFind("3/3");
-        AtomicBoolean lastVisible = new AtomicBoolean();
-        AtomicReference<String> geometry = new AtomicReference<>();
-        long scrollDeadline = System.currentTimeMillis() + 5000;
-        while (!lastVisible.get() && System.currentTimeMillis() < scrollDeadline) {
-            CountDownLatch visible = new CountDownLatch(1);
-            scenario.onActivity(
-                    a ->
-                            a.browserTabs
-                                    .active()
-                                    .view
-                                    .evaluateJavascript(
-                                            "(()=>{const r=document.body.lastElementChild.getBoundingClientRect();return {visible:r.top>=0 && r.bottom<=innerHeight,top:r.top,bottom:r.bottom,height:innerHeight,scroll:scrollY}})()",
-                                            value -> {
-                                                geometry.set(value);
-                                                try {
-                                                    lastVisible.set(
-                                                            new org.json.JSONObject(value)
-                                                                    .getBoolean("visible"));
-                                                } catch (Exception ignored) {
-                                                }
-                                                visible.countDown();
-                                            }));
-            assertTrue(visible.await(5, TimeUnit.SECONDS));
-            if (!lastVisible.get()) Thread.sleep(100);
-        }
-        assertTrue(
-                "Selected result must be visible in the page: " + geometry.get(),
-                lastVisible.get());
-        image = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var out =
-                new FileOutputStream(
-                        new File(context.getCacheDir(), "find-in-page-selected.png"))) {
-            image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        } finally {
-            image.recycle();
-        }
+        awaitVisibleMatch(3);
+        TestScreenshots.capture("find-in-page-selected.png", 0);
         setDialogText("browser_find_query", "missing-word");
         awaitFind("0/0");
         assertFalse(read(a -> a.findViewById(R.id.browser_find_next).isEnabled()));
@@ -1019,6 +965,33 @@ public class BrowserTabsFlowTest {
         menu("Find in page");
         scenario.onActivity(a -> a.browserTabs.newTab("", true));
         await(() -> !read(a -> a.browserFind.active()));
+    }
+
+    // WebView updates the counter before it finishes scrolling to the selected paragraph.
+    private void awaitVisibleMatch(int number) throws Exception {
+        awaitFind(number + "/3");
+        long deadline = SystemClock.uptimeMillis() + 5000;
+        // Measure the matched word. Paragraph line boxes include leading and may extend
+        // a fraction of a CSS pixel beyond the integer viewport even at maximum scroll.
+        String measure =
+                "(() => {"
+                        + "const text=document.querySelectorAll('p')["
+                        + (number - 1)
+                        + "].firstChild;"
+                        + "const range=document.createRange();range.setStart(text,0);range.setEnd(text,6);"
+                        + "const r=range.getBoundingClientRect();"
+                        + "return {top:r.top,bottom:r.bottom,height:innerHeight,scroll:scrollY};})()";
+        String geometry, previous = null;
+        do {
+            geometry = js(measure);
+            var position = new org.json.JSONObject(geometry);
+            if (geometry.equals(previous)
+                    && position.getDouble("top") >= 0
+                    && position.getDouble("bottom") <= position.getDouble("height")) return;
+            previous = geometry;
+            Thread.sleep(50);
+        } while (SystemClock.uptimeMillis() < deadline);
+        fail("Selected result " + number + " must be visible in the page: " + geometry);
     }
 
     private void awaitFind(String value) throws Exception {
@@ -1060,16 +1033,7 @@ public class BrowserTabsFlowTest {
                                         null,
                                         "Open suggestion: " + term)
                                 != null);
-        Thread.sleep(250);
-        var screenshot =
-                InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (FileOutputStream out =
-                new FileOutputStream(
-                        new File(
-                                context.getExternalFilesDir(null),
-                                "browser-search-suggestions.png"))) {
-            screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        }
+        TestScreenshots.capture("browser-search-suggestions.png", 250);
         click(null, "Use suggestion: " + term);
         assertEquals(
                 term, read(a -> ((EditText) a.findViewById(R.id.address)).getText().toString()));
@@ -1130,14 +1094,7 @@ public class BrowserTabsFlowTest {
                                         null,
                                         "Remove: /favicon-history")
                                 != null);
-        Thread.sleep(300);
-        android.graphics.Bitmap screenshot =
-                InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (FileOutputStream out =
-                new FileOutputStream(
-                        new File(context.getExternalFilesDir(null), "history-favicon-test.png"))) {
-            screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        }
+        TestScreenshots.capture("history-favicon-test.png", 300);
     }
 
     @Test
@@ -1185,14 +1142,7 @@ public class BrowserTabsFlowTest {
                                 a ->
                                         a.browserTabs.find(first.get()).preview != null
                                                 && a.browserTabs.active().preview != null));
-        Thread.sleep(400);
-        android.graphics.Bitmap screenshot =
-                InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (FileOutputStream out =
-                new FileOutputStream(
-                        new File(context.getExternalFilesDir(null), "tab-grid-test.png"))) {
-            screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        }
+        TestScreenshots.capture("tab-grid-test.png", 400);
         click(null, "Close tab: Two");
         scenario.onActivity(
                 a -> {
@@ -2090,13 +2040,7 @@ public class BrowserTabsFlowTest {
         assertEquals(
                 "Overview height must not depend on the keyboard", first.height(), second.height());
         assertEquals("Overview top must be consistent", first.top, second.top);
-        var screenshot =
-                InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (FileOutputStream out =
-                new FileOutputStream(
-                        new File(context.getExternalFilesDir(null), "tabs-from-search.png"))) {
-            screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        }
+        TestScreenshots.capture("tabs-from-search.png", 0);
     }
 
     private android.graphics.Rect overviewBounds() throws Exception {
@@ -2636,15 +2580,7 @@ public class BrowserTabsFlowTest {
                 (float) read(a -> a.findViewById(R.id.browser_swipe_page).getTranslationX()),
                 1f);
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-        Thread.sleep(80);
-        var screenshot =
-                InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var out =
-                new FileOutputStream(new File(context.getCacheDir(), "browser-tab-drag.png"))) {
-            screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        } finally {
-            screenshot.recycle();
-        }
+        TestScreenshots.capture("browser-tab-drag.png", 80);
         addressMotion(down, MotionEvent.ACTION_CANCEL, x + 90 * density, y);
         await(() -> read(a -> a.findViewById(R.id.browser_swipe_page).getTranslationX() == 0));
         assertEquals(selected, read(a -> a.browserTabs.active().id));
@@ -2752,7 +2688,7 @@ public class BrowserTabsFlowTest {
         try {
             settings.setFontSizes(115, editor);
             scenario = ActivityScenario.launch(MainActivity.class);
-            Thread.sleep(300);
+            UiWait.workspace(scenario);
             orientationChangesKeepTheLiveWebViewAndUnsavedPageState();
         } finally {
             if (scenario != null) scenario.close();
@@ -2815,15 +2751,7 @@ public class BrowserTabsFlowTest {
                             throw new RuntimeException(e);
                         }
                     });
-            var image =
-                    InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-            try (var out =
-                    new FileOutputStream(
-                            new File(context.getCacheDir(), "tabs-after-rotation.png"))) {
-                image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-            } finally {
-                image.recycle();
-            }
+            TestScreenshots.capture("tabs-after-rotation.png", 0);
         } finally {
             automation.setRotation(android.app.UiAutomation.ROTATION_UNFREEZE);
             scenario.onActivity(a -> a.setRequestedOrientation(requested));
@@ -2880,13 +2808,7 @@ public class BrowserTabsFlowTest {
                     assertTrue(
                             "Window height: " + bounds + " display " + image.getHeight(),
                             bounds.height() >= image.getHeight() * .9f);
-                    try (var out =
-                            new FileOutputStream(
-                                    new File(
-                                            context.getCacheDir(),
-                                            "physical-rotation-" + rotation + ".png"))) {
-                        image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-                    }
+                    TestScreenshots.save(image, "physical-rotation-" + rotation + ".png");
                 } finally {
                     image.recycle();
                 }

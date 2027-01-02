@@ -41,7 +41,7 @@ public class BrowserConsoleTest {
         prefs.setConsolePreserveLog(false);
         prefs.setConsoleAutocomplete(true);
         scenario = ActivityScenario.launch(MainActivity.class);
-        Thread.sleep(400);
+        UiWait.workspace(scenario);
         url = "https://console-" + UUID.randomUUID() + ".example.test/";
         scenario.onActivity(
                 a -> {
@@ -394,7 +394,7 @@ public class BrowserConsoleTest {
                                                         .getItemCount()
                                                 == entries().size()));
         assertTrue(page.store.history(page.key).contains("6 * 7"));
-        screenshot("browser-console.png");
+        TestScreenshots.capture("browser-console.png", 250);
         scenario.onActivity(a -> hub(a).dismiss());
         assertTrue(contains("before-opening-console"));
     }
@@ -519,7 +519,7 @@ public class BrowserConsoleTest {
                     assertTrue(dialog(a).findViewById(R.id.console_run).getGlobalVisibleRect(run));
                     assertEquals(visible.exactCenterY(), run.exactCenterY(), 1f);
                 });
-        screenshot("browser-console-keyboard.png");
+        TestScreenshots.capture("browser-console-keyboard.png", 250);
     }
 
     @Test
@@ -548,18 +548,5 @@ public class BrowserConsoleTest {
                                         .getText()
                                         .toString()));
         assertTrue(contains("before-opening-console"));
-    }
-
-    private void screenshot(String name) throws Exception {
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-        Thread.sleep(250);
-        var bitmap =
-                InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var stream =
-                new java.io.FileOutputStream(new java.io.File(context().getCacheDir(), name))) {
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream);
-        } finally {
-            bitmap.recycle();
-        }
     }
 }

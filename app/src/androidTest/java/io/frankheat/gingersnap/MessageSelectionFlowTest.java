@@ -117,18 +117,7 @@ public class MessageSelectionFlowTest {
         } finally {
             touch(down, MotionEvent.ACTION_UP, point);
         }
-        var image = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var out =
-                new java.io.FileOutputStream(
-                        new java.io.File(
-                                InstrumentationRegistry.getInstrumentation()
-                                        .getTargetContext()
-                                        .getCacheDir(),
-                                "message-selection-audit.png"))) {
-            image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        } finally {
-            image.recycle();
-        }
+        TestScreenshots.capture("message-selection-audit.png", 0);
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         scenario.onActivity(
                 a ->

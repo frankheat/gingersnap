@@ -28,10 +28,6 @@ public class SettingsFlowTest {
     @Before
     public void setup() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        context.getSharedPreferences("MainActivity", Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean("introduced", true)
-                .commit();
         preferences = new AppSettings(context);
         originalMode = preferences.themeMode();
         preferences.setThemeMode(AppCompatDelegate.MODE_NIGHT_NO);
@@ -44,7 +40,7 @@ public class SettingsFlowTest {
         session.ready.get(20, TimeUnit.SECONDS);
         if (!session.engine.running()) session.engine.start(session.proxyPort());
         scenario = ActivityScenario.launch(MainActivity.class);
-        Thread.sleep(500);
+        UiWait.workspace(scenario);
     }
 
     @After
@@ -137,7 +133,15 @@ public class SettingsFlowTest {
                     assertNull(a.findViewById(R.id.syntax_preview));
                     a.findViewById(R.id.theme_mode_dark).performClick();
                 });
-        Thread.sleep(700);
+        UiWait.until(
+                scenario,
+                "theme applied",
+                a ->
+                        (a.getResources().getConfiguration().uiMode
+                                                & Configuration.UI_MODE_NIGHT_MASK)
+                                        == Configuration.UI_MODE_NIGHT_YES
+                                && a.hasWindowFocus()
+                                && a.findViewById(R.id.settings_theme_mode) != null);
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         scenario.onActivity(
                 a -> {
@@ -153,7 +157,15 @@ public class SettingsFlowTest {
                                     .endsWith("keep-me"));
                     a.findViewById(R.id.theme_mode_light).performClick();
                 });
-        Thread.sleep(700);
+        UiWait.until(
+                scenario,
+                "theme applied",
+                a ->
+                        (a.getResources().getConfiguration().uiMode
+                                                & Configuration.UI_MODE_NIGHT_MASK)
+                                        == Configuration.UI_MODE_NIGHT_NO
+                                && a.hasWindowFocus()
+                                && a.findViewById(R.id.settings_theme_mode) != null);
         scenario.onActivity(
                 a -> {
                     assertEquals(
@@ -167,7 +179,19 @@ public class SettingsFlowTest {
                                     .toString());
                     a.findViewById(R.id.theme_mode_system).performClick();
                 });
-        Thread.sleep(700);
+        UiWait.until(
+                scenario,
+                "system theme applied",
+                a ->
+                        preferences.themeMode() == AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                                && a.hasWindowFocus()
+                                && a.findViewById(R.id.settings_theme_mode) != null
+                                && (a.getResources().getConfiguration().uiMode
+                                                & Configuration.UI_MODE_NIGHT_MASK)
+                                        == (android.content.res.Resources.getSystem()
+                                                        .getConfiguration()
+                                                        .uiMode
+                                                & Configuration.UI_MODE_NIGHT_MASK));
         assertEquals(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM, preferences.themeMode());
         scenario.onActivity(
                 a -> {

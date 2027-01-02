@@ -14,7 +14,6 @@ import org.junit.runner.RunWith;
 import java.net.URI;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.*;
 import static io.frankheat.gingersnap.HttpCodec.*;
 import static io.frankheat.gingersnap.ProxyEngine.Exchange;
@@ -62,9 +61,7 @@ public class HistorySelectionFlowTest {
     }
 
     private <T> T read(Function<MainActivity, T> action) {
-        var result = new AtomicReference<T>();
-        scenario.onActivity(a -> result.set(action.apply(a)));
-        return result.get();
+        return UiWait.read(scenario, action);
     }
 
     private void await(BooleanSupplier ready) throws Exception {
@@ -204,19 +201,7 @@ public class HistorySelectionFlowTest {
                                                 && a.findViewById(R.id.history_delete_selected)
                                                         .isShown()));
         assertEquals("2 selected", read(this::count));
-        var bitmap =
-                InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var out =
-                new java.io.FileOutputStream(
-                        new java.io.File(
-                                InstrumentationRegistry.getInstrumentation()
-                                        .getTargetContext()
-                                        .getCacheDir(),
-                                "history-selection.png"))) {
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        } finally {
-            bitmap.recycle();
-        }
+        TestScreenshots.capture("history-selection.png", 0);
         scenario.onActivity(a -> card(a, 1).performClick());
         assertEquals("1 selected", read(this::count));
         scenario.onActivity(a -> card(a, 1).performClick());

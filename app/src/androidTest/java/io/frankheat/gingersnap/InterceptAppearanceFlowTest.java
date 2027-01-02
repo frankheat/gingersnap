@@ -13,7 +13,6 @@ import org.junit.*;
 import org.junit.runner.RunWith;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.*;
 import static org.junit.Assert.*;
 
@@ -40,9 +39,7 @@ public class InterceptAppearanceFlowTest {
     }
 
     private <T> T read(ActivityScenario<MainActivity> scenario, Function<MainActivity, T> action) {
-        var result = new AtomicReference<T>();
-        scenario.onActivity(a -> result.set(action.apply(a)));
-        return result.get();
+        return UiWait.read(scenario, action);
     }
 
     private void await(BooleanSupplier condition) throws Exception {
@@ -52,22 +49,6 @@ public class InterceptAppearanceFlowTest {
             Thread.sleep(40);
         }
         assertTrue(condition.getAsBoolean());
-    }
-
-    private void screenshot(String file) throws Exception {
-        Thread.sleep(500);
-        var image = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var output =
-                new java.io.FileOutputStream(
-                        new java.io.File(
-                                InstrumentationRegistry.getInstrumentation()
-                                        .getTargetContext()
-                                        .getCacheDir(),
-                                file))) {
-            image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output);
-        } finally {
-            image.recycle();
-        }
     }
 
     @Test
@@ -91,10 +72,11 @@ public class InterceptAppearanceFlowTest {
                                 assertFalse(a.findViewById(R.id.drop).isShown());
                                 assertTrue(a.findViewById(R.id.intercept_editor_options).isShown());
                             });
-                    screenshot(
+                    TestScreenshots.capture(
                             "intercept-idle-fixed-"
                                     + (theme == AppCompatDelegate.MODE_NIGHT_YES ? "dark" : "light")
-                                    + ".png");
+                                    + ".png",
+                            500);
                 }
             }
         } finally {
@@ -221,7 +203,7 @@ public class InterceptAppearanceFlowTest {
                                     a.findViewById(R.id.intercept_editor_options).getElevation()
                                             > 0);
                         });
-                screenshot("intercept-pending-fixed.png");
+                TestScreenshots.capture("intercept-pending-fixed.png", 500);
                 RepeaterUi.options(scenario, R.id.intercept_queue_picker);
                 InstrumentationRegistry.getInstrumentation().waitForIdleSync();
                 Thread.sleep(200);
@@ -233,7 +215,7 @@ public class InterceptAppearanceFlowTest {
                 assertTrue(root.findAccessibilityNodeInfosByText("Interception on").isEmpty());
                 assertTrue(
                         root.findAccessibilityNodeInfosByText("Interception settings").isEmpty());
-                screenshot("intercept-queue-fixed.png");
+                TestScreenshots.capture("intercept-queue-fixed.png", 500);
                 RepeaterUi.clickPrefix("2 · ");
                 scenario.onActivity(
                         a -> {

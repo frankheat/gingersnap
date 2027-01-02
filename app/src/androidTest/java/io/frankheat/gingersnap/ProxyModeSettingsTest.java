@@ -99,9 +99,7 @@ public class ProxyModeSettingsTest {
     }
 
     private <T> T read(Function<MainActivity, T> value) {
-        AtomicReference<T> result = new AtomicReference<>();
-        scenario.onActivity(a -> result.set(value.apply(a)));
-        return result.get();
+        return UiWait.read(scenario, value);
     }
 
     private void await(BooleanSupplier condition) throws Exception {

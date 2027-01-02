@@ -7,7 +7,6 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.appcompat.app.AppCompatDelegate;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import org.junit.*;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.*;
 import static org.junit.Assert.*;
 
@@ -47,18 +46,11 @@ public class SettingsOrganizationFlowTest {
     }
 
     private <T> T read(Function<MainActivity, T> fn) {
-        var value = new AtomicReference<T>();
-        scenario.onActivity(a -> value.set(fn.apply(a)));
-        return value.get();
+        return UiWait.read(scenario, fn);
     }
 
     private void await(BooleanSupplier condition) throws Exception {
-        long end = System.currentTimeMillis() + 10000;
-        while (System.currentTimeMillis() < end) {
-            if (condition.getAsBoolean()) return;
-            Thread.sleep(40);
-        }
-        assertTrue("Settings did not settle", condition.getAsBoolean());
+        UiWait.until("settings to settle", condition);
     }
 
     private void home() {
@@ -68,23 +60,6 @@ public class SettingsOrganizationFlowTest {
                     while (view.goBack()) {}
                     ;
                 });
-    }
-
-    private void screenshot(String name) throws Exception {
-        Thread.sleep(250);
-        var image = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        assertNotNull(image);
-        try (var output =
-                new java.io.FileOutputStream(
-                        new java.io.File(
-                                InstrumentationRegistry.getInstrumentation()
-                                        .getTargetContext()
-                                        .getCacheDir(),
-                                name))) {
-            image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output);
-        } finally {
-            image.recycle();
-        }
     }
 
     private boolean certificateStatusReady(MainActivity activity) {
@@ -279,7 +254,7 @@ public class SettingsOrganizationFlowTest {
                                                             : 16)));
             home();
             String suffix = theme == AppCompatDelegate.MODE_NIGHT_YES ? "dark" : "light";
-            screenshot("settings-organized-home-" + suffix + ".png");
+            TestScreenshots.capture("settings-organized-home-" + suffix + ".png", 250);
             scenario.onActivity(a -> a.findViewById(R.id.settings_editor).performClick());
             scenario.onActivity(
                     a -> {
@@ -295,12 +270,12 @@ public class SettingsOrganizationFlowTest {
                                                                     chip.getDrawableState(), 0))
                                             >= 4.5);
                     });
-            screenshot("settings-organized-editor-" + suffix + ".png");
+            TestScreenshots.capture("settings-organized-editor-" + suffix + ".png", 250);
             home();
             scenario.onActivity(a -> a.findViewById(R.id.settings_app_lock_entry).performClick());
             assertNotNull(read(a -> a.findViewById(R.id.settings_app_lock_enabled)));
             assertNotNull(read(a -> a.findViewById(R.id.settings_app_lock_timeout)));
-            screenshot("settings-organized-security-" + suffix + ".png");
+            TestScreenshots.capture("settings-organized-security-" + suffix + ".png", 250);
         }
     }
 }

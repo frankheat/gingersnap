@@ -13,7 +13,6 @@ import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.*;
 import static org.junit.Assert.*;
 import static io.frankheat.gingersnap.HttpCodec.*;
@@ -41,7 +40,7 @@ public class ProxyListenSettingsTest {
         session.changeProxyListenAddress(ProxyListenAddress.LOCAL).get(10, TimeUnit.SECONDS);
         session.engine.start(originalPort);
         scenario = ActivityScenario.launch(MainActivity.class);
-        Thread.sleep(500);
+        UiWait.workspace(scenario);
     }
 
     @After
@@ -56,9 +55,7 @@ public class ProxyListenSettingsTest {
     }
 
     private <T> T read(Function<MainActivity, T> action) {
-        AtomicReference<T> result = new AtomicReference<>();
-        scenario.onActivity(a -> result.set(action.apply(a)));
-        return result.get();
+        return UiWait.read(scenario, action);
     }
 
     private AlertDialog dialog(MainActivity a) {

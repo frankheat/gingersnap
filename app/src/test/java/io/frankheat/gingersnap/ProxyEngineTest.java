@@ -16,6 +16,10 @@ import static io.frankheat.gingersnap.ProxyEngine.*;
 
 /** Actual socket tests: no mocked transport or permissive TLS verifier. */
 public class ProxyEngineTest {
+    @org.junit.ClassRule
+    public static final org.junit.rules.TemporaryFolder temporary =
+            org.junit.rules.TemporaryFolder.builder().assureDeletion().build();
+
     private static CertificateAuthority ca;
     private static SSLSocketFactory trusted;
     private static SSLContext trustedContext;
@@ -27,7 +31,7 @@ public class ProxyEngineTest {
 
     @BeforeClass
     public static void certificates() throws Exception {
-        ca = new CertificateAuthority(Files.createTempDirectory("gingersnap-test-ca").toFile());
+        ca = new CertificateAuthority(temporary.newFolder());
         KeyStore store = KeyStore.getInstance(KeyStore.getDefaultType());
         store.load(null);
         store.setCertificateEntry(
@@ -1037,7 +1041,7 @@ public class ProxyEngineTest {
 
     @Test
     public void caIsStableAcrossReloads() throws Exception {
-        File dir = Files.createTempDirectory("gingersnap-ca-reload").toFile();
+        File dir = temporary.newFolder();
         CertificateAuthority first = new CertificateAuthority(dir),
                 second = new CertificateAuthority(dir);
         assertArrayEquals(first.encoded(), second.encoded());

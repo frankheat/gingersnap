@@ -13,7 +13,6 @@ import org.junit.*;
 import org.junit.runner.RunWith;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.*;
 import static org.junit.Assert.*;
 
@@ -24,9 +23,7 @@ public class EditorGeometryFlowTest {
     private ExchangeDetailsDialog details;
 
     private <T> T read(Function<MainActivity, T> action) {
-        var result = new AtomicReference<T>();
-        scenario.onActivity(a -> result.set(action.apply(a)));
-        return result.get();
+        return UiWait.read(scenario, action);
     }
 
     private void await(BooleanSupplier condition) throws Exception {
@@ -42,23 +39,6 @@ public class EditorGeometryFlowTest {
         var result = new Rect();
         assertTrue(view.getGlobalVisibleRect(result));
         return result;
-    }
-
-    private void capture(String name) throws Exception {
-        Thread.sleep(500);
-        var bitmap =
-                InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var output =
-                new java.io.FileOutputStream(
-                        new java.io.File(
-                                InstrumentationRegistry.getInstrumentation()
-                                        .getTargetContext()
-                                        .getCacheDir(),
-                                name))) {
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, output);
-        } finally {
-            bitmap.recycle();
-        }
     }
 
     private int gutterPixel(View view) {
@@ -147,7 +127,7 @@ public class EditorGeometryFlowTest {
                                             a.findViewById(R.id.repeater_tab_options));
                                     return gutterPixel(raw);
                                 });
-                capture("editor-geometry-native-" + theme + ".png");
+                TestScreenshots.capture("editor-geometry-native-" + theme + ".png", 500);
                 scenario.onActivity(
                         a -> {
                             details =
@@ -192,7 +172,7 @@ public class EditorGeometryFlowTest {
                                     details.findViewById(R.id.exchange_editor_surface),
                                     details.findViewById(R.id.exchange_send_repeater));
                         });
-                capture("editor-geometry-history-" + theme + ".png");
+                TestScreenshots.capture("editor-geometry-history-" + theme + ".png", 500);
                 scenario.onActivity(a -> details.dismiss());
                 details = null;
                 scenario.close();

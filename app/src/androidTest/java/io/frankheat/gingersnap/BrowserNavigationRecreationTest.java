@@ -9,7 +9,6 @@ import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.*;
 import static org.junit.Assert.*;
 
@@ -68,9 +67,7 @@ public class BrowserNavigationRecreationTest {
     }
 
     private <T> T read(Function<MainActivity, T> action) {
-        var result = new AtomicReference<T>();
-        scenario.onActivity(a -> result.set(action.apply(a)));
-        return result.get();
+        return UiWait.read(scenario, action);
     }
 
     private void await(BooleanSupplier predicate) throws Exception {

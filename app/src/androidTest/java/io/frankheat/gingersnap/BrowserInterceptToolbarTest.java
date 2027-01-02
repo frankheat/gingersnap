@@ -159,23 +159,7 @@ public class BrowserInterceptToolbarTest {
                                     available,
                                     a.findViewById(R.id.browser_address_gestures).getWidth());
                         });
-                var bitmap =
-                        InstrumentationRegistry.getInstrumentation()
-                                .getUiAutomation()
-                                .takeScreenshot();
-                if (bitmap != null) {
-                    try (var out =
-                            new java.io.FileOutputStream(
-                                    new java.io.File(
-                                            InstrumentationRegistry.getInstrumentation()
-                                                    .getTargetContext()
-                                                    .getCacheDir(),
-                                            "browser-intercept-preview.png"))) {
-                        bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-                    } finally {
-                        bitmap.recycle();
-                    }
-                }
+                TestScreenshots.capture("browser-intercept-preview.png", 0);
                 engine.decide(engine.pending().get(0).key(), null);
             } finally {
                 engine.setIntercept(false);

@@ -31,12 +31,29 @@ public class SettingsScrollFlowTest {
                 a -> {
                     SettingsView settings = a.findViewById(R.id.settings_screen);
                     while (settings.goBack()) {}
-                    settings.scrollTo(0, 100000);
                 });
-        Thread.sleep(200);
-        scenario.onActivity(a -> a.findViewById(id).performClick());
+        UiWait.until(
+                scenario,
+                "settings overview layout",
+                a -> a.findViewById(id) != null && a.findViewById(id).isLaidOut());
+        View overview =
+                UiWait.read(
+                        scenario,
+                        a -> {
+                            SettingsView settings = a.findViewById(R.id.settings_screen);
+                            View previous = settings.getChildAt(0);
+                            settings.scrollTo(0, 100000);
+                            assertTrue(settings.findViewById(id).performClick());
+                            return previous;
+                        });
+        UiWait.until(
+                scenario,
+                "new page for " + id,
+                a -> {
+                    View page = ((SettingsView) a.findViewById(R.id.settings_screen)).getChildAt(0);
+                    return page != null && page != overview && page.isLaidOut();
+                });
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-        Thread.sleep(400);
     }
 
     private void atTop(String page) {
@@ -75,6 +92,7 @@ public class SettingsScrollFlowTest {
                     R.id.settings_tool_tabs,
                     R.id.settings_app_lock_entry,
                     R.id.settings_category_proxy,
+                    R.id.settings_about,
                     R.id.settings_project_info
                 }) {
             enter(id);
@@ -88,11 +106,15 @@ public class SettingsScrollFlowTest {
         scenario.onActivity(
                 a -> {
                     ScrollView settings = a.findViewById(R.id.settings_screen);
-                    settings.scrollTo(0, 100000);
                 });
-        Thread.sleep(150);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         scenario.onActivity(a -> a.getOnBackPressedDispatcher().onBackPressed());
-        Thread.sleep(350);
+        UiWait.until(
+                scenario,
+                "overview after back",
+                a ->
+                        a.findViewById(R.id.settings_editor) != null
+                                && a.findViewById(R.id.settings_editor).isLaidOut());
         atTop("Settings overview");
     }
 
@@ -132,13 +154,18 @@ public class SettingsScrollFlowTest {
         enter(R.id.settings_editor);
         scenario.onActivity(
                 a -> ((ScrollView) a.findViewById(R.id.settings_screen)).scrollTo(0, 500));
-        Thread.sleep(200);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         var saved = new java.util.concurrent.atomic.AtomicInteger();
         scenario.onActivity(
                 a -> saved.set(((ScrollView) a.findViewById(R.id.settings_screen)).getScrollY()));
         assertTrue(saved.get() > 0);
         scenario.recreate();
-        Thread.sleep(500);
+        UiWait.until(
+                scenario,
+                "recreated editor scroll",
+                a ->
+                        ((ScrollView) a.findViewById(R.id.settings_screen)).getScrollY()
+                                == saved.get());
         scenario.onActivity(
                 a ->
                         assertEquals(

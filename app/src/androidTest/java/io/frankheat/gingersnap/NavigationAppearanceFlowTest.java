@@ -83,7 +83,7 @@ public class NavigationAppearanceFlowTest {
                                                         .colorSurfaceContainer));
                                 assertFalse(a.getWindow().isNavigationBarContrastEnforced());
                             });
-                    capture("navigation-centered-" + theme + ".png");
+                    TestScreenshots.capture("navigation-centered-" + theme + ".png", 0);
                     if (AdaptiveLayout.useRail(
                             InstrumentationRegistry.getInstrumentation().getTargetContext()))
                         continue;
@@ -126,21 +126,6 @@ public class NavigationAppearanceFlowTest {
                     bitmap.getPixel(4, bitmap.getHeight() - 4));
         } finally {
             bitmap.recycle();
-        }
-    }
-
-    private void capture(String name) throws Exception {
-        var image = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var output =
-                new java.io.FileOutputStream(
-                        new java.io.File(
-                                InstrumentationRegistry.getInstrumentation()
-                                        .getTargetContext()
-                                        .getCacheDir(),
-                                name))) {
-            image.compress(Bitmap.CompressFormat.PNG, 100, output);
-        } finally {
-            image.recycle();
         }
     }
 }

@@ -62,9 +62,7 @@ public class BehaviorSettingsFlowTest {
     }
 
     private void await(BooleanSupplier condition) throws Exception {
-        long end = System.currentTimeMillis() + 10000;
-        while (!condition.getAsBoolean() && System.currentTimeMillis() < end) Thread.sleep(30);
-        assertTrue(condition.getAsBoolean());
+        UiWait.until("BehaviorSettingsFlowTest condition", condition);
     }
 
     private void open(int id) {
@@ -327,31 +325,19 @@ public class BehaviorSettingsFlowTest {
                                                     >= 4.5);
                                 }
                             });
-                    Thread.sleep(300);
-                    var bitmap =
-                            InstrumentationRegistry.getInstrumentation()
-                                    .getUiAutomation()
-                                    .takeScreenshot();
                     String label =
                             page == R.id.settings_capture
                                     ? "capture"
                                     : page == R.id.settings_network ? "network" : "editor";
-                    try (var output =
-                            new FileOutputStream(
-                                    new File(
-                                            context.getCacheDir(),
-                                            "behavior-"
-                                                    + label
-                                                    + (mode
-                                                                    == androidx.appcompat.app
-                                                                            .AppCompatDelegate
-                                                                            .MODE_NIGHT_NO
-                                                            ? "-light.png"
-                                                            : "-dark.png")))) {
-                        bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output);
-                    } finally {
-                        bitmap.recycle();
-                    }
+                    TestScreenshots.capture(
+                            "behavior-"
+                                    + label
+                                    + (mode
+                                                    == androidx.appcompat.app.AppCompatDelegate
+                                                            .MODE_NIGHT_NO
+                                            ? "-light.png"
+                                            : "-dark.png"),
+                            300);
                 }
                 scenario.onActivity(
                         a ->
@@ -376,26 +362,12 @@ public class BehaviorSettingsFlowTest {
                             scroll.fullScroll(View.FOCUS_DOWN);
                             assertNotNull(a.findViewById(R.id.behavior_reset));
                         });
-                Thread.sleep(300);
-                var landscape =
-                        InstrumentationRegistry.getInstrumentation()
-                                .getUiAutomation()
-                                .takeScreenshot();
-                try (var output =
-                        new FileOutputStream(
-                                new File(
-                                        context.getCacheDir(),
-                                        "behavior-network-landscape"
-                                                + (mode
-                                                                == androidx.appcompat.app
-                                                                        .AppCompatDelegate
-                                                                        .MODE_NIGHT_NO
-                                                        ? "-light.png"
-                                                        : "-dark.png")))) {
-                    landscape.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output);
-                } finally {
-                    landscape.recycle();
-                }
+                TestScreenshots.capture(
+                        "behavior-network-landscape"
+                                + (mode == androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
+                                        ? "-light.png"
+                                        : "-dark.png"),
+                        300);
                 scenario.onActivity(
                         a ->
                                 a.setRequestedOrientation(

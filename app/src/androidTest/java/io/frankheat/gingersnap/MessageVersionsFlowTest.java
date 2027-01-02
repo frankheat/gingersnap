@@ -14,7 +14,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.*;
 import static io.frankheat.gingersnap.HttpCodec.*;
 import static org.junit.Assert.*;
@@ -39,9 +38,7 @@ public class MessageVersionsFlowTest {
     }
 
     private <T> T read(Function<MainActivity, T> action) {
-        var result = new AtomicReference<T>();
-        scenario.onActivity(a -> result.set(action.apply(a)));
-        return result.get();
+        return UiWait.read(scenario, action);
     }
 
     private void await(BooleanSupplier condition) throws Exception {
@@ -148,22 +145,6 @@ public class MessageVersionsFlowTest {
         return read(a -> workspace(a).requestView.searchText().toString());
     }
 
-    private void screenshot(String name) throws Exception {
-        Thread.sleep(350);
-        var image = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var out =
-                new java.io.FileOutputStream(
-                        new java.io.File(
-                                InstrumentationRegistry.getInstrumentation()
-                                        .getTargetContext()
-                                        .getCacheDir(),
-                                name))) {
-            image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        } finally {
-            image.recycle();
-        }
-    }
-
     @Test
     public void originalPreviewNeverReplacesTheForwardedDraftAndHistoryKeepsBothVersions()
             throws Exception {
@@ -237,7 +218,7 @@ public class MessageVersionsFlowTest {
             await(this::versionShown);
             choose("Original response");
             await(() -> visibleOriginal().contains("received 0"));
-            screenshot("intercept-original-version.png");
+            TestScreenshots.capture("intercept-original-version.png", 350);
             scenario.onActivity(a -> a.findViewById(R.id.forward).performClick());
             Head head = readHead(socket.getInputStream());
             assertEquals(
@@ -328,22 +309,7 @@ public class MessageVersionsFlowTest {
                                                     .searchText()
                                                     .toString()
                                                     .contains("received 0")));
-            Thread.sleep(350);
-            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-            try (var out =
-                    new java.io.FileOutputStream(
-                            new java.io.File(
-                                    InstrumentationRegistry.getInstrumentation()
-                                            .getTargetContext()
-                                            .getCacheDir(),
-                                    "message-original-versions.png"))) {
-                var image =
-                        InstrumentationRegistry.getInstrumentation()
-                                .getUiAutomation()
-                                .takeScreenshot();
-                image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-                image.recycle();
-            }
+            TestScreenshots.capture("message-original-versions.png", 350);
         }
     }
 

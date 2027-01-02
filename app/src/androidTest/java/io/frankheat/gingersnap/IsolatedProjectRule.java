@@ -1,108 +1,106 @@
 package io.frankheat.gingersnap;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import androidx.test.platform.app.InstrumentationRegistry;
-import org.junit.rules.ExternalResource;
-import java.util.UUID;
-import java.util.concurrent.TimeUnit;
+import org.junit.rules.TestRule;
+import org.junit.runner.Description;
+import org.junit.runners.model.Statement;
+import java.util.*;
+import java.util.concurrent.*;
 
-/** UI tests must never capture traffic or save temporary browser URLs into the user's project. */
-public final class IsolatedProjectRule extends ExternalResource {
-    private BrowserPreferences browserPreferences;
-    private boolean saveHistory, proxyWasEnabled, hadProxyPreference;
-    private boolean hadAutoStartPreference, proxyWasAutoStart, hadAppLock, appLockWasEnabled;
-    private Session session;
-    private String original, fixture;
-    private String historyOptions;
-    private String toolOrder;
-    private Boolean toolSwipe;
-    private java.util.Set<String> toolVisible;
-
+/** Restore each completed step even if setup, the test, or another cleanup step fails. */
+public class IsolatedProjectRule implements TestRule {
     @Override
-    protected void before() throws Throwable {
-        var lockPreferences =
-                InstrumentationRegistry.getInstrumentation()
-                        .getTargetContext()
-                        .getSharedPreferences("app_lock", 0);
-        hadAppLock = lockPreferences.contains("enabled");
-        appLockWasEnabled = lockPreferences.getBoolean("enabled", false);
-        lockPreferences.edit().putBoolean("enabled", false).commit();
-        session = Session.get(InstrumentationRegistry.getInstrumentation().getTargetContext());
-        session.ready.get(20, TimeUnit.SECONDS);
-        var appPreferences =
-                InstrumentationRegistry.getInstrumentation()
-                        .getTargetContext()
-                        .getSharedPreferences("settings", 0);
-        hadAutoStartPreference = appPreferences.contains("proxy_auto_start");
-        proxyWasAutoStart = appPreferences.getBoolean("proxy_auto_start", true);
-        appPreferences.edit().putBoolean("proxy_auto_start", true).commit();
-        hadProxyPreference = appPreferences.contains("proxy_enabled");
-        proxyWasEnabled = appPreferences.getBoolean("proxy_enabled", true);
-        appPreferences.edit().putBoolean("proxy_enabled", true).commit();
-        historyOptions = appPreferences.getString("history_query_options", null);
-        appPreferences.edit().remove("history_query_options").commit();
-        if (appPreferences.contains("tool_swipe"))
-            toolSwipe = appPreferences.getBoolean("tool_swipe", true);
-        appPreferences.edit().remove("tool_swipe").commit();
-        toolOrder = appPreferences.getString("tools_order", null);
-        var savedTools = appPreferences.getStringSet("tools_visible", null);
-        toolVisible = savedTools == null ? null : new java.util.HashSet<>(savedTools);
-        new AppSettings(InstrumentationRegistry.getInstrumentation().getTargetContext())
-                .setToolLayout(ToolLayout.defaults());
-        browserPreferences =
-                new BrowserPreferences(
-                        InstrumentationRegistry.getInstrumentation().getTargetContext());
-        saveHistory = browserPreferences.saveHistory();
-        browserPreferences.setSaveHistory(false);
-        original = session.projectId();
-        fixture =
-                session.createProject("Automated test " + UUID.randomUUID())
-                        .get(10, TimeUnit.SECONDS)
-                        .id();
-        session.openProject(fixture).get(10, TimeUnit.SECONDS);
+    public final Statement apply(Statement test, Description description) {
+        return new Statement() {
+            @Override
+            public void evaluate() throws Throwable {
+                Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+                SharedPreferences lock = context.getSharedPreferences("app_lock", 0);
+                SharedPreferences settings = context.getSharedPreferences("settings", 0);
+                SharedPreferences browser = context.getSharedPreferences("browser_settings", 0);
+                try (var restoreLock = snapshot(lock, "enabled");
+                        var restoreSettings =
+                                snapshot(
+                                        settings,
+                                        "proxy_auto_start",
+                                        "proxy_enabled",
+                                        "history_query_options",
+                                        "tool_swipe",
+                                        "tools_order",
+                                        "tools_visible");
+                        var restoreBrowser = snapshot(browser, "save_history")) {
+                    commit(lock.edit().putBoolean("enabled", false));
+                    Session session = Session.get(context);
+                    session.ready.get(20, TimeUnit.SECONDS);
+                    commit(
+                            settings.edit()
+                                    .putBoolean("proxy_auto_start", true)
+                                    .putBoolean("proxy_enabled", true)
+                                    .remove("history_query_options")
+                                    .remove("tool_swipe"));
+                    new AppSettings(context).setToolLayout(ToolLayout.defaults());
+                    new BrowserPreferences(context).setSaveHistory(false);
+                    String original = session.projectId();
+                    String fixture = createFixture(session);
+                    if (fixture.isEmpty() || fixture.equals(original))
+                        throw new AssertionError("Invalid fixture ID");
+                    // Resources close in reverse order. Only the ID returned by createProject is
+                    // disposable.
+                    try (AutoCloseable delete =
+                                    () -> session.deleteProject(fixture).get(10, TimeUnit.SECONDS);
+                            AutoCloseable restore =
+                                    () ->
+                                            (original.isEmpty()
+                                                            ? session.closeProject()
+                                                            : session.openProject(original))
+                                                    .get(10, TimeUnit.SECONDS)) {
+                        open(session, fixture);
+                        try (AutoCloseable flush = () -> flush(session)) {
+                            test.evaluate();
+                        }
+                    }
+                }
+            }
+        };
     }
 
-    @Override
-    protected void after() {
+    private static String createFixture(Session session) throws Exception {
+        var pending = session.createProject("Automated test " + UUID.randomUUID());
         try {
-            session.flush().get(10, TimeUnit.SECONDS);
-            if (original.isEmpty()) session.closeProject().get(10, TimeUnit.SECONDS);
-            else session.openProject(original).get(10, TimeUnit.SECONDS);
-            session.deleteProject(fixture).get(10, TimeUnit.SECONDS);
-        } catch (Exception e) {
-            throw new AssertionError("Could not restore the original project after testing", e);
-        } finally {
-            var lockEdit =
-                    InstrumentationRegistry.getInstrumentation()
-                            .getTargetContext()
-                            .getSharedPreferences("app_lock", 0)
-                            .edit();
-            if (hadAppLock) lockEdit.putBoolean("enabled", appLockWasEnabled);
-            else lockEdit.remove("enabled");
-            lockEdit.commit();
-            var edit =
-                    InstrumentationRegistry.getInstrumentation()
-                            .getTargetContext()
-                            .getSharedPreferences("settings", 0)
-                            .edit();
-            if (hadAutoStartPreference) edit.putBoolean("proxy_auto_start", proxyWasAutoStart);
-            else edit.remove("proxy_auto_start");
-            if (hadProxyPreference) edit.putBoolean("proxy_enabled", proxyWasEnabled);
-            else edit.remove("proxy_enabled");
-            if (historyOptions == null) edit.remove("history_query_options");
-            else edit.putString("history_query_options", historyOptions);
-            if (toolSwipe == null) edit.remove("tool_swipe");
-            else edit.putBoolean("tool_swipe", toolSwipe);
-            if (toolOrder == null) edit.remove("tools_order");
-            else edit.putString("tools_order", toolOrder);
-            if (toolVisible == null) edit.remove("tools_visible");
-            else edit.putStringSet("tools_visible", toolVisible);
-            edit.commit();
-            InstrumentationRegistry.getInstrumentation()
-                    .getTargetContext()
-                    .getSharedPreferences("browser_settings", 0)
-                    .edit()
-                    .putBoolean("save_history", saveHistory)
-                    .commit();
+            return pending.get(10, TimeUnit.SECONDS).id();
+        } catch (InterruptedException | TimeoutException e) {
+            // A timed-out persistence job may still create a project after this test exits.
+            pending.thenCompose(created -> session.deleteProject(created.id()));
+            throw e;
         }
+    }
+
+    void open(Session session, String id) throws Exception {
+        session.openProject(id).get(10, TimeUnit.SECONDS);
+    }
+
+    void flush(Session session) throws Exception {
+        session.flush().get(10, TimeUnit.SECONDS);
+    }
+
+    private static AutoCloseable snapshot(SharedPreferences prefs, String... keys) {
+        Map<String, ?> saved = prefs.getAll();
+        var edit = prefs.edit();
+        for (String key : keys) {
+            Object value = saved.get(key);
+            if (value == null) edit.remove(key);
+            else if (value instanceof Boolean b) edit.putBoolean(key, b);
+            else if (value instanceof String s) edit.putString(key, s);
+            else if (value instanceof Set<?>)
+                edit.putStringSet(key, new HashSet<>(prefs.getStringSet(key, Set.of())));
+            else throw new AssertionError("Unexpected preference type for " + key);
+        }
+        return () -> commit(edit);
+    }
+
+    private static void commit(SharedPreferences.Editor editor) {
+        if (!editor.commit()) throw new AssertionError("Could not write test preferences");
     }
 }

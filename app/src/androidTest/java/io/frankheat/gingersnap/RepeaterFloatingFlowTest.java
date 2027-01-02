@@ -13,7 +13,6 @@ import org.junit.*;
 import org.junit.runner.RunWith;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.*;
 import static io.frankheat.gingersnap.HttpCodec.*;
 import static org.junit.Assert.*;
@@ -56,9 +55,7 @@ public class RepeaterFloatingFlowTest {
     }
 
     private <T> T read(Function<MainActivity, T> fn) {
-        var value = new AtomicReference<T>();
-        scenario.onActivity(a -> value.set(fn.apply(a)));
-        return value.get();
+        return UiWait.read(scenario, fn);
     }
 
     private void await(BooleanSupplier condition) throws Exception {
@@ -74,23 +71,6 @@ public class RepeaterFloatingFlowTest {
         var value = new Rect();
         assertTrue(view.getGlobalVisibleRect(value));
         return value;
-    }
-
-    private void screenshot(String name) throws Exception {
-        Thread.sleep(200);
-        var bitmap =
-                InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (var output =
-                new java.io.FileOutputStream(
-                        new java.io.File(
-                                InstrumentationRegistry.getInstrumentation()
-                                        .getTargetContext()
-                                        .getCacheDir(),
-                                name))) {
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output);
-        } finally {
-            bitmap.recycle();
-        }
     }
 
     private void drag(int id, float dx, float dy, int end) {
@@ -227,7 +207,7 @@ public class RepeaterFloatingFlowTest {
                                     - raw.getScrollY();
                     assertTrue("Last line is covered by actions", baseline <= actions.top);
                 });
-        screenshot("repeater-floating-default.png");
+        TestScreenshots.capture("repeater-floating-default.png", 200);
         RepeaterUi.mode(scenario, "Raw");
         scenario.onActivity(
                 a -> {
@@ -239,7 +219,7 @@ public class RepeaterFloatingFlowTest {
                     assertEquals(2, Session.get(a).repeaterTabs().entries().size());
                 });
         RepeaterUi.openSessions(scenario);
-        screenshot("repeater-request-picker.png");
+        TestScreenshots.capture("repeater-request-picker.png", 200);
         RepeaterUi.options(scenario, R.id.repeater_tab_new);
         scenario.onActivity(
                 a -> {
@@ -293,7 +273,7 @@ public class RepeaterFloatingFlowTest {
                     assertTrue("Actions overlap Find", actions.bottom <= find.top);
                     assertTrue(a.findViewById(R.id.repeater_raw).getHeight() > 0);
                 });
-        screenshot("repeater-floating-find-keyboard.png");
+        TestScreenshots.capture("repeater-floating-find-keyboard.png", 200);
         scenario.onActivity(
                 a -> a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
         await(
@@ -304,7 +284,7 @@ public class RepeaterFloatingFlowTest {
                                                 == android.content.res.Configuration
                                                         .ORIENTATION_LANDSCAPE));
         Thread.sleep(600);
-        screenshot("repeater-floating-find-landscape.png");
+        TestScreenshots.capture("repeater-floating-find-landscape.png", 200);
         scenario.onActivity(
                 a -> {
                     assertTrue(
@@ -319,7 +299,7 @@ public class RepeaterFloatingFlowTest {
                                     .toString()
                                     .endsWith("last needle"));
                 });
-        screenshot("repeater-floating-find-landscape.png");
+        TestScreenshots.capture("repeater-floating-find-landscape.png", 200);
         scenario.onActivity(
                 a ->
                         androidx.core.view.WindowCompat.getInsetsController(
@@ -414,7 +394,7 @@ public class RepeaterFloatingFlowTest {
                         frame.recycle();
                     }
                 });
-        screenshot("repeater-render.png");
+        TestScreenshots.capture("repeater-render.png", 200);
         assertTrue(read(a -> RepeaterUi.workspace(a).currentView().previewing()));
         RepeaterUi.mode(scenario, "Raw");
         await(

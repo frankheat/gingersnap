@@ -743,7 +743,7 @@ public class IntruderFlowTest {
                             .getRootInActiveWindow()
                             .findAccessibilityNodeInfosByText("kept=yes")
                             .isEmpty());
-            screenshot("intruder-qa-sessions.png");
+            TestScreenshots.capture("intruder-qa-sessions.png", 700);
             RepeaterUi.click(first.label());
             await(
                     () -> {
@@ -802,7 +802,7 @@ public class IntruderFlowTest {
             assertTrue(
                     rowActions.contains("Delete sessions above")
                             != rowActions.contains("Delete sessions below"));
-            screenshot("intruder-session-actions.png");
+            TestScreenshots.capture("intruder-session-actions.png", 700);
             RepeaterUi.click("Duplicate session");
             await(
                     () -> {
@@ -884,23 +884,6 @@ public class IntruderFlowTest {
         type.getOnItemClickListener().onItemClick(null, null, index, index);
     }
 
-    private void screenshot(String name) throws Exception {
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-        Thread.sleep(700);
-        var bitmap =
-                InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-        try (OutputStream out =
-                new FileOutputStream(
-                        new File(
-                                InstrumentationRegistry.getInstrumentation()
-                                        .getTargetContext()
-                                        .getCacheDir(),
-                                name))) {
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
-        }
-        bitmap.recycle();
-    }
-
     @android.annotation.TargetApi(29)
     @androidx.test.filters.SdkSuppress(minSdkVersion = 29)
     @Test
@@ -966,7 +949,7 @@ public class IntruderFlowTest {
             assertTrue(editorActions.contains("Duplicate session"));
             assertFalse(editorActions.contains("Rename"));
             assertFalse(editorActions.stream().anyMatch(label -> label.startsWith("Delete")));
-            screenshot("intruder-qa-menu.png");
+            TestScreenshots.capture("intruder-qa-menu.png", 700);
             RepeaterUi.click("Find in message");
             scenario.onActivity(
                     a -> {
@@ -1011,7 +994,7 @@ public class IntruderFlowTest {
                         a.findViewById(R.id.intruder_add_position).performClick();
                         assertTrue(raw.getText().toString().contains("§seed§"));
                     });
-            screenshot("intruder-qa-request.png");
+            TestScreenshots.capture("intruder-qa-request.png", 700);
             scenario.onActivity(
                     a -> {
                         ((TabLayout) a.findViewById(R.id.intruder_steps)).getTabAt(1).select();
@@ -1066,7 +1049,7 @@ public class IntruderFlowTest {
                                 .setText("first\nsecond\nthird");
                         text(root, "Save").performClick();
                     });
-            screenshot("intruder-qa-configure.png");
+            TestScreenshots.capture("intruder-qa-configure.png", 700);
             scenario.onActivity(a -> a.findViewById(R.id.intruder_run).performClick());
             await(
                     () -> {
@@ -1091,7 +1074,7 @@ public class IntruderFlowTest {
                                                         == 3));
                         return ready.get();
                     });
-            screenshot("intruder-qa-results.png");
+            TestScreenshots.capture("intruder-qa-results.png", 700);
             scenario.onActivity(
                     a ->
                             ((androidx.recyclerview.widget.RecyclerView)
@@ -1118,7 +1101,7 @@ public class IntruderFlowTest {
                                                                                 != null)));
                         return ready.get();
                     });
-            screenshot("intruder-qa-message.png");
+            TestScreenshots.capture("intruder-qa-message.png", 700);
             RepeaterUi.renderDetails(scenario, "Intruder item");
             InstrumentationRegistry.getInstrumentation()
                     .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
