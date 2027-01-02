@@ -273,7 +273,7 @@ public final class MainActivity extends AppCompatActivity {
             } else if (state.getBoolean("settings_appearance", false)) {
                 settingsView.showAppearance();
             } else settingsView.restoreCategory(state.getString("settings_category", "HOME"));
-            settingsView.restoreScroll(state.getInt("settings_scroll", 0));
+            settingsView.restoreScroll(state);
             Tool restored = Tool.HISTORY;
             try {
                 restored =
@@ -1641,7 +1641,7 @@ public final class MainActivity extends AppCompatActivity {
         state.putBoolean("settings_appearance", settingsView.appearanceOpen());
         state.putBoolean("settings_project_info", settingsView.projectInfoOpen());
         state.putBoolean("settings_tool_tabs", settingsView.toolTabsOpen());
-        state.putInt("settings_scroll", settingsView.getScrollY());
+        settingsView.saveScroll(state);
         super.onSaveInstanceState(state);
         state.putString("console_project", session.projectId());
         state.putString("console_tab", browserHub.consoleTab());

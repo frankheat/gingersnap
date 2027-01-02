@@ -25,6 +25,71 @@ public class AboutFlowTest {
     }
 
     @Test
+    public void backRestoresEachParentAfterLicenseRecreation() throws Exception {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(
+                    a ->
+                            ((BottomNavigationView) a.findViewById(R.id.navigation))
+                                    .setSelectedItemId(R.id.nav_settings));
+            int home =
+                    openFromScroll(
+                            scenario,
+                            R.id.settings_about,
+                            320,
+                            page -> page.findViewById(R.id.settings_about).performClick());
+            int about =
+                    openFromScroll(
+                            scenario,
+                            R.id.about_details,
+                            125,
+                            page -> open(page, R.string.about_license));
+            scenario.recreate();
+            UiWait.until(
+                    scenario,
+                    "license restored",
+                    a ->
+                            ((SettingsView) a.findViewById(R.id.settings_screen))
+                                            .categoryName()
+                                            .equals("LICENSE")
+                                    && a.hasWindowFocus());
+            backTo(scenario, R.id.about_details, about);
+            backTo(scenario, R.id.settings_about, home);
+        }
+    }
+
+    private int openFromScroll(
+            ActivityScenario<MainActivity> scenario,
+            int id,
+            int offset,
+            java.util.function.Consumer<SettingsView> open)
+            throws Exception {
+        UiWait.until(
+                scenario,
+                "parent page",
+                a -> a.findViewById(id) != null && a.findViewById(id).isLaidOut());
+        return UiWait.read(
+                scenario,
+                a -> {
+                    SettingsView page = a.findViewById(R.id.settings_screen);
+                    page.scrollTo(0, offset);
+                    int position = page.getScrollY();
+                    open.accept(page);
+                    return position;
+                });
+    }
+
+    private void backTo(ActivityScenario<MainActivity> scenario, int id, int position)
+            throws Exception {
+        scenario.onActivity(a -> a.getOnBackPressedDispatcher().onBackPressed());
+        UiWait.until(
+                scenario,
+                "restored parent page",
+                a -> a.findViewById(id) != null && a.findViewById(id).isLaidOut());
+        scenario.onActivity(
+                a -> assertEquals(position, a.findViewById(R.id.settings_screen).getScrollY()));
+    }
+
+    @Test
     public void detailsAndOfflineLicensesSurviveNavigation() throws Exception {
         try (var scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(

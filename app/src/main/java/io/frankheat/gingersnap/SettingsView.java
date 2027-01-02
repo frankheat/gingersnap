@@ -1,6 +1,7 @@
 package io.frankheat.gingersnap;
 
 import android.content.Context;
+import android.os.Bundle;
 import android.view.*;
 import android.widget.*;
 import androidx.appcompat.app.AppCompatDelegate;
@@ -96,13 +97,37 @@ public final class SettingsView extends ScrollView {
         showHome();
     }
 
-    void restoreScroll(int value) {
-        View current = getChildAt(0);
-        post(
-                () -> {
-                    if (getChildCount() > 0 && getChildAt(0) == current)
-                        scrollTo(0, Math.max(0, value));
-                });
+    // Only the overview and About have child pages.
+    private int homeScroll, aboutScroll;
+    private int pendingScroll = -1;
+
+    private int currentScroll() {
+        return pendingScroll >= 0 ? pendingScroll : Math.max(0, getScrollY());
+    }
+
+    void saveScroll(Bundle state) {
+        state.putInt("settings_scroll", currentScroll());
+        state.putInt("settings_home_scroll", homeScroll);
+        state.putInt("settings_about_scroll", aboutScroll);
+    }
+
+    void restoreScroll(Bundle state) {
+        homeScroll = state.getInt("settings_home_scroll");
+        aboutScroll = state.getInt("settings_about_scroll");
+        pendingScroll = state.getInt("settings_scroll");
+        requestLayout();
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        // Clamp to the new content bounds before the first frame is drawn.
+        if (pendingScroll >= 0) {
+            scrollTo(0, pendingScroll);
+            // Stop the previous fling at the restored offset, not at the old page origin.
+            fling(0);
+            pendingScroll = -1;
+        }
     }
 
     void showHttpsSetup() {
@@ -182,16 +207,21 @@ public final class SettingsView extends ScrollView {
     boolean goBack() {
         if (category == Category.LICENSE || category == Category.THIRD_PARTY) {
             showCategory(Category.ABOUT);
+            pendingScroll = aboutScroll;
             return true;
         }
-        if (appearance || projectInfo || toolTabs || category != Category.HOME) {
+        if (!homeOpen()) {
             showHome();
+            pendingScroll = homeScroll;
             return true;
         }
         return false;
     }
 
     private LinearLayout page(boolean appearance) {
+        if (homeOpen()) homeScroll = currentScroll();
+        else if (category == Category.ABOUT) aboutScroll = currentScroll();
+        pendingScroll = 0;
         this.appearance = appearance;
         this.projectInfo = false;
         this.toolTabs = false;
@@ -201,10 +231,6 @@ public final class SettingsView extends ScrollView {
         homeLockSummary = null;
         homeProxySummary = null;
         proxySwitch = null;
-        // ScrollView ignores scrollTo when it has no child. Reset before removing the
-        // previous page, and replace any in-flight fling with zero momentum at the top.
-        scrollTo(0, 0);
-        fling(0);
         removeAllViews();
         LinearLayout content = column(20);
         addView(content, new ScrollView.LayoutParams(-1, -2));
@@ -449,7 +475,9 @@ public final class SettingsView extends ScrollView {
     }
 
     private void showSecurity() {
+        int position = category == Category.SECURITY ? currentScroll() : 0;
         LinearLayout content = page(false);
+        pendingScroll = position;
         category = Category.SECURITY;
         var toolbar = new MaterialToolbar(getContext());
         toolbar.setTitle(R.string.settings_group_security);
@@ -458,7 +486,7 @@ public final class SettingsView extends ScrollView {
         toolbar.setNavigationIcon(R.drawable.ic_back);
         toolbar.setNavigationIconTint(color(com.google.android.material.R.attr.colorOnSurface));
         toolbar.setNavigationContentDescription(R.string.ui_back);
-        toolbar.setNavigationOnClickListener(v -> showHome());
+        toolbar.setNavigationOnClickListener(v -> goBack());
         content.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(56)));
         gap(content, 16);
         AppLock lock = AppLock.get(getContext());
@@ -530,10 +558,6 @@ public final class SettingsView extends ScrollView {
         content.addView(text(R.string.app_lock_scope, 14, false));
         gap(content, 12);
         content.addView(text(R.string.app_lock_device_support, 13, false));
-    }
-
-    private void backToCategory() {
-        showHome();
     }
 
     private void proxyToggle(LinearLayout content) {
@@ -610,29 +634,29 @@ public final class SettingsView extends ScrollView {
     }
 
     void showProjectInfo() {
-        category = Category.HOME;
         LinearLayout content = page(false);
+        category = Category.HOME;
         projectInfo = true;
         ExpressiveUi.enter(this, true);
         content.addView(
-                new ProjectInfoView(getContext(), actions::projectInfo, this::backToCategory),
+                new ProjectInfoView(getContext(), actions::projectInfo, this::goBack),
                 new LinearLayout.LayoutParams(-1, -2));
     }
 
     void showToolTabs() {
-        category = Category.HOME;
         LinearLayout content = page(false);
+        category = Category.HOME;
         toolTabs = true;
         ExpressiveUi.enter(this, true);
         content.addView(
                 new ToolTabsSettingsView(
-                        getContext(), settings, actions::toolLayoutChanged, this::backToCategory),
+                        getContext(), settings, actions::toolLayoutChanged, this::goBack),
                 new LinearLayout.LayoutParams(-1, -2));
     }
 
     void showAppearance() {
-        category = Category.HOME;
         LinearLayout content = page(true);
+        category = Category.HOME;
         ExpressiveUi.enter(this, true);
         MaterialToolbar heading = new MaterialToolbar(getContext());
         heading.setTitle(R.string.settings_appearance);
@@ -641,7 +665,7 @@ public final class SettingsView extends ScrollView {
         heading.setNavigationIcon(R.drawable.ic_back);
         heading.setNavigationIconTint(color(com.google.android.material.R.attr.colorOnSurface));
         heading.setNavigationContentDescription(R.string.ui_back);
-        heading.setNavigationOnClickListener(v -> backToCategory());
+        heading.setNavigationOnClickListener(v -> goBack());
         content.addView(heading, new LinearLayout.LayoutParams(-1, dp(56)));
         gap(content, 16);
         LinearLayout theme = widgets.settingsSection(content, R.string.settings_theme_mode);

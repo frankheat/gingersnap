@@ -27,6 +27,8 @@ final class MatchReplaceEditor {
     private final Bundle restored;
     private LinearLayout root, footer;
     private RecyclerView list;
+    private android.os.Parcelable listPosition;
+    private ScrollView formScroll;
     private Adapter adapter;
     private ItemTouchHelper drag;
     private MaterialToolbar toolbar;
@@ -45,6 +47,7 @@ final class MatchReplaceEditor {
         this.session = session;
         this.owner = session.projectId();
         restored = state;
+        if (state != null) listPosition = state.getParcelable("mr_list_position");
         rules.addAll(session.matchReplace().rules);
         dialog = new AppCompatDialog(context, R.style.Theme_Gingersnap_Fullscreen);
     }
@@ -147,6 +150,11 @@ final class MatchReplaceEditor {
                                                                             .equals(rules);
                                                         } catch (Exception ignored) {
                                                         }
+                                                        if (matches
+                                                                && failure == null
+                                                                && restored.getBoolean("mr_adding")
+                                                                && !rules.isEmpty())
+                                                            list.scrollToPosition(rules.size() - 1);
                                                         if (failure != null || !matches)
                                                             showError(
                                                                     "Changes could not be saved. Please try again.");
@@ -158,6 +166,11 @@ final class MatchReplaceEditor {
             int index = restored.getInt("mr_index", -1);
             edit(index);
             restoreForm(restored.getBundle("mr_form"));
+            int offset = restored.getInt("mr_form_scroll");
+            if (offset > 0) {
+                ScrollView form = formScroll;
+                androidx.core.view.OneShotPreDrawListener.add(form, () -> form.scrollTo(0, offset));
+            }
         }
     }
 
@@ -229,6 +242,7 @@ final class MatchReplaceEditor {
 
     private void showList() {
         editing = false;
+        formScroll = null;
         page("Match & Replace");
         LinearLayout help = column();
         help.setPadding(dp(20), 0, dp(20), 0);
@@ -236,9 +250,11 @@ final class MatchReplaceEditor {
         root.addView(help);
         AdaptiveLayout.readable(root, help);
         list = new RecyclerView(context);
+        list.setTag("mr_list");
         list.setLayoutManager(new LinearLayoutManager(context));
         adapter = new Adapter();
         list.setAdapter(adapter);
+        if (listPosition != null) list.getLayoutManager().onRestoreInstanceState(listPosition);
         selection =
                 new MultiSelection<>(
                         root,
@@ -449,6 +465,7 @@ final class MatchReplaceEditor {
 
     private void edit(int index) {
         if (saving) return;
+        if (list.getChildCount() > 0) listPosition = list.getLayoutManager().onSaveInstanceState();
         editing = true;
         editIndex = index;
         base = index < 0 ? MatchReplace.Rule.create() : rules.get(index);
@@ -467,6 +484,7 @@ final class MatchReplaceEditor {
                     return true;
                 });
         ScrollView scroll = new ScrollView(context);
+        formScroll = scroll;
         LinearLayout body = column();
         body.setPadding(dp(20), dp(8), dp(20), dp(24));
         scroll.addView(body);
@@ -740,7 +758,12 @@ final class MatchReplaceEditor {
                                                                             : View.GONE);
                                                             error.setText("");
                                                             error.setVisibility(View.GONE);
-                                                        } else showList();
+                                                        } else {
+                                                            showList();
+                                                            if (editIndex < 0)
+                                                                list.scrollToPosition(
+                                                                        rules.size() - 1);
+                                                        }
                                                     } else {
                                                         rules.clear();
                                                         rules.addAll(session.matchReplace().rules);
@@ -804,9 +827,13 @@ final class MatchReplaceEditor {
             dragChanged = false;
             save();
         }
+        if (!editing) listPosition = list.getLayoutManager().onSaveInstanceState();
+        state.putParcelable("mr_list_position", listPosition);
+        if (editing) state.putInt("mr_form_scroll", formScroll.getScrollY());
         state.putBoolean("mr_open", true);
         state.putString("mr_owner", owner);
         state.putBoolean("mr_saving", saving);
+        state.putBoolean("mr_adding", editing && editIndex < 0);
         if (saving)
             try {
                 state.putByteArray(

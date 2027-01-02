@@ -780,7 +780,7 @@ final class BrowserHub {
                 R.id.browser_search_engine,
                 R.string.browser_search_engine,
                 prefs.searchEngine().label,
-                () -> {
+                summary -> {
                     BrowserAddress.Engine[] values = BrowserAddress.Engine.values();
                     String[] labels =
                             Arrays.stream(values).map(v -> v.label).toArray(String[]::new);
@@ -792,7 +792,7 @@ final class BrowserHub {
                                     (d, which) -> {
                                         prefs.setSearchEngine(values[which]);
                                         d.dismiss();
-                                        show(Screen.SETTINGS);
+                                        summary.setText(prefs.searchEngine().label);
                                     })
                             .setNegativeButton(R.string.ui_cancel, null)
                             .show();
@@ -801,9 +801,7 @@ final class BrowserHub {
                 browsing,
                 R.id.browser_user_agent,
                 R.string.browser_user_agent,
-                prefs.userAgent().isEmpty()
-                        ? s(R.string.browser_user_agent_default)
-                        : s(R.string.browser_user_agent_custom),
+                userAgentSummary(),
                 this::editUserAgent);
         widgets.gap(content, 16);
         LinearLayout data = widgets.settingsSection(content, R.string.browser_browsing_data);
@@ -836,7 +834,14 @@ final class BrowserHub {
         data.addView(widgets.text(s(R.string.browser_shared_data), 14, false));
     }
 
-    private void editUserAgent() {
+    private String userAgentSummary() {
+        return s(
+                prefs.userAgent().isEmpty()
+                        ? R.string.browser_user_agent_default
+                        : R.string.browser_user_agent_custom);
+    }
+
+    private void editUserAgent(MaterialTextView summary) {
         TextInputLayout box =
                 new TextInputLayout(
                         activity, null, com.google.android.material.R.attr.textInputOutlinedStyle);
@@ -860,7 +865,7 @@ final class BrowserHub {
                                 (d, w) -> {
                                     prefs.setUserAgent("");
                                     actions.userAgentChanged();
-                                    show(Screen.SETTINGS);
+                                    summary.setText(userAgentSummary());
                                 })
                         .setPositiveButton(R.string.settings_apply, null)
                         .create();
@@ -873,7 +878,7 @@ final class BrowserHub {
                                                 prefs.setUserAgent(field.getText().toString());
                                                 actions.userAgentChanged();
                                                 edit.dismiss();
-                                                show(Screen.SETTINGS);
+                                                summary.setText(userAgentSummary());
                                             } catch (IllegalArgumentException e) {
                                                 box.setError(e.getMessage());
                                             }

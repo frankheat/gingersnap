@@ -2,6 +2,8 @@ package io.frankheat.gingersnap;
 
 import android.view.*;
 import android.widget.*;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
@@ -846,5 +848,76 @@ public class MatchReplaceFlowTest {
         session.closeProject().get();
         session.openProject(owner).get();
         assertTrue(session.matchReplace().rules.get(0).highlightChanges());
+    }
+
+    private RecyclerView ruleList() {
+        return window("mr_list").findViewWithTag("mr_list");
+    }
+
+    private int ruleOffset(int index) {
+        RecyclerView list = ruleList();
+        return list.findViewHolderForAdapterPosition(index).itemView.getTop()
+                - list.getPaddingTop();
+    }
+
+    @Test
+    public void editRestoresRulePositionAndAddRevealsNewRule() throws Exception {
+        List<Rule> rules = new ArrayList<>();
+        for (int i = 0; i < 40; i++) rules.add(Rule.create());
+        session.saveMatchReplace(session.projectId(), rules).get();
+        scenario = ActivityScenario.launch(MainActivity.class);
+        open();
+        String tag = "mr_rule:" + rules.get(24).id();
+        scenario.onActivity(
+                a ->
+                        ((LinearLayoutManager) ruleList().getLayoutManager())
+                                .scrollToPositionWithOffset(24, -14));
+        UiWait.until(scenario, "scrolled rule", a -> ruleList().findViewWithTag(tag) != null);
+        int top = UiWait.read(scenario, a -> ruleOffset(24));
+        for (boolean change : new boolean[] {false, true}) {
+            scenario.onActivity(
+                    a -> {
+                        window(tag).findViewWithTag(tag).performClick();
+                        if (change)
+                            ((EditText) window("mr_Name").findViewWithTag("mr_Name"))
+                                    .setText("Discard this");
+                    });
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+            if (change) RepeaterUi.click("Discard");
+            awaitReady();
+            UiWait.until(
+                    scenario, "same rule after back", a -> ruleList().findViewWithTag(tag) != null);
+            scenario.onActivity(a -> assertEquals(top, ruleOffset(24)));
+        }
+        scenario.onActivity(a -> window(tag).findViewWithTag(tag).performClick());
+        scenario.recreate();
+        await(
+                () ->
+                        android.view.inspector.WindowInspector.getGlobalWindowViews().stream()
+                                .anyMatch(v -> v.findViewWithTag("mr_save_rule") != null));
+        scenario.onActivity(
+                a -> {
+                    View form = window("mr_save_rule");
+                    ((EditText) form.findViewWithTag("mr_Name")).setText("Updated rule");
+                    form.findViewWithTag("mr_save_rule").performClick();
+                });
+        awaitReady();
+        UiWait.until(
+                scenario,
+                "same rule after saving",
+                a -> window("mr_list").findViewWithTag(tag) != null);
+        scenario.onActivity(
+                a -> {
+                    assertEquals(top, ruleOffset(24));
+                    window("mr_add").findViewWithTag("mr_add").performClick();
+                    window("mr_save_rule").findViewWithTag("mr_save_rule").performClick();
+                });
+        await(() -> session.matchReplace().rules.size() == 41);
+        awaitReady();
+        String added = "mr_rule:" + session.matchReplace().rules.get(40).id();
+        UiWait.until(
+                scenario,
+                "added rule visible",
+                a -> window("mr_list").findViewWithTag(added) != null);
     }
 }

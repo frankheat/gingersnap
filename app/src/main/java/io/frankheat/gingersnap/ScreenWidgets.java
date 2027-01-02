@@ -137,6 +137,15 @@ final class ScreenWidgets {
 
     MaterialTextView settingRow(
             LinearLayout parent, int id, int title, String value, Runnable action) {
+        return settingRow(parent, id, title, value, summary -> action.run());
+    }
+
+    MaterialTextView settingRow(
+            LinearLayout parent,
+            int id,
+            int title,
+            String value,
+            java.util.function.Consumer<MaterialTextView> action) {
         LinearLayout row = row();
         row.setId(id);
         row.setMinimumHeight(dp(64));
@@ -150,7 +159,7 @@ final class ScreenWidgets {
         row.setClickable(true);
         row.setFocusable(true);
         androidx.core.view.ViewCompat.setScreenReaderFocusable(row, true);
-        row.setOnClickListener(v -> action.run());
+        row.setOnClickListener(v -> action.accept(summary));
         parent.addView(row, new LinearLayout.LayoutParams(-1, -2));
         return summary;
     }

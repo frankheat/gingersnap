@@ -26,7 +26,7 @@ public class SettingsScrollFlowTest {
         if (scenario != null) scenario.close();
     }
 
-    private void enter(int id) throws Exception {
+    private int enter(int id) throws Exception {
         scenario.onActivity(
                 a -> {
                     SettingsView settings = a.findViewById(R.id.settings_screen);
@@ -36,6 +36,7 @@ public class SettingsScrollFlowTest {
                 scenario,
                 "settings overview layout",
                 a -> a.findViewById(id) != null && a.findViewById(id).isLaidOut());
+        var position = new java.util.concurrent.atomic.AtomicInteger();
         View overview =
                 UiWait.read(
                         scenario,
@@ -43,6 +44,7 @@ public class SettingsScrollFlowTest {
                             SettingsView settings = a.findViewById(R.id.settings_screen);
                             View previous = settings.getChildAt(0);
                             settings.scrollTo(0, 100000);
+                            position.set(settings.getScrollY());
                             assertTrue(settings.findViewById(id).performClick());
                             return previous;
                         });
@@ -54,6 +56,7 @@ public class SettingsScrollFlowTest {
                     return page != null && page != overview && page.isLaidOut();
                 });
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        return position.get();
     }
 
     private void atTop(String page) {
@@ -100,14 +103,7 @@ public class SettingsScrollFlowTest {
         }
     }
 
-    @Test
-    public void returningFromEditorToOverviewStartsAtTheTop() throws Exception {
-        enter(R.id.settings_editor);
-        scenario.onActivity(
-                a -> {
-                    ScrollView settings = a.findViewById(R.id.settings_screen);
-                });
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+    private void backToOverview(int position) throws Exception {
         scenario.onActivity(a -> a.getOnBackPressedDispatcher().onBackPressed());
         UiWait.until(
                 scenario,
@@ -115,7 +111,35 @@ public class SettingsScrollFlowTest {
                 a ->
                         a.findViewById(R.id.settings_editor) != null
                                 && a.findViewById(R.id.settings_editor).isLaidOut());
-        atTop("Settings overview");
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        scenario.onActivity(
+                a -> assertEquals(position, a.findViewById(R.id.settings_screen).getScrollY()));
+    }
+
+    @Test
+    public void returningFromEditorRestoresOverviewScroll() throws Exception {
+        int position = enter(R.id.settings_editor);
+        scenario.onActivity(a -> a.findViewById(R.id.settings_screen).scrollTo(0, 150));
+        backToOverview(position);
+    }
+
+    @Test
+    public void reopeningSettingsStartsAtTheTop() throws Exception {
+        int position = enter(R.id.settings_editor);
+        backToOverview(position);
+        scenario.onActivity(
+                a -> {
+                    BottomNavigationView navigation = a.findViewById(R.id.navigation);
+                    navigation.setSelectedItemId(R.id.nav_tools);
+                    navigation.setSelectedItemId(R.id.nav_settings);
+                });
+        UiWait.until(
+                scenario,
+                "new overview",
+                a ->
+                        a.findViewById(R.id.settings_editor) != null
+                                && a.findViewById(R.id.settings_editor).isLaidOut());
+        atTop("Reopened settings");
     }
 
     @Test
@@ -150,8 +174,8 @@ public class SettingsScrollFlowTest {
     }
 
     @Test
-    public void recreationPreservesTheCurrentEditorScrollPosition() throws Exception {
-        enter(R.id.settings_editor);
+    public void recreationPreservesEditorAndOverviewScrollPositions() throws Exception {
+        int overview = enter(R.id.settings_editor);
         scenario.onActivity(
                 a -> ((ScrollView) a.findViewById(R.id.settings_screen)).scrollTo(0, 500));
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
@@ -172,5 +196,28 @@ public class SettingsScrollFlowTest {
                                 "Recreation lost the current position",
                                 saved.get(),
                                 ((ScrollView) a.findViewById(R.id.settings_screen)).getScrollY()));
+        backToOverview(overview);
+    }
+
+    @Test
+    public void securityRefreshPreservesBothPositions() throws Exception {
+        int overview = enter(R.id.settings_app_lock_entry);
+        int position =
+                UiWait.read(
+                        scenario,
+                        a -> {
+                            SettingsView page = a.findViewById(R.id.settings_screen);
+                            page.scrollTo(0, 200);
+                            int offset = page.getScrollY();
+                            page.refreshAppLock();
+                            return offset;
+                        });
+        UiWait.until(
+                scenario,
+                "security refreshed",
+                a -> a.findViewById(R.id.settings_app_lock_timeout).isLaidOut());
+        scenario.onActivity(
+                a -> assertEquals(position, a.findViewById(R.id.settings_screen).getScrollY()));
+        backToOverview(overview);
     }
 }

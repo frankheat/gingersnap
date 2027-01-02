@@ -228,7 +228,8 @@ final class BrowserTabsOverview {
         content.addView(heading, new LinearLayout.LayoutParams(-1, dp(56)));
         RecyclerView list = new RecyclerView(context);
         list.setId(R.id.browser_tabs_list);
-        list.setLayoutManager(new GridLayoutManager(context, gridColumns()));
+        GridLayoutManager layout = new GridLayoutManager(context, gridColumns());
+        list.setLayoutManager(layout);
         list.setPadding(dp(20), dp(12), dp(20), dp(20));
         list.setClipToPadding(false);
         opening.list = list;
@@ -247,6 +248,29 @@ final class BrowserTabsOverview {
                                 closeWithUndo(opening, content, tab.id);
                         });
         list.setAdapter(opening.adapter);
+        // Reveal once, before the first draw. Later preview and selection updates must not scroll.
+        list.getViewTreeObserver()
+                .addOnPreDrawListener(
+                        new ViewTreeObserver.OnPreDrawListener() {
+                            @Override
+                            public boolean onPreDraw() {
+                                list.getViewTreeObserver().removeOnPreDrawListener(this);
+                                if (!current(opening)) return true;
+                                int index = browserTabs.tabs().indexOf(browserTabs.active());
+                                if (index < layout.getSpanCount() || layout.getChildCount() == 0)
+                                    return true;
+                                int available =
+                                        list.getHeight()
+                                                - list.getPaddingTop()
+                                                - list.getPaddingBottom();
+                                View first = layout.getChildAt(0);
+                                android.graphics.Rect bounds = new android.graphics.Rect();
+                                layout.getDecoratedBoundsWithMargins(first, bounds);
+                                int offset = Math.max(0, (available - bounds.height()) / 2);
+                                layout.scrollToPositionWithOffset(index, offset);
+                                return false;
+                            }
+                        });
         opening.adapter.selection =
                 new MultiSelection<>(
                         content,

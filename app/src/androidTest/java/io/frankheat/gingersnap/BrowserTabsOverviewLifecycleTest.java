@@ -219,4 +219,53 @@ public class BrowserTabsOverviewLifecycleTest {
                     });
         }
     }
+
+    @Test
+    public void overviewRevealsActiveTabOnlyOnOpening() throws Exception {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(
+                    a -> {
+                        for (int i = 1; i < 28; i++) a.browserTabs.newTab("", i == 21);
+                        a.findViewById(R.id.browser_tabs).performClick();
+                    });
+            await(
+                    () ->
+                            read(
+                                    scenario,
+                                    a -> {
+                                        RecyclerView list =
+                                                a.tabOverviewDialog()
+                                                        .findViewById(R.id.browser_tabs_list);
+                                        var grid =
+                                                (androidx.recyclerview.widget.GridLayoutManager)
+                                                        list.getLayoutManager();
+                                        return grid.findFirstVisibleItemPosition() <= 21
+                                                && grid.findLastVisibleItemPosition() >= 21;
+                                    }));
+            scenario.onActivity(
+                    a -> {
+                        RecyclerView list =
+                                a.tabOverviewDialog().findViewById(R.id.browser_tabs_list);
+                        list.scrollToPosition(0);
+                    });
+            await(
+                    () ->
+                            read(
+                                    scenario,
+                                    a -> {
+                                        RecyclerView list =
+                                                a.tabOverviewDialog()
+                                                        .findViewById(R.id.browser_tabs_list);
+                                        return list.findViewHolderForAdapterPosition(0) != null;
+                                    }));
+            scenario.onActivity(a -> a.browserTabs.newTab("", false));
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(
+                    a -> {
+                        RecyclerView list =
+                                a.tabOverviewDialog().findViewById(R.id.browser_tabs_list);
+                        assertNotNull(list.findViewHolderForAdapterPosition(0));
+                    });
+        }
+    }
 }
