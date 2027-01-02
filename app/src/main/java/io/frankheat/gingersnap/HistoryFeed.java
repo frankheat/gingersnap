@@ -26,7 +26,8 @@ final class HistoryFeed implements AutoCloseable {
             boolean loading,
             boolean hasMore,
             long version,
-            HistoryQuery query) {}
+            HistoryQuery query,
+            long lastSequence) {}
 
     private final Loader loader;
     private final Consumer<String> errors;
@@ -44,7 +45,7 @@ final class HistoryFeed implements AutoCloseable {
     private NavigableSet<Exchange> ordered = new TreeSet<>(query::compare);
     private List<Exchange> cached = List.of();
     private boolean dirty;
-    private long total, countRevision, version, retryAfter;
+    private long total, countRevision, version, retryAfter, lastSequence;
     private int target = PAGE_SIZE;
     private boolean more;
     private HistoryQuery.Position exhaustedThrough;
@@ -84,6 +85,7 @@ final class HistoryFeed implements AutoCloseable {
     synchronized void open(String owner, HistoryStore.Page page) {
         project = owner;
         reset(HistoryQuery.all());
+        lastSequence = page.lastSequence();
         for (Exchange row : page.items()) put(row);
         total = page.total();
         countRevision = page.revision();
@@ -97,7 +99,7 @@ final class HistoryFeed implements AutoCloseable {
             cached = List.copyOf(ordered);
             dirty = false;
         }
-        return new Snapshot(cached, total, pending != null, more, version, query);
+        return new Snapshot(cached, total, pending != null, more, version, query, lastSequence);
     }
 
     synchronized long total() {
@@ -155,10 +157,12 @@ final class HistoryFeed implements AutoCloseable {
         else notifyChanged();
     }
 
-    synchronized void loadMore() {
-        if (pending != null || !more || project.isEmpty() || System.nanoTime() < retryAfter) return;
+    synchronized boolean loadMore() {
+        if (pending != null) return true;
+        if (!more || project.isEmpty() || System.nanoTime() < retryAfter) return false;
         if (ordered.size() >= target) target += PAGE_SIZE;
         request(true, 0);
+        return true;
     }
 
     private void request(boolean append, long delay) {
@@ -198,6 +202,7 @@ final class HistoryFeed implements AutoCloseable {
     private synchronized void complete(Pending work, HistoryStore.Page page) {
         if (pending != work || work.cancellation.isCanceled()) return;
         retryAfter = 0;
+        lastSequence = Math.max(lastSequence, page.lastSequence());
         if (!work.append) {
             ordered.clear();
             byId.clear();
@@ -243,6 +248,7 @@ final class HistoryFeed implements AutoCloseable {
         if (!project.equals(change.project())
                 || change.after() == null
                 || query.sitemapOnly && !change.sitemapVisible()) return;
+        lastSequence = Math.max(lastSequence, change.after().sequenceNumber());
         if (query.contentSearch()) {
             // Metadata summaries cannot answer body/header predicates. Coalesce fresh SQL windows
             // instead.

@@ -39,7 +39,29 @@ final class HistoryScreen {
         return menu;
     }
 
-    void dismissQueryUndo() {
+    private record ReadingPosition(long sequence, long time, int offset, int index, long seen) {}
+
+    private ReadingPosition resume;
+    private boolean jumping;
+    private List<Exchange> committedRows;
+
+    private ReadingPosition position() {
+        if (resume != null) return resume;
+        if (scrollToResults || historyAdapter.getItemCount() == 0) return null;
+        var grid = (GridLayoutManager) historyList.getLayoutManager();
+        int index = jumping ? 0 : grid.findFirstVisibleItemPosition();
+        if (index < 0 || index >= historyAdapter.getItemCount()) return null;
+        View row = grid.findViewByPosition(index);
+        if (!jumping && row == null) return null;
+        int offset = jumping ? 0 : grid.getDecoratedTop(row) - historyList.getPaddingTop();
+        Exchange item = historyAdapter.getCurrentList().get(index);
+        return new ReadingPosition(
+                item.sequenceNumber(), item.time(), offset, index, jump.seenSequence());
+    }
+
+    void leave() {
+        if (actions.active()) resume = position();
+        jump.leave();
         queryUndo.dismiss();
     }
 
@@ -59,6 +81,7 @@ final class HistoryScreen {
 
     private boolean disposed;
     private RecyclerView historyList;
+    private HistoryJump jump;
     private HistoryCardsAdapter historyAdapter;
     private HistoryQuery historyQuery;
     private final SettingsUndo queryUndo = new SettingsUndo();
@@ -149,7 +172,11 @@ final class HistoryScreen {
 
     void scrollToTop() {
         historyList.stopScroll();
+        resume = null;
+        jumping = true;
+        jump.returnToTop();
         historyList.scrollToPosition(0);
+        androidx.core.view.OneShotPreDrawListener.add(historyList, () -> jumping = false);
     }
 
     void resize(int width) {
@@ -163,6 +190,19 @@ final class HistoryScreen {
 
     void restoreState(android.os.Bundle state) {
         if (state != null) {
+            if (session.projectId().equals(state.getString("history_reader_owner"))
+                    && session.historyEpoch() == state.getLong("history_reader_epoch")
+                    && historyQuery.equals(
+                            HistoryPreferences.decode(state.getString("history_reader_options")))) {
+                resume =
+                        new ReadingPosition(
+                                state.getLong("history_reader_id"),
+                                state.getLong("history_reader_time"),
+                                state.getInt("history_reader_offset"),
+                                state.getInt("history_reader_index"),
+                                state.getLong("history_reader_seen"));
+                filter.setText(state.getString("history_reader_text", ""));
+            }
             selection.restore(
                     session.projectId(),
                     state.getString("history_selection_owner"),
@@ -172,6 +212,22 @@ final class HistoryScreen {
     }
 
     void saveState(android.os.Bundle state) {
+        ReadingPosition reading = position();
+        if (reading != null) {
+            state.putString(
+                    "history_reader_owner",
+                    displayedHistoryOwner.isEmpty() ? session.projectId() : displayedHistoryOwner);
+            state.putLong(
+                    "history_reader_epoch",
+                    displayedHistoryOwner.isEmpty() ? session.historyEpoch() : displayedEpoch);
+            state.putString("history_reader_options", HistoryPreferences.encode(historyQuery));
+            state.putString("history_reader_text", filter.getText().toString());
+            state.putLong("history_reader_id", reading.sequence());
+            state.putLong("history_reader_time", reading.time());
+            state.putInt("history_reader_offset", reading.offset());
+            state.putInt("history_reader_index", reading.index());
+            state.putLong("history_reader_seen", reading.seen());
+        }
         // Keep large selections out of Android's saved-state transaction.
         if (selection.size() > 1000) return;
         state.putString("history_selection_owner", selection.owner());
@@ -253,6 +309,8 @@ final class HistoryScreen {
         page.addView(listBody, new LinearLayout.LayoutParams(-1, 0, 1));
         historyList = new RecyclerView(context);
         historyList.setId(R.id.history_list);
+        // RecyclerView saves an index, which becomes stale as captures arrive.
+        historyList.setSaveEnabled(false);
         historyList.setLayoutManager(new GridLayoutManager(context, 1));
         historyList.addOnLayoutChangeListener(
                 (v, l, t, r, b, ol, ot, or, ob) -> {
@@ -314,6 +372,15 @@ final class HistoryScreen {
         listBody.addView(historyList, new FrameLayout.LayoutParams(-1, -1));
         historyEmpty = new EmptyStateView(context);
         listBody.addView(historyEmpty, new FrameLayout.LayoutParams(-1, -1));
+        jump =
+                new HistoryJump(
+                        listBody,
+                        historyList,
+                        widgets,
+                        () -> {
+                            actions.resetChrome();
+                            scrollToTop();
+                        });
         return page;
     }
 
@@ -388,6 +455,7 @@ final class HistoryScreen {
         allSelected = active && (selectedSnapshot || coversResults());
         historySelectionBar.render(historySearchRow, selection.size(), allSelected);
         historyQueryBar.lock(active);
+        jump.selecting(active);
         historySelectionBar.setRemovalEnabled(session.historyClearProgress() == null);
         if (historyAdapter != null)
             historyAdapter.notifyItemRangeChanged(0, historyAdapter.getItemCount(), "selection");
@@ -608,9 +676,12 @@ final class HistoryScreen {
         if (reset || changed) {
             loadingStatus.cancel();
             historyEmpty.setVisibility(View.GONE);
+            if (!displayedHistoryOwner.isEmpty()) resume = null;
             displayedHistoryOwner = session.projectId();
             displayedEpoch = session.historyEpoch();
             displayedHistoryQuery = snapshot.query();
+            committedRows = null;
+            jump.reset();
             scrollToResults = true;
             setResultsEnabled(false);
             if (reset) historyAdapter.submitList(null);
@@ -633,6 +704,7 @@ final class HistoryScreen {
                     });
         } else {
             loadingStatus.cancel();
+            if (waitForReadingPosition(snapshot)) return;
             historyAdapter.submitList(
                     snapshot.items(),
                     () -> {
@@ -640,12 +712,28 @@ final class HistoryScreen {
                         setResultsEnabled(true);
                         historyList.setVisibility(
                                 snapshot.items().isEmpty() ? View.INVISIBLE : View.VISIBLE);
+                        boolean returning = resume != null && actions.active();
+                        if (returning) {
+                            var saved = resume;
+                            resume = null;
+                            int index = findPosition(snapshot.items(), saved);
+                            if (index >= 0) {
+                                scrollToResults = false;
+                                jump.restore(saved.seen(), index == 0 && saved.offset() == 0);
+                                ((GridLayoutManager) historyList.getLayoutManager())
+                                        .scrollToPositionWithOffset(index, saved.offset());
+                            }
+                        }
                         if (scrollToResults) {
                             scrollToResults = false;
                             // RecyclerView still reports the previous query's visible rows until
                             // layout.
                             awaitingFirstPageLayout = true;
                             historyList.scrollToPosition(0);
+                        }
+                        if (actions.active() && (committedRows != snapshot.items() || returning)) {
+                            committedRows = snapshot.items();
+                            jump.committed(snapshot);
                         }
                         prefetch();
                     });
@@ -713,6 +801,52 @@ final class HistoryScreen {
                 enabled
                         ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
                         : View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+    }
+
+    private static int findPosition(List<Exchange> rows, ReadingPosition saved) {
+        for (int i = 0; i < rows.size(); i++)
+            if (rows.get(i).sequenceNumber() == saved.sequence()) return i;
+        return -1;
+    }
+
+    // Incoming rows can push the entire viewport out of the loaded window. Keep displaying
+    // the old list until the page containing the reader's row (and its neighbours) is ready.
+    private boolean waitForReadingPosition(HistoryFeed.Snapshot snapshot) {
+        var rows = snapshot.items();
+        if (!snapshot.hasMore() || rows.isEmpty()) return false;
+        var query = snapshot.query();
+        if (resume == null) {
+            if (scrollToResults
+                    || jumping
+                    || rows == committedRows
+                    || query.ascending
+                    || (query.sort != HistoryQuery.Sort.TIME && query.sort != HistoryQuery.Sort.ID))
+                return false;
+            var current = position();
+            if (current == null || current.index() == 0) return false;
+            if (current.index()
+                            + historyList.getChildCount()
+                            + Math.max(0, snapshot.lastSequence() - current.seen())
+                    < rows.size()) return false;
+            int index = findPosition(rows, current);
+            if (index >= 0 && index + historyList.getChildCount() < rows.size()) return false;
+            resume = current;
+        }
+        int index = findPosition(rows, resume);
+        if (index >= 0) {
+            if (index + Math.max(15, historyList.getChildCount()) < rows.size()) return false;
+        } else {
+            // Stop if the query no longer contains this row, e.g. after a status change.
+            Exchange last = rows.get(rows.size() - 1);
+            if (!query.ascending && query.sort == HistoryQuery.Sort.TIME) {
+                if (last.time() < resume.time()
+                        || last.time() == resume.time()
+                                && last.sequenceNumber() <= resume.sequence()) return false;
+            } else if (rows.size()
+                    > resume.index() + Math.max(0, snapshot.lastSequence() - resume.seen()))
+                return false;
+        }
+        return session.loadMoreHistory();
     }
 
     private void prefetch() {

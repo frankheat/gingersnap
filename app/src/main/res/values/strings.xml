@@ -3,6 +3,13 @@
     <string name="webview_required">Android WebView is unavailable</string>
     <string name="webview_missing_help">Enable or install a compatible WebView provider on this device, then try again.</string>
     <string name="webview_retry">Try again</string>
+    <string name="history_top">Go to top</string>
+    <string name="history_new_count">%1$s new</string>
+    <string name="history_new_limit">99+</string>
+    <plurals name="history_new_description">
+        <item quantity="one">%1$s new request. Go to top</item>
+        <item quantity="other">%1$s new requests. Go to top</item>
+    </plurals>
     <string name="history_clear_waiting">Preparing to clear history…</string>
     <string name="history_clearing">Clearing history…</string>
     <string name="history_freeing_storage">Freeing storage · %1$d%%</string>

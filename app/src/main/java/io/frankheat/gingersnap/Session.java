@@ -1067,8 +1067,8 @@ public final class Session implements ProxyEngine.Listener {
                 });
     }
 
-    public void loadMoreHistory() {
-        historyFeed.loadMore();
+    public boolean loadMoreHistory() {
+        return historyFeed.loadMore();
     }
 
     @Override

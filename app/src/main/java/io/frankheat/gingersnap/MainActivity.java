@@ -687,7 +687,7 @@ public final class MainActivity extends AppCompatActivity {
                     boolean destinationChanged = currentDestination != item.getItemId();
                     if (destinationChanged && toolSwipe != null) toolSwipe.cancel();
                     if (destinationChanged && currentDestination == R.id.nav_tools) {
-                        historyScreen.dismissQueryUndo();
+                        historyScreen.leave();
                         intruderView.dismissPositionUndo();
                     }
                     if (destinationChanged && scrollChrome != null) scrollChrome.reset();
@@ -1013,7 +1013,7 @@ public final class MainActivity extends AppCompatActivity {
         if (toolSwipe != null) toolSwipe.cancel();
         if (notesView != null && tool != Tool.NOTES) notesView.flush();
         if (tool != Tool.HISTORY) {
-            historyScreen.dismissQueryUndo();
+            historyScreen.leave();
             historyScreen.clearSelection();
         }
         if (tool != Tool.INTRUDER) intruderView.dismissPositionUndo();

@@ -261,4 +261,244 @@ public class HistoryUiPagingFlowTest {
             settings.setMessageTheme(original);
         }
     }
+
+    private void expectJump(String text) throws Exception {
+        UiWait.until(
+                scenario,
+                "History jump " + text,
+                a -> {
+                    android.widget.TextView jump = a.findViewById(R.id.history_top);
+                    return text == null
+                            ? !jump.isShown()
+                            : jump.isShown() && text.contentEquals(jump.getText());
+                });
+    }
+
+    private void scrollBack() throws Exception {
+        scenario.onActivity(
+                a -> ((RecyclerView) a.findViewById(R.id.history_list)).scrollToPosition(45));
+        expectJump("");
+    }
+
+    @Test
+    public void historyJumpCountsNewMatchesAndPreservesReadingPosition() throws Exception {
+        session.exchange(row(399, 404));
+        session.flush().get(10, TimeUnit.SECONDS);
+        var previous = settings.historyQuery();
+        settings.setHistoryQuery(HistoryQuery.builder().statusClasses(Set.of(2)).build());
+        try {
+            scenario.recreate();
+        } finally {
+            settings.setHistoryQuery(previous);
+        }
+        UiWait.until(
+                scenario,
+                "filtered",
+                a ->
+                        session.historyCount == 399
+                                && !session.loadingHistory
+                                && adapter(a).getItemCount() == 100
+                                && adapter(a).getCurrentList().get(0).id().equals("ui-history-398")
+                                && !a.findViewById(R.id.history_list).isLayoutRequested());
+        scrollBack();
+        session.exchange(row(398, 200));
+        session.exchange(row(400, 404));
+        for (int i = 401; i <= 412; i++) session.exchange(row(i, 200));
+        session.flush().get(10, TimeUnit.SECONDS);
+        expectJump("12 new");
+        TestScreenshots.capture("history-jump.png", 250);
+        scenario.onActivity(
+                a -> {
+                    RecyclerView list = a.findViewById(R.id.history_list);
+                    assertNotNull(list.findViewHolderForAdapterPosition(57));
+                    a.findViewById(R.id.history_top).performClick();
+                });
+        expectJump(null);
+        scenario.onActivity(
+                a -> assertFalse(a.findViewById(R.id.history_list).canScrollVertically(-1)));
+        session.exchange(row(413, 200));
+        session.flush().get(10, TimeUnit.SECONDS);
+        UiWait.until(
+                scenario,
+                "following head",
+                a ->
+                        adapter(a).getCurrentList().get(0).id().equals("ui-history-413")
+                                && !a.findViewById(R.id.history_list).isLayoutRequested());
+        expectJump(null);
+        scenario.onActivity(
+                a -> assertFalse(a.findViewById(R.id.history_list).canScrollVertically(-1)));
+    }
+
+    @Test
+    public void historyJumpSurvivesBrowserAndSelectionUntilReturningToTop() throws Exception {
+        scrollBack();
+        scenario.onActivity(
+                a ->
+                        ((BottomNavigationView) a.findViewById(R.id.navigation))
+                                .setSelectedItemId(R.id.nav_browser));
+        session.exchange(row(400, 200));
+        session.flush().get(10, TimeUnit.SECONDS);
+        scenario.onActivity(
+                a ->
+                        ((BottomNavigationView) a.findViewById(R.id.navigation))
+                                .setSelectedItemId(R.id.nav_tools));
+        expectJump("1 new");
+        scenario.onActivity(
+                a -> {
+                    RecyclerView list = a.findViewById(R.id.history_list);
+                    android.view.ViewGroup holder = (android.view.ViewGroup) list.getChildAt(1);
+                    assertTrue(holder.getChildAt(1).performLongClick());
+                });
+        expectJump(null);
+        session.exchange(row(401, 200));
+        session.flush().get(10, TimeUnit.SECONDS);
+        scenario.onActivity(a -> a.getOnBackPressedDispatcher().onBackPressed());
+        expectJump("2 new");
+        scenario.onActivity(
+                a ->
+                        ((BottomNavigationView) a.findViewById(R.id.navigation))
+                                .setSelectedItemId(R.id.nav_tools));
+        expectJump(null);
+        scenario.onActivity(
+                a -> assertFalse(a.findViewById(R.id.history_list).canScrollVertically(-1)));
+    }
+
+    @Test
+    public void historyJumpAtTopAfterBrowser() throws Exception {
+        scenario.onActivity(
+                a ->
+                        ((BottomNavigationView) a.findViewById(R.id.navigation))
+                                .setSelectedItemId(R.id.nav_browser));
+        session.exchange(row(400, 200));
+        session.flush().get(10, TimeUnit.SECONDS);
+        scenario.onActivity(
+                a ->
+                        ((BottomNavigationView) a.findViewById(R.id.navigation))
+                                .setSelectedItemId(R.id.nav_tools));
+        expectJump("1 new");
+        scenario.onActivity(
+                a -> ((RecyclerView) a.findViewById(R.id.history_list)).scrollToPosition(0));
+        expectJump(null);
+    }
+
+    @Test
+    public void historyJumpCapsTrafficAndClearsOnQueryChange() throws Exception {
+        scenario.onActivity(
+                a -> ((RecyclerView) a.findViewById(R.id.history_list)).scrollToPosition(99));
+        awaitCount(200);
+        scrollBack();
+        for (int i = 400; i < 503; i++) session.exchange(row(i, 200));
+        session.flush().get(10, TimeUnit.SECONDS);
+        expectJump("99+ new");
+        scenario.onActivity(a -> ((EditText) a.findViewById(R.id.history_filter)).setText("item-"));
+        expectJump(null);
+    }
+
+    private void navigate(int destination) {
+        scenario.onActivity(
+                a ->
+                        ((BottomNavigationView) a.findViewById(R.id.navigation))
+                                .setSelectedItemId(destination));
+    }
+
+    private void reading(String id, int offset) throws Exception {
+        UiWait.until(
+                scenario,
+                "reading " + id + " at " + offset,
+                a -> {
+                    RecyclerView list = a.findViewById(R.id.history_list);
+                    var grid = (GridLayoutManager) list.getLayoutManager();
+                    int first = grid.findFirstVisibleItemPosition();
+                    return !list.isLayoutRequested()
+                            && first >= 0
+                            && first < adapter(a).getItemCount()
+                            && id.equals(adapter(a).getCurrentList().get(first).id())
+                            && grid.getDecoratedTop(grid.findViewByPosition(first))
+                                            - list.getPaddingTop()
+                                    == offset;
+                });
+    }
+
+    private void browserBurst(int position, int arrivals, String expected) throws Exception {
+        String id = "ui-history-" + (399 - position);
+        scenario.onActivity(
+                a -> {
+                    RecyclerView list = a.findViewById(R.id.history_list);
+                    ((GridLayoutManager) list.getLayoutManager())
+                            .scrollToPositionWithOffset(position, -21);
+                });
+        reading(id, -21);
+        navigate(R.id.nav_browser);
+        for (int i = 400; i < 400 + arrivals; i++) session.exchange(row(i, 200));
+        session.flush().get(10, TimeUnit.SECONDS);
+        navigate(R.id.nav_tools);
+        expectJump(expected);
+        reading(id, -21);
+    }
+
+    @Test
+    public void historyJumpKeepsAnchorAcrossBurstAndRecreation() throws Exception {
+        browserBurst(40, 110, "99+ new");
+        scenario.recreate();
+        expectJump("99+ new");
+        reading("ui-history-359", -21);
+    }
+
+    @Test
+    public void historyJumpRestoresNearPageBoundary() throws Exception {
+        browserBurst(78, 28, "28 new");
+        navigate(R.id.nav_browser);
+        scenario.recreate();
+        navigate(R.id.nav_tools);
+        expectJump("28 new");
+        reading("ui-history-321", -21);
+    }
+
+    @Test
+    public void historyJumpAcknowledgesOnlyVisibleArrivalsBeforeLeaving() throws Exception {
+        scrollBack();
+        session.exchange(row(400, 200));
+        session.flush().get(10, TimeUnit.SECONDS);
+        expectJump("1 new");
+        scenario.onActivity(
+                a -> {
+                    a.findViewById(R.id.history_top).performClick();
+                    ((BottomNavigationView) a.findViewById(R.id.navigation))
+                            .setSelectedItemId(R.id.nav_browser);
+                });
+        for (int i = 401; i <= 408; i++) session.exchange(row(i, 200));
+        session.flush().get(10, TimeUnit.SECONDS);
+        navigate(R.id.nav_tools);
+        expectJump("8 new");
+        reading("ui-history-400", 0);
+    }
+
+    @Test
+    public void historyJumpCountsLateArrivalsOnce() throws Exception {
+        scrollBack();
+        session.exchange(row(400, 200));
+        var delayed = row(401, 200);
+        session.exchange(
+                new Exchange(
+                        delayed.id(),
+                        1388,
+                        "Browser",
+                        delayed.request(),
+                        delayed.response(),
+                        "Completed",
+                        10,
+                        ""));
+        session.exchange(row(402, 200));
+        session.flush().get(10, TimeUnit.SECONDS);
+        expectJump("3 new");
+        session.exchange(row(402, 404));
+        session.flush().get(10, TimeUnit.SECONDS);
+        UiWait.until(
+                scenario,
+                "updated response",
+                a -> adapter(a).getCurrentList().get(0).response().status() == 404);
+        expectJump("3 new");
+        scenario.recreate();
+        expectJump("3 new");
+    }
 }

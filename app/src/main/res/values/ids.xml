@@ -9,6 +9,7 @@
     <item type="id" name="navigation"/><item type="id" name="webview"/>
     <item type="id" name="address"/>
     <item type="id" name="tool_tabs"/><item type="id" name="history_list"/>
+    <item type="id" name="history_top"/>
     <item type="id" name="intercept_switch"/><item type="id" name="intercept_url"/>
     <item type="id" name="intercept_raw"/><item type="id" name="forward"/>
     <item type="id" name="drop"/><item type="id" name="repeater_url"/>

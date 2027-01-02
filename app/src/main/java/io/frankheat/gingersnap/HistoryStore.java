@@ -868,7 +868,23 @@ final class HistoryStore extends SQLiteOpenHelper {
             boolean hasMore,
             long total,
             long revision,
-            HistoryQuery.Position next) {}
+            HistoryQuery.Position next,
+            long lastSequence) {
+        Page(
+                List<Exchange> items,
+                boolean hasMore,
+                long total,
+                long revision,
+                HistoryQuery.Position next) {
+            this(
+                    items,
+                    hasMore,
+                    total,
+                    revision,
+                    next,
+                    items.stream().mapToLong(Exchange::sequenceNumber).max().orElse(0));
+        }
+    }
 
     private record CountKey(String project, HistoryQuery query) {}
 
@@ -952,7 +968,7 @@ final class HistoryStore extends SQLiteOpenHelper {
                         : "request_count";
         if (cached != null) total = "CASE WHEN revision=? THEN ? ELSE " + total + " END";
         String sql =
-                "WITH meta AS (SELECT revision AS archive_revision,"
+                "WITH meta AS (SELECT revision AS archive_revision,next_sequence-1 AS last_sequence,"
                         + total
                         + " AS total FROM projects WHERE id=?),slice AS (SELECT "
                         + SUMMARY
@@ -962,7 +978,7 @@ final class HistoryStore extends SQLiteOpenHelper {
                         + window.where()
                         + " ORDER BY "
                         + window.order()
-                        + " LIMIT ?) SELECT slice.*,meta.total AS total,meta.archive_revision AS archive_revision"
+                        + " LIMIT ?) SELECT slice.*,meta.total AS total,meta.archive_revision AS archive_revision,meta.last_sequence AS last_sequence"
                         + " FROM meta LEFT JOIN slice ON 1=1 ORDER BY sort_key"
                         + (query.ascending ? " ASC" : " DESC")
                         + ",sequence"
@@ -979,7 +995,7 @@ final class HistoryStore extends SQLiteOpenHelper {
         args.addAll(window.arguments());
         args.add(Integer.toString(limit + 1));
         List<Exchange> items = new ArrayList<>();
-        long totalCount = 0, revision = 0;
+        long totalCount = 0, revision = 0, lastSequence = 0;
         int raw = 0;
         HistoryQuery.Position next = before;
         boolean more = false;
@@ -987,6 +1003,7 @@ final class HistoryStore extends SQLiteOpenHelper {
             while (c.moveToNext()) {
                 totalCount = n(c, "total");
                 revision = n(c, "archive_revision");
+                lastSequence = n(c, "last_sequence");
                 if (c.isNull(c.getColumnIndexOrThrow("id"))) continue;
                 if (++raw > limit) {
                     more = true;
@@ -1003,7 +1020,7 @@ final class HistoryStore extends SQLiteOpenHelper {
             synchronized (queryCounts) {
                 queryCounts.put(key, new QueryCount(revision, totalCount));
             }
-        return new Page(List.copyOf(items), more, totalCount, revision, next);
+        return new Page(List.copyOf(items), more, totalCount, revision, next, lastSequence);
     }
 
     Exchange get(String project, String id) throws IOException {
